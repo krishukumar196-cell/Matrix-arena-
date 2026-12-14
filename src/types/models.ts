@@ -1,0 +1,159 @@
+import type { Timestamp } from 'firebase/firestore';
+
+export type UserRole = 'player' | 'admin';
+
+export interface UserProfile {
+  id: string;
+  fullName: string;
+  email: string;
+  ffIgn: string;
+  ffUid: string;
+  phone: string;
+  payoutUpi: string;
+  role: UserRole;
+  createdAt: Timestamp | null;
+}
+
+export type TournamentMode = 'BR_SOLO' | 'BR_DUO' | 'BR_SQUAD' | 'CS_SQUAD';
+
+export type FreeFireMap = 'Bermuda' | 'Purgatory' | 'Kalahari' | 'Alpine' | 'Nextera';
+
+export type TournamentStatus = 'upcoming' | 'live' | 'completed' | 'cancelled';
+
+export interface ScoringRules {
+  kill: number;
+  placement: Record<string, number>;
+}
+
+export interface Tournament {
+  id: string;
+  title: string;
+  mode: TournamentMode;
+  map: FreeFireMap;
+  entryFee: number;
+  prizePool: number;
+  perKillPrize: number;
+  prizeBreakdown: Record<string, number>;
+  scoringRules: ScoringRules;
+  maxSlots: number;
+  filledSlots: number;
+  startTime: Timestamp;
+  revealAt: Timestamp;
+  status: TournamentStatus;
+  rules: string;
+  upiId: string;
+  upiQrDataUrl: string;
+  createdAt: Timestamp | null;
+}
+
+export interface TournamentRoom {
+  id: string;
+  roomId: string;
+  roomPassword: string;
+  isPublished: boolean;
+  revealAt: Timestamp;
+  updatedAt: Timestamp | null;
+}
+
+export interface SquadMember {
+  ign: string;
+  uid: string;
+}
+
+export type PaymentStatus = 'pending' | 'approved' | 'rejected';
+
+export interface Registration {
+  id: string;
+  tournamentId: string;
+  userId: string;
+  slotNumber: number | null;
+  teamName: string;
+  squadMembers: SquadMember[];
+  utrNumber: string;
+  paymentProofId: string;
+  paymentStatus: PaymentStatus;
+  adminNote: string;
+  createdAt: Timestamp | null;
+}
+
+export interface UsedUtr {
+  id: string;
+  userId: string;
+  tournamentId: string;
+  createdAt: Timestamp | null;
+}
+
+export type ProofType = 'payment' | 'result';
+
+export interface Proof {
+  id: string;
+  userId: string;
+  type: ProofType;
+  tournamentId: string;
+  imageDataUrl: string;
+  createdAt: Timestamp | null;
+}
+
+export type VerificationStatus = 'pending' | 'verified' | 'rejected';
+export type PayoutStatus = 'unpaid' | 'paid';
+
+export interface MatchResult {
+  id: string;
+  tournamentId: string;
+  registrationId: string;
+  userId: string;
+  teamName: string;
+  ffIgn: string;
+  rankPosition: number;
+  kills: number;
+  placementPoints: number;
+  killPoints: number;
+  totalPoints: number;
+  prizeWon: number;
+  resultProofId: string;
+  verificationStatus: VerificationStatus;
+  payoutStatus: PayoutStatus;
+  payoutReference: string;
+  createdAt: Timestamp | null;
+}
+
+export interface AndroidApkConfig {
+  apkUrl: string;
+  versionName: string;
+  fileSizeMb: string;
+  releaseNotes: string;
+  requireApkOnAndroid: boolean;
+  updatedAt: Timestamp | null;
+}
+
+export interface PaymentSettings {
+  upiId: string;
+  payeeName: string;
+  upiQrDataUrl: string;
+  pointsPerRupee: number;
+  minDeposit: number;
+  maxDeposit: number;
+  instructions: string;
+  isEnabled: boolean;
+}
+
+export interface WalletDoc {
+  balance: number;
+  updatedAt?: Timestamp | null;
+}
+
+export type WalletTopupStatus = 'pending' | 'approved' | 'rejected';
+
+export interface WalletTopup {
+  id: string;
+  userId: string;
+  amount: number;
+  points: number;
+  utrNumber: string;
+  paymentProofId: string;
+  status: WalletTopupStatus;
+  adminNote: string;
+  createdAt: Timestamp | null;
+}
+
+

@@ -1,0 +1,584 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Player or admin account profile storing Free Fire identity and UPI payout details.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "ffIgn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "ffUid": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 12,
+          "pattern": "^[0-9]{8,12}$"
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 15,
+          "pattern": "^[+]?[0-9]{10,15}$"
+        },
+        "payoutUpi": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["player", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["fullName", "email", "ffIgn", "ffUid", "phone", "payoutUpi", "role", "createdAt"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Free Fire esports tournament definition with scoring, prize breakdown, and UPI payment details.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["BR_SOLO", "BR_DUO", "BR_SQUAD", "CS_SQUAD"]
+        },
+        "map": {
+          "type": "string",
+          "enum": ["Bermuda", "Purgatory", "Kalahari", "Alpine", "Nextera"]
+        },
+        "entryFee": {
+          "type": "number"
+        },
+        "prizePool": {
+          "type": "number"
+        },
+        "perKillPrize": {
+          "type": "number"
+        },
+        "prizeBreakdown": {
+          "type": "object"
+        },
+        "scoringRules": {
+          "type": "object"
+        },
+        "maxSlots": {
+          "type": "number"
+        },
+        "filledSlots": {
+          "type": "number"
+        },
+        "startTime": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revealAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["upcoming", "live", "completed", "cancelled"]
+        },
+        "rules": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "upiId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 80
+        },
+        "upiQrDataUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "mode",
+        "map",
+        "entryFee",
+        "prizePool",
+        "perKillPrize",
+        "prizeBreakdown",
+        "scoringRules",
+        "maxSlots",
+        "filledSlots",
+        "startTime",
+        "revealAt",
+        "status",
+        "rules",
+        "upiId",
+        "upiQrDataUrl",
+        "createdAt"
+      ]
+    },
+    "TournamentRoom": {
+      "title": "TournamentRoom",
+      "description": "Protected room credentials revealed only to approved participants after revealAt.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "roomPassword": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "revealAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["roomId", "roomPassword", "isPublished", "revealAt", "updatedAt"]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "Player or squad registration for a tournament with deterministic ID tournamentId_userId.",
+      "type": "object",
+      "properties": {
+        "tournamentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slotNumber": {
+          "type": "number"
+        },
+        "teamName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "squadMembers": {
+          "type": "array"
+        },
+        "utrNumber": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 12,
+          "pattern": "^[0-9]{12}$"
+        },
+        "paymentProofId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tournamentId",
+        "userId",
+        "slotNumber",
+        "teamName",
+        "squadMembers",
+        "utrNumber",
+        "paymentProofId",
+        "paymentStatus",
+        "adminNote",
+        "createdAt"
+      ]
+    },
+    "UsedUtr": {
+      "title": "UsedUtr",
+      "description": "Deduplication record keyed by 12-digit UTR number to prevent payment screenshot reuse.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tournamentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "tournamentId", "createdAt"]
+    },
+    "Proof": {
+      "title": "Proof",
+      "description": "Client-compressed base64 screenshot for payment verification or match result verification.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["payment", "result"]
+        },
+        "tournamentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 349999
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "type", "tournamentId", "imageDataUrl", "createdAt"]
+    },
+    "MatchResult": {
+      "title": "MatchResult",
+      "description": "Player match result claim and admin-verified points, leaderboard standing, and prize payout state.",
+      "type": "object",
+      "properties": {
+        "tournamentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "registrationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teamName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "ffIgn": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "rankPosition": {
+          "type": "number"
+        },
+        "kills": {
+          "type": "number"
+        },
+        "placementPoints": {
+          "type": "number"
+        },
+        "killPoints": {
+          "type": "number"
+        },
+        "totalPoints": {
+          "type": "number"
+        },
+        "prizeWon": {
+          "type": "number"
+        },
+        "resultProofId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected"]
+        },
+        "payoutStatus": {
+          "type": "string",
+          "enum": ["unpaid", "paid"]
+        },
+        "payoutReference": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tournamentId",
+        "registrationId",
+        "userId",
+        "teamName",
+        "ffIgn",
+        "rankPosition",
+        "kills",
+        "placementPoints",
+        "killPoints",
+        "totalPoints",
+        "prizeWon",
+        "resultProofId",
+        "verificationStatus",
+        "payoutStatus",
+        "payoutReference",
+        "createdAt"
+      ]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Publicly readable Android APK distribution metadata managed exclusively by admins.",
+      "type": "object",
+      "properties": {
+        "apkUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "versionName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "fileSizeMb": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "releaseNotes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "requireApkOnAndroid": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["apkUrl", "versionName", "fileSizeMb", "releaseNotes", "requireApkOnAndroid", "updatedAt"]
+    },
+    "PaymentSettings": {
+      "title": "PaymentSettings",
+      "description": "Admin-managed UPI QR, conversion rate, deposit limits, and payment instructions for wallet top-ups.",
+      "type": "object",
+      "properties": {
+        "upiId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "payeeName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "upiQrDataUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "pointsPerRupee": {
+          "type": "number"
+        },
+        "minDeposit": {
+          "type": "number"
+        },
+        "maxDeposit": {
+          "type": "number"
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "isEnabled": {
+          "type": "boolean"
+        }
+      },
+      "required": ["upiId", "payeeName", "upiQrDataUrl", "pointsPerRupee", "minDeposit", "maxDeposit", "instructions", "isEnabled"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Player wallet points balance managed exclusively by admins.",
+      "type": "object",
+      "properties": {
+        "balance": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["balance"]
+    },
+    "WalletTopup": {
+      "title": "WalletTopup",
+      "description": "Player wallet top-up request with 12-digit UTR number awaiting admin verification.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "points": {
+          "type": "number"
+        },
+        "utrNumber": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 12,
+          "pattern": "^[0-9]{12}$"
+        },
+        "paymentProofId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "amount", "points", "utrNumber", "paymentProofId", "status", "adminNote", "createdAt"]
+    },
+    "WalletUsedUtr": {
+      "title": "WalletUsedUtr",
+      "description": "Admin-managed deduplication record for verified wallet top-up UTRs.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "topupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "topupId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing Free Fire IGN, UID, phone, payout UPI, and RBAC role."
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/Tournament" },
+      "description": "Public tournament definitions managed exclusively by admins."
+    },
+    "/tournament_rooms/{tournamentId}": {
+      "schema": { "$ref": "#/entities/TournamentRoom" },
+      "description": "Sensitive custom room ID and password revealed only to approved registrants after revealAt."
+    },
+    "/registrations/{regId}": {
+      "schema": { "$ref": "#/entities/Registration" },
+      "description": "Deterministic tournamentId_userId registrations with payment status and assigned slot number."
+    },
+    "/used_utrs/{utrNumber}": {
+      "schema": { "$ref": "#/entities/UsedUtr" },
+      "description": "Unique 12-digit UTR registry preventing reuse of payment transaction references."
+    },
+    "/proofs/{proofId}": {
+      "schema": { "$ref": "#/entities/Proof" },
+      "description": "Compressed base64 payment and match result screenshots isolated from list queries."
+    },
+    "/match_results/{resultId}": {
+      "schema": { "$ref": "#/entities/MatchResult" },
+      "description": "Deterministic tournamentId_userId match result submissions, verified standings, and payout records."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Publicly readable Android APK download link and release settings writable only by admins."
+    },
+    "/app_config/payment_settings": {
+      "schema": { "$ref": "#/entities/PaymentSettings" },
+      "description": "UPI QR code, conversion rate, and instructions for player wallet top-ups."
+    },
+    "/wallets/{userId}": {
+      "schema": { "$ref": "#/entities/Wallet" },
+      "description": "Player wallet points balance readable by owner and admins, writable only by admins."
+    },
+    "/wallet_topups/{topupId}": {
+      "schema": { "$ref": "#/entities/WalletTopup" },
+      "description": "Player-submitted UTR top-up requests verified and approved/rejected by admins."
+    },
+    "/wallet_used_utrs/{utr}": {
+      "schema": { "$ref": "#/entities/WalletUsedUtr" },
+      "description": "Admin-only registry of UTR numbers already credited to player wallets."
+    }
+  }
+}

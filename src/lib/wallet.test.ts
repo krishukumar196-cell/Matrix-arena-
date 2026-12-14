@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  calculateWalletPoints,
+  formatPoints,
+  getDepositPresets,
+  sortTopupsNewestFirst,
+  validateWalletTopupForm,
+} from './wallet';
+
+test('calculateWalletPoints floors amount * pointsPerRupee and guards invalid values', () => {
+  assert.equal(calculateWalletPoints(100, 1), 100);
+  assert.equal(calculateWalletPoints(49.9, 2), 99);
+  assert.equal(calculateWalletPoints(50, 10), 500);
+  assert.equal(calculateWalletPoints(0, 10), 0);
+  assert.equal(calculateWalletPoints(-25, 10), 0);
+  assert.equal(calculateWalletPoints(Number.NaN, 10), 0);
+});
+
+test('validateWalletTopupForm enforces enabled flag, deposit limits, and 12-digit UTR', () => {
+  const settings = {
+    isEnabled: true,
+    minDeposit: 20,
+    maxDeposit: 5000,
+    pointsPerRupee: 1,
+  };
+
+  assert.equal(validateWalletTopupForm('100', '123456789012', null).valid, false);
+  assert.equal(
+    validateWalletTopupForm('100', '123456789012', { ...settings, isEnabled: false }).valid,
+    false,
+  );
+  assert.equal(validateWalletTopupForm('10', '123456789012', settings).valid, false);
+  assert.equal(validateWalletTopupForm('10000', '123456789012', settings).valid, false);
+  assert.equal(validateWalletTopupForm('100', '12345', settings).valid, false);
+  assert.equal(validateWalletTopupForm('100', '12345678901a', settings).valid, false);
+
+  const ok = validateWalletTopupForm('250', '412345678901', {
+    ...settings,
+    pointsPerRupee: 2,
+  });
+  assert.equal(ok.valid, true);
+  assert.equal(ok.amount, 250);
+  assert.equal(ok.points, 500);
+  assert.equal(ok.utrNumber, '412345678901');
+});
+
+test('formatPoints and getDepositPresets handle bounds cleanly', () => {
+  assert.equal(formatPoints(0), '0');
+  assert.equal(formatPoints(12500), '12,500');
+  assert.equal(formatPoints(-10), '0');
+  assert.deepEqual(getDepositPresets(50, 500), [50, 100, 250, 500]);
+  assert.deepEqual(getDepositPresets(7500, 10000), [7500]);
+});
+
+test('sortTopupsNewestFirst orders pending/newest records first', () => {
+  const sorted = sortTopupsNewestFirst([
+    { id: 'old', createdAt: { toMillis: () => 1000 } },
+    { id: 'pending-local', createdAt: null },
+    { id: 'mid', createdAt: { toMillis: () => 2000 } },
+  ]);
+  assert.deepEqual(
+    sorted.map((item) => item.id),
+    ['pending-local', 'mid', 'old'],
+  );
+});

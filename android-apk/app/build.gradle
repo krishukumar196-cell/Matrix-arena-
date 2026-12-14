@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.matrixarena.esports'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.matrixarena.esports"
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+
+        resValue "string", "app_name", "Matrix Arena"
+        resValue "string", "launch_url", "https://ais-pre-j4b76735rw5qv3jgu7bms2-483337266348.asia-northeast1.run.app"
+        resValue "string", "host_name", "ais-pre-j4b76735rw5qv3jgu7bms2-483337266348.asia-northeast1.run.app"
+        resValue "string", "provider_authority", "com.matrixarena.esports.fileprovider"
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("KEYSTORE_PASSWORD") ?: "matrixarena123"
+                keyAlias System.getenv("KEY_ALIAS") ?: "matrixarena"
+                keyPassword System.getenv("KEY_PASSWORD") ?: "matrixarena123"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            def ksPath = System.getenv("KEYSTORE_PATH")
+            if (ksPath != null && !ksPath.isEmpty()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
