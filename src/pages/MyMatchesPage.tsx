@@ -33,7 +33,11 @@ import {
   MAP_VISUALS,
   calculateTotalEntryFee,
   formatInr,
+  formatMapLabel,
   formatModeLabel,
+  getTournamentPosterUrl,
+  isCsOrLoneWolfMode,
+  parseTournamentRuleMeta,
 } from '../lib/scoring';
 import { submitMatchResultTransaction } from '../lib/tournamentService';
 import { formatPoints } from '../lib/wallet';
@@ -85,15 +89,17 @@ function RoomCredentialsBox({
       if (snap.exists()) {
         const data = snap.data();
         const isPublished = Boolean(data.isPublished);
+        const docRevealMs = data.revealAt?.toMillis?.() ?? revealMs;
+        const canShow = isPublished && Date.now() >= docRevealMs;
         setRoom({
           id: snap.id,
           roomId: String(data.roomId ?? ''),
           roomPassword: String(data.roomPassword ?? ''),
-          isPublished,
+          isPublished: canShow,
           revealAt: data.revealAt,
           updatedAt: data.updatedAt ?? null,
         });
-        setRoomPendingPublish(!isPublished);
+        setRoomPendingPublish(!canShow);
       } else {
         setRoom(null);
         setRoomPendingPublish(true);
@@ -105,13 +111,43 @@ function RoomCredentialsBox({
     } finally {
       setCheckingRoom(false);
     }
-  }, [tournament.id, registration.paymentStatus, revealUnlocked]);
+  }, [tournament.id, registration.paymentStatus, revealUnlocked, revealMs]);
 
   useEffect(() => {
-    if (revealUnlocked && registration.paymentStatus === 'approved') {
-      void fetchRoomCredentials();
-    }
-  }, [revealUnlocked, registration.paymentStatus, fetchRoomCredentials]);
+    if (!db || !revealUnlocked || registration.paymentStatus !== 'approved') return;
+    setCheckingRoom(true);
+    const roomRef = doc(db, 'tournament_rooms', tournament.id);
+    const unsub = onSnapshot(
+      roomRef,
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          const isPublished = Boolean(data.isPublished);
+          const docRevealMs = data.revealAt?.toMillis?.() ?? revealMs;
+          const canShow = isPublished && Date.now() >= docRevealMs;
+          setRoom({
+            id: snap.id,
+            roomId: String(data.roomId ?? ''),
+            roomPassword: String(data.roomPassword ?? ''),
+            isPublished: canShow,
+            revealAt: data.revealAt,
+            updatedAt: data.updatedAt ?? null,
+          });
+          setRoomPendingPublish(!canShow);
+        } else {
+          setRoom(null);
+          setRoomPendingPublish(true);
+        }
+        setCheckingRoom(false);
+      },
+      () => {
+        setRoom(null);
+        setRoomPendingPublish(true);
+        setCheckingRoom(false);
+      },
+    );
+    return unsub;
+  }, [tournament.id, revealUnlocked, registration.paymentStatus, revealMs]);
 
   const copyValue = async (val: string, field: 'id' | 'pass') => {
     try {
@@ -143,20 +179,20 @@ function RoomCredentialsBox({
 
   if (!revealUnlocked) {
     return (
-      <div className="rounded-2xl bg-[#100D1E] border border-[#2F285B] p-4 space-y-3">
+      <div className="rounded-2xl bg-[#0C0E13] border border-[#2E3646] p-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#FFB020]">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#C6FF2E]">
             <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Room ID &amp; Password Not Released Yet</span>
           </div>
           <CountdownTimer
             targetMs={revealMs}
             pastLabel="Unlocking..."
-            className="text-base font-bold text-[#FFB020]"
+            className="text-base font-bold text-[#C6FF2E]"
             onReachZero={() => setRevealUnlocked(true)}
           />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pt-2 border-t border-[#241E42]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pt-2 border-t border-[#1E232E]">
           <div>
             <div className="text-slate-400">Room Unlocks At</div>
             <div className="font-mono text-slate-200 mt-0.5">
@@ -199,7 +235,7 @@ function RoomCredentialsBox({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#100D1E] border border-[#2A234A] px-3.5 py-3">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#0C0E13] border border-[#242A37] px-3.5 py-3">
             <div className="min-w-0">
               <div className="text-[11px] text-slate-400">Room ID</div>
               <div className="font-mono tabular-nums text-base font-bold text-white truncate">
@@ -210,7 +246,7 @@ function RoomCredentialsBox({
               type="button"
               onClick={() => copyValue(room.roomId, 'id')}
               aria-label="Copy Room ID"
-              className="min-h-[36px] px-3 rounded-lg bg-[#241D42] hover:bg-slate-700 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 shrink-0"
+              className="min-h-[36px] px-3 rounded-lg bg-[#1F2532] hover:bg-slate-700 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 shrink-0"
             >
               {copiedField === 'id' ? (
                 <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
@@ -221,7 +257,7 @@ function RoomCredentialsBox({
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#100D1E] border border-[#2A234A] px-3.5 py-3">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#0C0E13] border border-[#242A37] px-3.5 py-3">
             <div className="min-w-0">
               <div className="text-[11px] text-slate-400">Password</div>
               <div className="font-mono tabular-nums text-base font-bold text-white truncate">
@@ -232,7 +268,7 @@ function RoomCredentialsBox({
               type="button"
               onClick={() => copyValue(room.roomPassword, 'pass')}
               aria-label="Copy Room Password"
-              className="min-h-[36px] px-3 rounded-lg bg-[#241D42] hover:bg-slate-700 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 shrink-0"
+              className="min-h-[36px] px-3 rounded-lg bg-[#1F2532] hover:bg-slate-700 text-xs font-medium text-slate-200 inline-flex items-center gap-1.5 shrink-0"
             >
               {copiedField === 'pass' ? (
                 <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
@@ -248,7 +284,7 @@ function RoomCredentialsBox({
   }
 
   return (
-    <div className="rounded-2xl bg-[#100D1E] border border-[#2F285B] p-4 space-y-3">
+    <div className="rounded-2xl bg-[#0C0E13] border border-[#2E3646] p-4 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-2.5 text-xs text-slate-300">
           <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
@@ -266,18 +302,18 @@ function RoomCredentialsBox({
           </div>
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#241E42] text-xs">
+      <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#1E232E] text-xs">
         <span className="text-slate-400">
           Match Start:{' '}
-          <CountdownTimer targetMs={startMs} pastLabel="Live / Started" className="text-amber-300 font-semibold" />
+          <CountdownTimer targetMs={startMs} pastLabel="Live / Started" className="text-[#D9FF6E] font-semibold" />
         </span>
         <button
           type="button"
           onClick={() => void fetchRoomCredentials()}
           disabled={checkingRoom}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#241D42] hover:bg-[#312859] text-xs font-semibold text-white disabled:opacity-50 transition-colors"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F2532] hover:bg-[#2E384B] text-xs font-semibold text-white disabled:opacity-50 transition-colors"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-[#FFB020] ${checkingRoom ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <RefreshCw className={`w-3.5 h-3.5 text-[#C6FF2E] ${checkingRoom ? 'animate-spin' : ''}`} aria-hidden="true" />
           Check Again
         </button>
       </div>
@@ -457,8 +493,8 @@ export function MyMatchesPage() {
 
   if (!user && authReady) {
     return (
-      <div className="max-w-lg mx-auto py-12 text-center bg-[#16122B] border border-[#2A234A] rounded-2xl p-8 space-y-4">
-        <Swords className="w-10 h-10 text-[#FF8C1A] mx-auto" aria-hidden="true" />
+      <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
+        <Swords className="w-10 h-10 text-[#C6FF2E] mx-auto" aria-hidden="true" />
         <h1 className="font-display text-3xl font-bold text-white">Your Booked Matches</h1>
         <p className="text-sm text-slate-400">
           Sign in to view all your booked matches, live Room ID &amp; Password, and submit match
@@ -467,7 +503,7 @@ export function MyMatchesPage() {
         <Link
           to="/auth"
           state={{ from: '/matches' }}
-          className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors"
+          className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors"
         >
           Sign In
         </Link>
@@ -491,7 +527,7 @@ export function MyMatchesPage() {
           <div
             role="tablist"
             aria-label="Filter booked matches"
-            className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#16122B] border border-[#2A234A] self-start sm:self-auto"
+            className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#11141B] border border-[#242A37] self-start sm:self-auto"
           >
             {(
               [
@@ -510,7 +546,7 @@ export function MyMatchesPage() {
                   onClick={() => setFilterTab(tab.id)}
                   className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-gradient-to-r from-[#FF8C1A] to-[#FF6B1A] text-white'
+                      ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
                       : 'text-slate-400 hover:text-slate-100'
                   }`}
                 >
@@ -524,10 +560,10 @@ export function MyMatchesPage() {
 
       {loading ? (
         <div className="py-16 flex justify-center">
-          <Loader2 className="w-7 h-7 text-[#FF8C1A] animate-spin" aria-label="Loading matches" />
+          <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading matches" />
         </div>
       ) : registrations.length === 0 ? (
-        <div className="rounded-2xl bg-[#16122B] border border-[#2A234A] p-10 text-center space-y-4">
+        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-10 text-center space-y-4">
           <Swords className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
           <h2 className="font-display text-2xl font-bold text-white">No Registered Matches Yet</h2>
           <p className="text-sm text-slate-400 max-w-md mx-auto">
@@ -535,18 +571,18 @@ export function MyMatchesPage() {
           </p>
           <Link
             to="/"
-            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors"
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors"
           >
             Browse Lobby
           </Link>
         </div>
       ) : visibleRegistrations.length === 0 ? (
-        <div className="rounded-2xl bg-[#16122B] border border-[#2A234A] p-8 text-center space-y-3">
+        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-8 text-center space-y-3">
           <p className="text-sm text-slate-300">No matches in this filter.</p>
           <button
             type="button"
             onClick={() => setFilterTab('all')}
-            className="px-4 py-2 rounded-xl bg-[#241D42] text-xs font-semibold text-white hover:bg-[#312859]"
+            className="px-4 py-2 rounded-xl bg-[#1F2532] text-xs font-semibold text-white hover:bg-[#2E384B]"
           >
             Show All Booked Matches ({counts.all})
           </button>
@@ -560,7 +596,12 @@ export function MyMatchesPage() {
             const now = Date.now();
             const isDone = tourney?.status === 'completed' || tourney?.status === 'cancelled';
             const roomReadyByTime = now >= revealMs;
-            const visual = tourney ? MAP_VISUALS[tourney.map] ?? MAP_VISUALS.Bermuda : MAP_VISUALS.Bermuda;
+            const mapLabel = tourney ? formatMapLabel(tourney.map, tourney.rules) : '';
+            const modeLabel = tourney ? formatModeLabel(tourney.mode, tourney.rules) : '';
+            const posterUrl = tourney ? getTournamentPosterUrl(tourney) : null;
+            const visual = tourney
+              ? MAP_VISUALS[mapLabel] ?? MAP_VISUALS[tourney.map] ?? MAP_VISUALS.Bermuda
+              : MAP_VISUALS.Bermuda;
 
             const statusLabel =
               reg.paymentStatus === 'approved'
@@ -589,27 +630,33 @@ export function MyMatchesPage() {
                 key={reg.id}
                 type="button"
                 onClick={() => setSelectedRegId(reg.id)}
-                className="group w-full text-left bg-[#16122B] hover:bg-[#1C1736] border border-[#2A234A] hover:border-[#FFB020]/70 rounded-2xl overflow-hidden transition-all flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF8C1A]"
+                className="group w-full text-left bg-[#11141B] hover:bg-[#181C25] border border-[#242A37] hover:border-[#C6FF2E]/70 rounded-2xl overflow-hidden transition-all flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6FF2E]"
               >
                 {/* Compact Header Strip */}
-                <div className={`relative h-20 w-full overflow-hidden bg-gradient-to-br ${visual.accentGradient}`}>
-                  {visual.imageUrl && (
+                <div
+                  className={`relative w-full overflow-hidden ${
+                    posterUrl
+                      ? 'aspect-video bg-[#0C0E13]'
+                      : `h-20 bg-gradient-to-br ${visual.accentGradient}`
+                  }`}
+                >
+                  {(posterUrl || visual.imageUrl) && (
                     <img
-                      src={visual.imageUrl}
-                      alt={tourney ? `${tourney.map} map` : 'Tournament map'}
+                      src={posterUrl || visual.imageUrl || ''}
+                      alt={tourney ? `${tourney.title} banner` : 'Tournament banner'}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover opacity-50 group-hover:scale-[1.03] transition-transform duration-300"
+                      className={`w-full h-full object-cover ${
+                        posterUrl ? 'opacity-90' : 'opacity-50'
+                      } group-hover:scale-[1.03] transition-transform duration-300`}
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#16122B] via-[#16122B]/55 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#11141B] via-[#11141B]/45 to-transparent" />
                   <div className="absolute inset-x-4 bottom-2.5 flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-200 truncate">
-                      {tourney
-                        ? `${tourney.map} · ${formatModeLabel(tourney.mode)}`
-                        : reg.tournamentId}{' '}
-                      · <span className="font-mono text-slate-300">{entryLabel}</span>
+                    <span className="text-xs font-medium text-slate-100 truncate drop-shadow">
+                      {tourney ? `${mapLabel} · ${modeLabel}` : reg.tournamentId} ·{' '}
+                      <span className="font-mono text-slate-200">{entryLabel}</span>
                     </span>
-                    <span className={`text-xs font-mono font-bold shrink-0 ${statusColor}`}>
+                    <span className={`text-xs font-mono font-bold shrink-0 drop-shadow ${statusColor}`}>
                       {statusLabel}
                     </span>
                   </div>
@@ -619,11 +666,11 @@ export function MyMatchesPage() {
                 <div className="p-4 flex-1 flex flex-col justify-between gap-3 w-full">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className="font-display text-xl font-bold tracking-wide text-white group-hover:text-[#FFB020] transition-colors truncate">
+                      <h2 className="font-display text-xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
                         {tourney ? tourney.title : 'Tournament Match'}
                       </h2>
                       <ChevronRight
-                        className="w-4 h-4 text-slate-400 group-hover:text-[#FFB020] shrink-0 transition-transform group-hover:translate-x-0.5"
+                        className="w-4 h-4 text-slate-400 group-hover:text-[#C6FF2E] shrink-0 transition-transform group-hover:translate-x-0.5"
                         aria-hidden="true"
                       />
                     </div>
@@ -634,7 +681,7 @@ export function MyMatchesPage() {
                   </div>
 
                   {/* Match Time & Room Status Row */}
-                  <div className="rounded-xl bg-[#100D1E] border border-[#241E42] px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div className="rounded-xl bg-[#0C0E13] border border-[#1E232E] px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
                     {tourney ? (
                       <>
                         <div className="flex items-center gap-1.5 text-slate-300 min-w-0">
@@ -652,12 +699,12 @@ export function MyMatchesPage() {
                             </>
                           ) : (
                             <>
-                              <Lock className="w-3.5 h-3.5 text-[#FFB020] shrink-0" aria-hidden="true" />
+                              <Lock className="w-3.5 h-3.5 text-[#C6FF2E] shrink-0" aria-hidden="true" />
                               <span className="truncate">Room unlocks in</span>
                             </>
                           )}
                         </div>
-                        <div className="font-mono tabular-nums font-semibold text-[#FFB020] shrink-0">
+                        <div className="font-mono tabular-nums font-semibold text-[#C6FF2E] shrink-0">
                           {isDone ? (
                             myResult ? (
                               <span className="text-emerald-400 capitalize">
@@ -667,7 +714,7 @@ export function MyMatchesPage() {
                               <span className="text-slate-400">Tap for Result</span>
                             )
                           ) : roomReadyByTime ? (
-                            <CountdownTimer targetMs={startMs} pastLabel="Live Now" className="text-amber-300" />
+                            <CountdownTimer targetMs={startMs} pastLabel="Live Now" className="text-[#D9FF6E]" />
                           ) : (
                             <CountdownTimer targetMs={revealMs} pastLabel="Unlocking" />
                           )}
@@ -692,9 +739,9 @@ export function MyMatchesPage() {
           aria-labelledby="match-detail-title"
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full sm:max-w-2xl bg-[#16122B] border border-[#2A234A] rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto">
+          <div className="w-full sm:max-w-2xl bg-[#11141B] border border-[#242A37] rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto">
             {/* Sticky Modal Header */}
-            <div className="sticky top-0 z-10 bg-[#16122B]/95 backdrop-blur border-b border-[#241E42] px-5 py-4 flex items-center justify-between gap-3">
+            <div className="sticky top-0 z-10 bg-[#11141B]/95 backdrop-blur border-b border-[#1E232E] px-5 py-4 flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setSelectedRegId(null)}
@@ -707,25 +754,37 @@ export function MyMatchesPage() {
                 type="button"
                 aria-label="Close match details"
                 onClick={() => setSelectedRegId(null)}
-                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-[#241D42]"
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-[#1F2532]"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
             <div className="p-5 sm:p-6 space-y-5">
+              {/* Optional 16:9 Tournament Poster */}
+              {selectedTournament && getTournamentPosterUrl(selectedTournament) && (
+                <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-[#242A37] bg-[#0C0E13]">
+                  <img
+                    src={getTournamentPosterUrl(selectedTournament) || ''}
+                    alt={`${selectedTournament.title} poster`}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              )}
+
               {/* Match Title & Core Badges */}
               <div className="space-y-2">
                 <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2">
                   <span>
                     {selectedTournament
-                      ? `${selectedTournament.map} · ${formatModeLabel(selectedTournament.mode)}`
+                      ? `${formatMapLabel(selectedTournament.map, selectedTournament.rules)} · ${formatModeLabel(selectedTournament.mode, selectedTournament.rules)}`
                       : selectedRegistration.tournamentId}
                   </span>
                   {selectedTournament && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="capitalize font-semibold text-[#FFB020]">
+                      <span className="capitalize font-semibold text-[#C6FF2E]">
                         {selectedTournament.status}
                       </span>
                     </>
@@ -754,9 +813,9 @@ export function MyMatchesPage() {
               {/* Match Schedule, Prize & Entry Summary */}
               {selectedTournament && (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="rounded-xl bg-[#100D1E] border border-[#241E42] p-3.5">
+                  <div className="rounded-xl bg-[#0C0E13] border border-[#1E232E] p-3.5">
                     <div className="text-[11px] text-slate-400 flex items-center gap-1">
-                      <CalendarClock className="w-3.5 h-3.5 text-[#FFB020]" aria-hidden="true" />
+                      <CalendarClock className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
                       Match Time
                     </div>
                     <div className="text-xs font-mono font-semibold text-white mt-1">
@@ -767,7 +826,7 @@ export function MyMatchesPage() {
                         minute: '2-digit',
                       })}
                     </div>
-                    <div className="text-[11px] text-amber-300 mt-0.5">
+                    <div className="text-[11px] text-[#D9FF6E] mt-0.5">
                       <CountdownTimer
                         targetMs={getTournamentTiming(selectedTournament).startMs}
                         pastLabel="Started / Live"
@@ -775,22 +834,26 @@ export function MyMatchesPage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-[#100D1E] border border-[#241E42] p-3.5">
+                  <div className="rounded-xl bg-[#0C0E13] border border-[#1E232E] p-3.5">
                     <div className="text-[11px] text-slate-400 flex items-center gap-1">
-                      <Trophy className="w-3.5 h-3.5 text-[#FFB020]" aria-hidden="true" />
-                      {selectedTournament.mode === 'CS_SQUAD' ? 'Winner Prize' : 'Prize Pool'}
+                      <Trophy className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
+                      {isCsOrLoneWolfMode(selectedTournament.mode, selectedTournament.rules)
+                        ? 'Winning Team Prize'
+                        : 'Prize Pool'}
                     </div>
-                    <div className="text-sm font-mono font-bold text-[#FFB020] mt-1">
-                      {formatInr(selectedTournament.prizePool)}
+                    <div className="text-sm font-mono font-bold text-[#C6FF2E] mt-1">
+                      {isCsOrLoneWolfMode(selectedTournament.mode, selectedTournament.rules)
+                        ? `${formatPoints(selectedTournament.prizePool)} Pts`
+                        : formatInr(selectedTournament.prizePool)}
                     </div>
-                    {selectedTournament.mode !== 'CS_SQUAD' && (
+                    {!isCsOrLoneWolfMode(selectedTournament.mode, selectedTournament.rules) && (
                       <div className="text-[11px] text-slate-400 mt-0.5">
                         Per Kill: {formatInr(selectedTournament.perKillPrize)}
                       </div>
                     )}
                   </div>
 
-                  <div className="rounded-xl bg-[#100D1E] border border-[#241E42] p-3.5 col-span-2 sm:col-span-1">
+                  <div className="rounded-xl bg-[#0C0E13] border border-[#1E232E] p-3.5 col-span-2 sm:col-span-1">
                     <div className="text-[11px] text-slate-400">Your Entry</div>
                     <div className="text-sm font-mono font-bold text-white mt-1">
                       {selectedTournament.entryFee === 0
@@ -807,17 +870,17 @@ export function MyMatchesPage() {
               )}
 
               {/* Registered Team & Squad Roster */}
-              <section className="rounded-2xl bg-[#100D1E] border border-[#241E42] p-4 space-y-3">
+              <section className="rounded-2xl bg-[#0C0E13] border border-[#1E232E] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                    <Users className="w-4 h-4 text-[#FF8C1A]" aria-hidden="true" />
+                    <Users className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
                     <span>Team: {selectedRegistration.teamName}</span>
                   </div>
                   <span className="text-[11px] font-mono text-emerald-400 capitalize">
                     {selectedRegistration.paymentStatus}
                   </span>
                 </div>
-                <div className="divide-y divide-[#1D1738] text-xs">
+                <div className="divide-y divide-[#1F2532] text-xs">
                   {selectedRegistration.squadMembers.map((member, idx) => (
                     <div key={`${member.uid}-${idx}`} className="py-2 flex items-center justify-between gap-2">
                       <span className="text-slate-200 font-medium">
@@ -828,25 +891,25 @@ export function MyMatchesPage() {
                   ))}
                 </div>
                 {selectedRegistration.adminNote && (
-                  <p className="text-[11px] text-slate-400 pt-2 border-t border-[#1D1738]">
+                  <p className="text-[11px] text-slate-400 pt-2 border-t border-[#1F2532]">
                     {selectedRegistration.adminNote}
                   </p>
                 )}
               </section>
 
               {/* Rules Preview */}
-              {selectedTournament?.rules && (
-                <section className="rounded-2xl bg-[#100D1E] border border-[#241E42] p-4 space-y-1.5">
+              {selectedTournament && parseTournamentRuleMeta(selectedTournament.rules).cleanRules && (
+                <section className="rounded-2xl bg-[#0C0E13] border border-[#1E232E] p-4 space-y-1.5">
                   <div className="text-xs font-semibold text-white">Match Rules</div>
                   <p className="text-xs text-slate-300 whitespace-pre-line leading-relaxed">
-                    {selectedTournament.rules}
+                    {parseTournamentRuleMeta(selectedTournament.rules).cleanRules}
                   </p>
                 </section>
               )}
 
               {/* Post-Match Result Submission & Full Lobby Link */}
               {selectedTournament && (
-                <div className="pt-2 border-t border-[#241E42] flex flex-col gap-3">
+                <div className="pt-2 border-t border-[#1E232E] flex flex-col gap-3">
                   {selectedRegistration.paymentStatus === 'approved' && (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       {selectedResult ? (
@@ -887,7 +950,7 @@ export function MyMatchesPage() {
                             setResultProof(null);
                             setSubmitError(null);
                           }}
-                          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-xs font-semibold text-white whitespace-nowrap shrink-0 transition-all"
+                          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-xs font-semibold text-[#07080A] font-bold whitespace-nowrap shrink-0 transition-all"
                         >
                           <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                           {selectedResult ? 'Resubmit Result' : 'Submit Match Result'}
@@ -898,7 +961,7 @@ export function MyMatchesPage() {
 
                   <Link
                     to={`/tournaments/${selectedTournament.id}`}
-                    className="w-full min-h-[42px] rounded-xl bg-[#241D42] hover:bg-[#312859] border border-[#2F285B] text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 transition-colors"
+                    className="w-full min-h-[42px] rounded-xl bg-[#1F2532] hover:bg-[#2E384B] border border-[#2E3646] text-xs font-semibold text-slate-200 flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <span>Open Full Tournament Page</span>
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -918,7 +981,7 @@ export function MyMatchesPage() {
           aria-labelledby="submit-result-title"
           className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full sm:max-w-lg bg-[#16122B] border border-[#2A234A] rounded-t-3xl sm:rounded-2xl p-6 max-h-[92vh] overflow-y-auto space-y-5">
+          <div className="w-full sm:max-w-lg bg-[#11141B] border border-[#242A37] rounded-t-3xl sm:rounded-2xl p-6 max-h-[92vh] overflow-y-auto space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2
@@ -935,7 +998,7 @@ export function MyMatchesPage() {
                 type="button"
                 aria-label="Close result modal"
                 onClick={() => setActiveSubmission(null)}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-[#241D42]"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-slate-400 hover:text-white hover:bg-[#1F2532]"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -955,7 +1018,7 @@ export function MyMatchesPage() {
                     required
                     value={rankPosition}
                     onChange={(e) => setRankPosition(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm font-mono tabular-nums text-white"
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -973,7 +1036,7 @@ export function MyMatchesPage() {
                     required
                     value={kills}
                     onChange={(e) => setKills(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm font-mono tabular-nums text-white"
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white"
                   />
                 </div>
               </div>
@@ -998,14 +1061,14 @@ export function MyMatchesPage() {
                 <button
                   type="button"
                   onClick={() => setActiveSubmission(null)}
-                  className="px-4 py-2.5 rounded-xl bg-[#100D1E] border border-[#2F285B] text-sm text-slate-300 hover:text-white"
+                  className="px-4 py-2.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] text-sm text-slate-300 hover:text-white"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold disabled:opacity-60"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                   Submit Proof

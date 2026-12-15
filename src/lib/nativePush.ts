@@ -1,0 +1,177 @@
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
+import {
+  PushNotifications,
+  type ActionPerformed,
+  type PushNotificationSchema,
+  type Token,
+} from '@capacitor/push-notifications';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { db } from './firebase';
+
+export interface NativePushAlert {
+  id: string;
+  title: string;
+  body: string;
+  link: string;
+}
+
+export interface NativePushHandlers {
+  onReceived: (alert: NativePushAlert) => void;
+  onActionPerformed: (targetPath: string) => void;
+  onStatusChange?: (status: 'syncing' | 'synced' | 'denied' | 'error') => void;
+}
+
+export function isNativeCapacitorApp(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
+function resolveNotificationLink(data?: Record<string, unknown>): string {
+  if (!data) return '/notifications';
+  const rawLink =
+    (typeof data.url === 'string' && data.url) ||
+    (typeof data.link === 'string' && data.link) ||
+    '';
+  if (rawLink.startsWith('/')) return rawLink;
+
+  const category = typeof data.category === 'string' ? data.category.toLowerCase() : '';
+  const type = typeof data.type === 'string' ? data.type.toLowerCase() : '';
+  if (category === 'wallet' || type.includes('wallet') || type.includes('withdraw') || type.includes('topup')) {
+    return '/wallet';
+  }
+  if (category === 'prize' || type.includes('payout')) {
+    return '/payouts';
+  }
+  if (category === 'room' || type.includes('room')) {
+    return '/matches';
+  }
+  if (typeof data.tournamentId === 'string' && data.tournamentId.trim()) {
+    return `/tournaments/${data.tournamentId.trim()}`;
+  }
+  return '/notifications';
+}
+
+export async function initNativeAndroidPush(
+  uid: string,
+  handlers: NativePushHandlers,
+): Promise<() => void> {
+  if (!isNativeCapacitorApp()) {
+    return () => {};
+  }
+
+  const listenerHandles: PluginListenerHandle[] = [];
+  let disposed = false;
+
+  const cleanup = () => {
+    disposed = true;
+    listenerHandles.forEach((handle) => {
+      void handle.remove().catch(() => {});
+    });
+    listenerHandles.length = 0;
+  };
+
+  try {
+    // Ensure high-importance Android notification channel "default" exists for lock-screen sound + vibration
+    if (Capacitor.getPlatform() === 'android') {
+      try {
+        await PushNotifications.createChannel({
+          id: 'default',
+          name: 'Matrix Arena Alerts',
+          description: 'Room IDs, tournament reminders, wallet updates, and admin announcements.',
+          importance: 5,
+          visibility: 1,
+          sound: 'default',
+          vibration: true,
+          lights: true,
+        });
+      } catch {
+        // Non-fatal if channel already exists or unsupported on older Android versions
+      }
+    }
+
+    let permStatus = await PushNotifications.checkPermissions();
+    if (permStatus.receive === 'prompt' || permStatus.receive === 'prompt-with-rationale') {
+      permStatus = await PushNotifications.requestPermissions();
+    }
+
+    if (disposed) return cleanup;
+
+    if (permStatus.receive !== 'granted') {
+      handlers.onStatusChange?.('denied');
+      return cleanup;
+    }
+
+    handlers.onStatusChange?.('syncing');
+
+    const regHandle = await PushNotifications.addListener('registration', async (token: Token) => {
+      if (disposed || !db || !token?.value) return;
+      try {
+        await setDoc(doc(db, 'push_tokens', uid), {
+          userId: uid,
+          token: token.value,
+          role: 'player',
+          platform: 'android-apk',
+          updatedAt: serverTimestamp(),
+        });
+        handlers.onStatusChange?.('synced');
+      } catch {
+        handlers.onStatusChange?.('error');
+      }
+    });
+    listenerHandles.push(regHandle);
+
+    const errHandle = await PushNotifications.addListener('registrationError', () => {
+      if (!disposed) {
+        handlers.onStatusChange?.('error');
+      }
+    });
+    listenerHandles.push(errHandle);
+
+    const recvHandle = await PushNotifications.addListener(
+      'pushNotificationReceived',
+      (notification: PushNotificationSchema) => {
+        if (disposed) return;
+        const data = (notification.data || {}) as Record<string, unknown>;
+        const title =
+          notification.title ||
+          (typeof data.title === 'string' ? data.title : '') ||
+          'Matrix Arena Alert';
+        const body =
+          notification.body ||
+          (typeof data.body === 'string' ? data.body : '') ||
+          'Tap to view your latest update.';
+        const link = resolveNotificationLink(data);
+
+        handlers.onReceived({
+          id: notification.id || `native-push-${Date.now()}`,
+          title,
+          body,
+          link,
+        });
+      },
+    );
+    listenerHandles.push(recvHandle);
+
+    const actionHandle = await PushNotifications.addListener(
+      'pushNotificationActionPerformed',
+      (action: ActionPerformed) => {
+        if (disposed) return;
+        const data = (action.notification?.data || {}) as Record<string, unknown>;
+        const link = resolveNotificationLink(data);
+        handlers.onActionPerformed(link);
+      },
+    );
+    listenerHandles.push(actionHandle);
+
+    await PushNotifications.register();
+  } catch {
+    if (!disposed) {
+      handlers.onStatusChange?.('error');
+    }
+  }
+
+  return cleanup;
+}

@@ -70,19 +70,19 @@ export function ImageUploader({
       />
 
       {previewUrl ? (
-        <div className="relative rounded-xl overflow-hidden border border-[#2F285B] bg-[#100D1E]">
+        <div className="relative rounded-xl overflow-hidden border border-[#2E3646] bg-[#0C0E13]">
           <img
             src={previewUrl}
             alt={label}
             referrerPolicy="no-referrer"
-            className="w-full max-h-60 object-contain bg-[#100D1E]"
+            className="w-full max-h-60 object-contain bg-[#0C0E13]"
           />
-          <div className="p-3 bg-[#16122B] border-t border-[#2A234A] flex items-center justify-between gap-3">
+          <div className="p-3 bg-[#11141B] border-t border-[#242A37] flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={compressing}
-              className="text-xs font-medium text-slate-200 hover:text-white px-3 py-2 rounded-lg bg-[#241D42] border border-[#2F285B] transition-colors"
+              className="text-xs font-medium text-slate-200 hover:text-white px-3 py-2 rounded-lg bg-[#1F2532] border border-[#2E3646] transition-colors"
             >
               Replace Screenshot
             </button>
@@ -91,7 +91,7 @@ export function ImageUploader({
                 type="button"
                 onClick={() => onChange(null)}
                 aria-label="Remove screenshot"
-                className="inline-flex items-center gap-1 text-xs font-medium text-rose-400 hover:text-rose-300 px-2.5 py-2 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1 text-xs font-medium text-rose-400 hover:text-[#D9FF6E] px-2.5 py-2 rounded-lg transition-colors"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                 Remove
@@ -104,11 +104,11 @@ export function ImageUploader({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={compressing}
-          className="w-full min-h-[116px] rounded-xl border border-dashed border-[#2F285B] hover:border-[#FF8C1A]/70 bg-[#100D1E]/80 hover:bg-[#16122B] transition-colors p-5 flex flex-col items-center justify-center gap-2 text-center"
+          className="w-full min-h-[116px] rounded-xl border border-dashed border-[#2E3646] hover:border-[#C6FF2E]/70 bg-[#0C0E13]/80 hover:bg-[#11141B] transition-colors p-5 flex flex-col items-center justify-center gap-2 text-center"
         >
           {compressing ? (
             <>
-              <Loader2 className="w-6 h-6 text-[#FF8C1A] animate-spin" aria-hidden="true" />
+              <Loader2 className="w-6 h-6 text-[#C6FF2E] animate-spin" aria-hidden="true" />
               <span className="text-sm font-medium text-slate-200">
                 Compressing screenshot...
               </span>

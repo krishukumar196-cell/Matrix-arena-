@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Matrix Arena — Free Fire Esports",
+  "short_name": "MatrixArena",
+  "description": "Mobile-first Free Fire esports tournament platform with Wallet Points slot booking, live Room IDs, verified leaderboards, and instant alerts.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#07080A",
+  "background_color": "#07080A",
+  "categories": ["games", "sports", "entertainment"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -30,8 +30,8 @@ export class ErrorBoundary extends React.Component<
   render(): React.ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#100D1E] text-slate-100 flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-[#16122B] border border-[#2A234A] rounded-2xl p-6 space-y-4">
+        <div className="min-h-screen bg-[#0C0E13] text-slate-100 flex items-center justify-center p-6">
+          <div className="max-w-lg w-full bg-[#11141B] border border-[#242A37] rounded-2xl p-6 space-y-4">
             <div className="flex items-center gap-3 text-amber-400">
               <AlertTriangle className="w-6 h-6 shrink-0" />
               <h1 className="font-display text-2xl font-bold tracking-wide text-white">
@@ -47,7 +47,7 @@ export class ErrorBoundary extends React.Component<
                 this.setState({ hasError: false, message: '' });
                 window.location.href = '/';
               }}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors"
             >
               <RotateCcw className="w-4 h-4" />
               Reload Arena

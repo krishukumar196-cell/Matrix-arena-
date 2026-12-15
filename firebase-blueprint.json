@@ -61,11 +61,21 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["BR_SOLO", "BR_DUO", "BR_SQUAD", "CS_SQUAD"]
+          "enum": [
+            "BR_SOLO",
+            "BR_DUO",
+            "BR_SQUAD",
+            "CS_1V1",
+            "CS_2V2",
+            "CS_SQUAD",
+            "LONE_WOLF_1V1",
+            "LONE_WOLF_2V2"
+          ]
         },
         "map": {
           "type": "string",
-          "enum": ["Bermuda", "Purgatory", "Kalahari", "Alpine", "Nextera"]
+          "minLength": 2,
+          "maxLength": 60
         },
         "entryFee": {
           "type": "number"
@@ -106,12 +116,15 @@
         },
         "upiId": {
           "type": "string",
-          "minLength": 5,
           "maxLength": 80
         },
         "upiQrDataUrl": {
           "type": "string",
-          "maxLength": 350000
+          "maxLength": 450000
+        },
+        "posterDataUrl": {
+          "type": "string",
+          "maxLength": 450000
         },
         "createdAt": {
           "type": "string",
@@ -595,28 +608,41 @@
     },
     "NotificationDoc": {
       "title": "NotificationDoc",
-      "description": "Targeted or broadcast player notification sent by admins.",
+      "description": "Admin broadcast, tournament-scoped, or player-targeted notification.",
       "type": "object",
       "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600
+        },
+        "audience": {
+          "type": "string",
+          "enum": ["all", "tournament", "player"]
+        },
+        "tournamentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetUserId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "userId": {
           "type": "string",
-          "minLength": 1,
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "category": {
           "type": "string",
           "enum": ["room", "match", "wallet", "prize", "announcement"]
-        },
-        "title": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 100
-        },
-        "body": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 500
         },
         "link": {
           "type": "string",
@@ -629,7 +655,58 @@
           "format": "date-time"
         }
       },
-      "required": ["userId", "category", "title", "body", "link", "createdAt"]
+      "required": ["title", "body", "createdAt"]
+    },
+    "PushSettings": {
+      "title": "PushSettings",
+      "description": "Admin-managed Firebase Web Push VAPID public key configuration for FCM token registration.",
+      "type": "object",
+      "properties": {
+        "vapidKey": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["vapidKey"]
+    },
+    "PushToken": {
+      "title": "PushToken",
+      "description": "Player FCM device registration token for background and outer-app push notifications.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 512
+        },
+        "role": {
+          "type": "string",
+          "enum": ["player", "admin"]
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "token", "role", "platform", "updatedAt"]
     }
   },
   "firestore": {
@@ -669,6 +746,10 @@
       "schema": { "$ref": "#/entities/PaymentSettings" },
       "description": "UPI QR code, conversion rate, and instructions for player wallet top-ups."
     },
+    "/app_config/push_settings": {
+      "schema": { "$ref": "#/entities/PushSettings" },
+      "description": "Firebase Web Push VAPID public key configuration readable by signed-in players."
+    },
     "/wallets/{userId}": {
       "schema": { "$ref": "#/entities/Wallet" },
       "description": "Player wallet points balance readable by owner and admins, writable only by admins."
@@ -687,7 +768,11 @@
     },
     "/notifications/{notificationId}": {
       "schema": { "$ref": "#/entities/NotificationDoc" },
-      "description": "Targeted or broadcast player alerts and announcements."
+      "description": "Admin broadcast, tournament-scoped, or player-targeted alerts."
+    },
+    "/push_tokens/{uid}": {
+      "schema": { "$ref": "#/entities/PushToken" },
+      "description": "FCM push notification tokens registered by signed-in players."
     }
   }
 }

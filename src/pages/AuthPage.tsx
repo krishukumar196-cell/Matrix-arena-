@@ -35,7 +35,7 @@ export function AuthPage() {
 
   if (user) {
     return (
-      <div className="max-w-md mx-auto py-12 text-center bg-[#16122B] border border-[#2A234A] rounded-2xl p-8 space-y-5">
+      <div className="max-w-md mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-5">
         <ArenaEmblem size="lg" className="mx-auto" />
         <div className="space-y-2">
           <h1 className="font-display text-3xl font-bold text-white">You are already signed in</h1>
@@ -46,13 +46,13 @@ export function AuthPage() {
         <div className="flex items-center justify-center gap-3 pt-1">
           <Link
             to="/"
-            className="min-h-[44px] inline-flex items-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FF8C1A] to-[#FF6B1A] text-white text-sm font-semibold transition-all"
+            className="min-h-[44px] inline-flex items-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] text-sm font-bold transition-all"
           >
             Go to Lobby
           </Link>
           <Link
             to="/profile"
-            className="min-h-[44px] inline-flex items-center px-5 py-2.5 rounded-xl bg-[#1E193A] border border-[#332A5C] text-slate-200 text-sm font-medium transition-colors"
+            className="min-h-[44px] inline-flex items-center px-5 py-2.5 rounded-xl bg-[#1B202B] border border-[#31394A] text-slate-200 text-sm font-medium transition-colors"
           >
             My Profile
           </Link>
@@ -137,11 +137,11 @@ export function AuthPage() {
 
   return (
     <div className="max-w-md mx-auto py-4 sm:py-8">
-      <div className="bg-gradient-to-b from-[#16122B] to-[#110D22] border border-[#2A234A] rounded-3xl px-6 py-8 sm:px-8 space-y-6 shadow-2xl">
+      <div className="bg-gradient-to-b from-[#11141B] to-[#0C0E13] border border-[#242A37] rounded-3xl px-6 py-8 sm:px-8 space-y-6 shadow-2xl">
         {/* Centered Gold Emblem & Brand Header */}
         <div className="text-center space-y-2.5">
           <ArenaEmblem size="lg" className="mx-auto" />
-          <p className="font-display text-xl font-bold tracking-widest text-[#FF8C1A]">
+          <p className="font-display text-xl font-bold tracking-widest text-[#C6FF2E]">
             MATRIX ARENA
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
@@ -172,7 +172,7 @@ export function AuthPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
-                className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#191538] border border-[#2F285B] focus:border-[#FF7A18] focus:outline-none text-sm text-white placeholder:text-slate-500 transition-colors"
+                className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500 transition-colors"
               />
             </div>
           </div>
@@ -194,7 +194,7 @@ export function AuthPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 6 characters"
-                className="w-full h-12 pl-10 pr-11 rounded-xl bg-[#191538] border border-[#2F285B] focus:border-[#FF7A18] focus:outline-none text-sm text-white placeholder:text-slate-500 transition-colors"
+                className="w-full h-12 pl-10 pr-11 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500 transition-colors"
               />
               <button
                 type="button"
@@ -212,7 +212,7 @@ export function AuthPage() {
           </div>
 
           {mode === 'signup' && (
-            <div className="space-y-4 pt-2 border-t border-[#2A234A]">
+            <div className="space-y-4 pt-2 border-t border-[#242A37]">
               <div className="space-y-1.5">
                 <label htmlFor="auth-fullname" className="block text-xs font-medium text-slate-300">
                   Full Name
@@ -229,7 +229,7 @@ export function AuthPage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Aarav Sharma"
-                    className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#191538] border border-[#2F285B] focus:border-[#FF7A18] focus:outline-none text-sm text-white placeholder:text-slate-500"
+                    className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -246,7 +246,7 @@ export function AuthPage() {
                     value={ffIgn}
                     onChange={(e) => setFfIgn(e.target.value)}
                     placeholder="IND_BLAZE"
-                    className="w-full h-12 px-3.5 rounded-xl bg-[#191538] border border-[#2F285B] focus:border-[#FF7A18] focus:outline-none text-sm text-white placeholder:text-slate-500"
+                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -262,7 +262,7 @@ export function AuthPage() {
                     value={ffUid}
                     onChange={(e) => setFfUid(e.target.value.replace(/\D/g, ''))}
                     placeholder="1948273645"
-                    className="w-full h-12 px-3.5 rounded-xl bg-[#191538] border border-[#2F285B] focus:border-[#FF7A18] focus:outline-none text-sm font-mono tabular-nums text-white placeholder:text-slate-500"
+                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -279,7 +279,7 @@ export function AuthPage() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="9876543210"
-                    className="w-full h-12 px-3.5 rounded-xl bg-[#191538] border border-[#2F285B] focus:border-[#FF7A18] focus:outline-none text-sm font-mono tabular-nums text-white placeholder:text-slate-500"
+                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white placeholder:text-slate-500"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -293,7 +293,7 @@ export function AuthPage() {
                     value={payoutUpi}
                     onChange={(e) => setPayoutUpi(e.target.value)}
                     placeholder="player@okicici"
-                    className="w-full h-12 px-3.5 rounded-xl bg-[#191538] border border-[#2F285B] focus:border-[#FF7A18] focus:outline-none text-sm font-mono text-white placeholder:text-slate-500"
+                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono text-white placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -323,9 +323,9 @@ export function AuthPage() {
         {!isStandaloneApk && (
           <>
             <div className="flex items-center gap-3 text-xs font-semibold text-slate-500">
-              <div className="flex-1 h-px bg-[#2A234A]" />
+              <div className="flex-1 h-px bg-[#242A37]" />
               <span>OR</span>
-              <div className="flex-1 h-px bg-[#2A234A]" />
+              <div className="flex-1 h-px bg-[#242A37]" />
             </div>
 
             <button
@@ -368,7 +368,7 @@ export function AuthPage() {
                   setMode('signup');
                   setError(null);
                 }}
-                className="font-semibold text-[#FF8C1A] hover:text-amber-300 transition-colors"
+                className="font-semibold text-[#C6FF2E] hover:text-[#D9FF6E] transition-colors"
               >
                 Register
               </button>
@@ -382,7 +382,7 @@ export function AuthPage() {
                   setMode('login');
                   setError(null);
                 }}
-                className="font-semibold text-[#FF8C1A] hover:text-amber-300 transition-colors"
+                className="font-semibold text-[#C6FF2E] hover:text-[#D9FF6E] transition-colors"
               >
                 Log In
               </button>

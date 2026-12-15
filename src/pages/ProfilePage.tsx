@@ -46,15 +46,15 @@ export function ProfilePage() {
   if (loading) {
     return (
       <div className="max-w-2xl mx-auto py-16 flex justify-center">
-        <Loader2 className="w-7 h-7 text-[#FF8C1A] animate-spin" aria-label="Loading profile" />
+        <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading profile" />
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="max-w-lg mx-auto py-12 text-center bg-[#16122B] border border-[#2A234A] rounded-2xl p-8 space-y-4">
-        <div className="w-20 h-20 mx-auto rounded-full bg-[#120E24] border-2 border-[#FFB020] shadow-[0_0_24px_rgba(255,140,26,0.3)] flex items-center justify-center overflow-hidden">
+      <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
+        <div className="w-20 h-20 mx-auto rounded-full bg-[#0E1117] border-2 border-[#C6FF2E] shadow-[0_0_24px_rgba(198,255,46,0.3)] flex items-center justify-center overflow-hidden">
           {!avatarImgFailed ? (
             <img
               src={ARENA_ARTWORK.playerAvatar}
@@ -63,7 +63,7 @@ export function ProfilePage() {
               className="w-full h-full object-cover"
             />
           ) : (
-            <UserRound className="w-9 h-9 text-[#FFB020]" aria-hidden="true" />
+            <UserRound className="w-9 h-9 text-[#C6FF2E]" aria-hidden="true" />
           )}
         </div>
         <h1 className="font-display text-3xl font-bold text-white">Sign In Required</h1>
@@ -74,14 +74,14 @@ export function ProfilePage() {
           <Link
             to="/auth"
             state={{ from: '/profile' }}
-            className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors"
+            className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors"
           >
             Sign In
           </Link>
           <Link
             to="/assistant"
             state={{ from: '/profile' }}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#100D1E] hover:bg-[#1E193A] border border-[#322960] text-[#FFB020] text-sm font-semibold transition-colors"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0C0E13] hover:bg-[#1B202B] border border-[#31394A] text-[#C6FF2E] text-sm font-semibold transition-colors"
           >
             <Bot className="w-4 h-4" aria-hidden="true" />
             Matrix Assistant
@@ -127,9 +127,9 @@ export function ProfilePage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <div className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="w-16 h-16 rounded-full bg-[#120E24] border-2 border-[#FFB020] shadow-[0_0_22px_rgba(255,140,26,0.3)] flex items-center justify-center overflow-hidden shrink-0">
+          <div className="w-16 h-16 rounded-full bg-[#0E1117] border-2 border-[#C6FF2E] shadow-[0_0_22px_rgba(198,255,46,0.3)] flex items-center justify-center overflow-hidden shrink-0">
             {!avatarImgFailed ? (
               <img
                 src={ARENA_ARTWORK.playerAvatar}
@@ -138,7 +138,7 @@ export function ProfilePage() {
                 className="w-full h-full object-cover"
               />
             ) : (
-              <UserRound className="w-8 h-8 text-[#FFB020]" aria-hidden="true" />
+              <UserRound className="w-8 h-8 text-[#C6FF2E]" aria-hidden="true" />
             )}
           </div>
           <div className="min-w-0">
@@ -154,7 +154,7 @@ export function ProfilePage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-[#100D1E] hover:bg-rose-950/60 border border-[#2F285B] hover:border-rose-800/70 text-sm font-medium text-slate-300 hover:text-rose-200 transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-[#0C0E13] hover:bg-rose-950/60 border border-[#2E3646] hover:border-rose-800/70 text-sm font-medium text-slate-300 hover:text-[#E3FF8A] transition-colors"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
             Sign Out
@@ -163,10 +163,10 @@ export function ProfilePage() {
       </div>
 
       {/* Live Wallet Points Banner */}
-      <div className="bg-[#16122B] border border-amber-500/30 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#11141B] border border-amber-500/30 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center shrink-0">
-            <Coins className="w-5 h-5 text-[#FFB020]" aria-hidden="true" />
+            <Coins className="w-5 h-5 text-[#C6FF2E]" aria-hidden="true" />
           </div>
           <div>
             <p className="text-xs font-medium text-slate-400">Wallet Points Balance</p>
@@ -178,13 +178,13 @@ export function ProfilePage() {
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <Link
             to="/payouts"
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#100D1E] hover:bg-slate-800 border border-[#2F285B] text-slate-200 text-sm font-semibold transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#0C0E13] hover:bg-slate-800 border border-[#2E3646] text-slate-200 text-sm font-semibold transition-colors whitespace-nowrap"
           >
             My Payouts
           </Link>
           <Link
             to="/wallet"
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors whitespace-nowrap"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Add Points
@@ -202,7 +202,7 @@ export function ProfilePage() {
       <form
         onSubmit={handleSave}
         noValidate
-        className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-6 space-y-5"
+        className="bg-[#11141B] border border-[#242A37] rounded-2xl p-6 space-y-5"
       >
         <div className="space-y-1.5">
           <label htmlFor="profile-fullname" className="block text-sm font-medium text-slate-200">
@@ -214,7 +214,7 @@ export function ProfilePage() {
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Your full name"
-            className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm text-white"
+            className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white"
           />
         </div>
 
@@ -229,7 +229,7 @@ export function ProfilePage() {
               value={ffIgn}
               onChange={(e) => setFfIgn(e.target.value)}
               placeholder="e.g. IND_BLAZE"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm text-white"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white"
             />
           </div>
 
@@ -245,7 +245,7 @@ export function ProfilePage() {
               value={ffUid}
               onChange={(e) => setFfUid(e.target.value.replace(/\D/g, ''))}
               placeholder="1948273645"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm font-mono tabular-nums text-white"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white"
             />
           </div>
         </div>
@@ -261,7 +261,7 @@ export function ProfilePage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="9876543210"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm font-mono tabular-nums text-white"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white"
             />
           </div>
 
@@ -275,7 +275,7 @@ export function ProfilePage() {
               value={payoutUpi}
               onChange={(e) => setPayoutUpi(e.target.value)}
               placeholder="player@okicici"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm font-mono text-white"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono text-white"
             />
           </div>
         </div>
@@ -300,7 +300,7 @@ export function ProfilePage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors disabled:opacity-60"
           >
             {saving ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -315,14 +315,14 @@ export function ProfilePage() {
       {/* Compact Notifications Shortcut */}
       <Link
         to="/notifications"
-        className="bg-[#16122B] border border-[#2A234A] hover:border-[#FFB020]/50 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition-colors group"
+        className="bg-[#11141B] border border-[#242A37] hover:border-[#C6FF2E]/50 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition-colors group"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-full bg-[#241D42] border border-[#3D3270] flex items-center justify-center text-[#FFB020] shrink-0">
+          <div className="w-9 h-9 rounded-full bg-[#1F2532] border border-[#3B465B] flex items-center justify-center text-[#C6FF2E] shrink-0">
             <Bell className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-bold text-white group-hover:text-[#FFB020] transition-colors truncate">
+            <div className="text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
               Notifications
             </div>
             <div className="text-[11px] text-slate-400 truncate">
@@ -332,7 +332,7 @@ export function ProfilePage() {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {unreadCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-[#FF6B1A] text-white text-[11px] font-mono font-bold">
+            <span className="px-2 py-0.5 rounded-full bg-[#9BE814] text-[#07080A] text-[11px] font-mono font-bold">
               {unreadCount} new
             </span>
           )}
@@ -341,17 +341,17 @@ export function ProfilePage() {
       </Link>
 
       {/* Compact Matrix Assistant Bar with Voice Mic */}
-      <div className="bg-[#16122B] border border-[#352C66] hover:border-[#FFB020]/50 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition-colors">
+      <div className="bg-[#11141B] border border-[#352C66] hover:border-[#C6FF2E]/50 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition-colors">
         <Link
           to="/assistant"
           state={{ from: '/profile' }}
           className="flex-1 min-w-0 flex items-center gap-3 py-0.5 group"
         >
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FFD15C] to-[#FF8C1A] flex items-center justify-center text-[#0B0917] shadow-[0_4px_12px_rgba(255,176,32,0.28)] shrink-0">
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] flex items-center justify-center text-[#07080A] font-bold shadow-[0_4px_12px_rgba(198,255,46,0.28)] shrink-0">
             <Bot className="w-4 h-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <div className="text-sm font-bold text-white group-hover:text-[#FFB020] transition-colors truncate">
+            <div className="text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
               Matrix Assistant
             </div>
             <div className="text-[11px] text-slate-400 truncate">
@@ -365,7 +365,7 @@ export function ProfilePage() {
             to="/assistant?voice=1"
             state={{ from: '/profile' }}
             aria-label="Open Matrix Assistant with Voice Mic"
-            className="w-9 h-9 rounded-full bg-[#241D42] hover:bg-[#31275A] border border-[#3D3270] flex items-center justify-center text-[#FFB020] transition-colors"
+            className="w-9 h-9 rounded-full bg-[#1F2532] hover:bg-[#31275A] border border-[#3B465B] flex items-center justify-center text-[#C6FF2E] transition-colors"
           >
             <Mic className="w-4 h-4" aria-hidden="true" />
           </Link>

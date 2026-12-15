@@ -21,17 +21,15 @@ export function ArenaEmblem({ size = 'md', loading = false, className = '' }: Ar
       aria-hidden="true"
     >
       {loading && (
-        <span
-          className="absolute -inset-1.5 rounded-full border-2 border-transparent border-t-[#FF7A18] border-r-[#FFB020] animate-spin"
-        />
+        <span className="absolute -inset-1.5 rounded-full border-2 border-transparent border-t-[#C6FF2E] border-r-[#9BE814] animate-spin" />
       )}
-      <div className="w-full h-full rounded-full bg-gradient-to-br from-[#231B45] to-[#120E24] border-2 border-[#FFB020] shadow-[0_0_20px_rgba(255,140,26,0.22)] flex items-center justify-center p-1.5">
+      <div className="w-full h-full rounded-full bg-gradient-to-br from-[#1A1F29] to-[#0B0D12] border-2 border-[#C6FF2E] shadow-[0_0_18px_rgba(198,255,46,0.22)] flex items-center justify-center p-1.5">
         <svg viewBox="0 0 64 64" className="w-full h-full" fill="none">
           <defs>
             <linearGradient id={gradId} x1="12" y1="8" x2="52" y2="56" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#FFE17D" />
-              <stop offset="50%" stopColor="#FFB020" />
-              <stop offset="100%" stopColor="#FF6B1A" />
+              <stop offset="0%" stopColor="#ECFFA3" />
+              <stop offset="50%" stopColor="#C6FF2E" />
+              <stop offset="100%" stopColor="#8ED80D" />
             </linearGradient>
           </defs>
           <path
@@ -40,10 +38,10 @@ export function ArenaEmblem({ size = 'md', loading = false, className = '' }: Ar
           />
           <path
             d="M27.5 23.5L36.5 20L32.8 28.5L26 29.8L27.5 23.5Z"
-            fill="#120E24"
-            opacity="0.7"
+            fill="#07080A"
+            opacity="0.75"
           />
-          <circle cx="38.5" cy="19.5" r="2.1" fill="#FFF3C4" />
+          <circle cx="38.5" cy="19.5" r="2.1" fill="#F4FFCC" />
         </svg>
       </div>
     </div>

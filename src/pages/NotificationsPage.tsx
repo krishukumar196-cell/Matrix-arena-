@@ -31,12 +31,12 @@ function getCategoryMeta(category: NotificationCategory) {
     case 'match':
       return {
         icon: Swords,
-        boxClass: 'bg-orange-500/15 border-orange-500/35 text-[#FF8C1A]',
+        boxClass: 'bg-[#C6FF2E]/10 border-[#C6FF2E]/30 text-[#C6FF2E]',
       };
     case 'wallet':
       return {
         icon: Wallet,
-        boxClass: 'bg-amber-500/15 border-amber-500/35 text-[#FFB020]',
+        boxClass: 'bg-[#C6FF2E]/10 border-[#C6FF2E]/30 text-[#C6FF2E]',
       };
     case 'prize':
       return {
@@ -63,6 +63,9 @@ export function NotificationsPage() {
     markAllAsRead,
     browserPermission,
     browserAlertsEnabled,
+    isInIframe,
+    isNativeApp,
+    fcmSyncStatus,
     requestBrowserAlerts,
     toggleBrowserAlerts,
   } = useNotifications();
@@ -84,8 +87,8 @@ export function NotificationsPage() {
 
   if (!user && authReady) {
     return (
-      <div className="max-w-lg mx-auto py-12 text-center bg-[#16122B] border border-[#2A234A] rounded-2xl p-8 space-y-4">
-        <Bell className="w-10 h-10 text-[#FFB020] mx-auto" aria-hidden="true" />
+      <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
+        <Bell className="w-10 h-10 text-[#C6FF2E] mx-auto" aria-hidden="true" />
         <h1 className="font-display text-3xl font-bold text-white">Notifications</h1>
         <p className="text-sm text-slate-400">
           Sign in to receive Room ID alerts, match confirmations, wallet updates, and prize payouts.
@@ -93,7 +96,7 @@ export function NotificationsPage() {
         <Link
           to="/auth"
           state={{ from: '/notifications' }}
-          className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors"
+          className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors"
         >
           Sign In
         </Link>
@@ -109,7 +112,7 @@ export function NotificationsPage() {
           <Link
             to="/"
             aria-label="Back to Home"
-            className="w-10 h-10 rounded-full bg-[#16122B] hover:bg-[#1E193A] border border-[#2A234A] flex items-center justify-center text-slate-200 transition-colors shrink-0"
+            className="w-10 h-10 rounded-full bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] flex items-center justify-center text-slate-200 transition-colors shrink-0"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </Link>
@@ -117,7 +120,7 @@ export function NotificationsPage() {
             <h1 className="font-display text-3xl font-bold tracking-wide text-white flex items-center gap-2">
               <span>Notifications</span>
               {unreadCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-[#FF6B1A] text-white text-xs font-mono font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-[#9BE814] text-[#07080A] text-xs font-mono font-bold">
                   {unreadCount}
                 </span>
               )}
@@ -133,62 +136,63 @@ export function NotificationsPage() {
             type="button"
             onClick={markAllAsRead}
             disabled={unreadCount === 0}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#16122B] hover:bg-[#1E193A] border border-[#2A234A] text-xs font-semibold text-slate-200 disabled:opacity-45 self-start sm:self-auto transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] text-xs font-semibold text-slate-200 disabled:opacity-45 self-start sm:self-auto transition-colors"
           >
-            <CheckCheck className="w-4 h-4 text-[#FFB020]" aria-hidden="true" />
+            <CheckCheck className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
             Mark all read
           </button>
         )}
       </div>
 
-      {/* Browser / Device Alert Permission Strip */}
-      {browserPermission !== 'unsupported' && (
-        <div className="rounded-2xl bg-[#16122B] border border-[#2A234A] px-4 py-3 flex items-center justify-between gap-3">
+      {/* Outer System & Push Notification Permission Strip (hidden in preview iframe & native APK) */}
+      {!isNativeApp && !isInIframe && browserPermission !== 'unsupported' && (
+        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-[#241D42] border border-[#362C63] flex items-center justify-center text-[#FFB020] shrink-0">
-              {browserPermission === 'denied' || (browserPermission === 'granted' && !browserAlertsEnabled) ? (
+            <span className="w-9 h-9 rounded-xl bg-[#1F2532] border border-[#343D50] flex items-center justify-center text-[#C6FF2E] shrink-0">
+              {browserPermission === 'denied' ||
+              (browserPermission === 'granted' && !browserAlertsEnabled) ? (
                 <BellOff className="w-4 h-4 text-slate-400" aria-hidden="true" />
               ) : (
                 <BellRing className="w-4 h-4" aria-hidden="true" />
               )}
             </span>
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-white">Device Pop-Up Alerts</div>
-              <div className="text-[11px] text-slate-400 truncate">
+              <div className="text-xs font-semibold text-white">Push Alerts</div>
+              <div className="text-[11px] text-slate-400 leading-snug">
                 {browserPermission === 'granted'
                   ? browserAlertsEnabled
-                    ? 'Active for Room IDs, payouts & wallet updates'
+                    ? fcmSyncStatus === 'synced'
+                      ? 'Active — Room IDs, Wallet updates & Admin broadcasts synced'
+                      : 'Active — Room IDs, Wallet updates & Admin broadcasts enabled'
                     : 'Paused (in-app alerts remain active)'
                   : browserPermission === 'denied'
-                    ? 'Blocked in browser settings (in-app alerts still work)'
-                    : 'Get instant alerts when Room IDs or payouts arrive'}
+                    ? 'Notifications are blocked in device settings'
+                    : 'Enable alerts for Room IDs, Wallet updates & Admin broadcasts'}
               </div>
             </div>
           </div>
 
-          {browserPermission === 'default' && (
+          {browserPermission === 'default' ? (
             <button
               type="button"
               onClick={() => void requestBrowserAlerts()}
-              className="px-3.5 py-2 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-all"
+              className="px-3.5 py-2 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold whitespace-nowrap shrink-0 transition-all"
             >
-              Enable
+              Enable Notifications
             </button>
-          )}
-
-          {browserPermission === 'granted' && (
+          ) : browserPermission === 'granted' ? (
             <button
               type="button"
               onClick={() => toggleBrowserAlerts(!browserAlertsEnabled)}
               className={`px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                 browserAlertsEnabled
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-[#100D1E] border-[#2F285B] text-slate-300'
+                  : 'bg-[#0C0E13] border-[#2E3646] text-slate-300'
               }`}
             >
               {browserAlertsEnabled ? 'Enabled' : 'Turn On'}
             </button>
-          )}
+          ) : null}
         </div>
       )}
 
@@ -197,7 +201,7 @@ export function NotificationsPage() {
         <div
           role="tablist"
           aria-label="Filter notifications"
-          className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#16122B] border border-[#2A234A] w-full sm:w-auto"
+          className="grid grid-cols-4 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#11141B] border border-[#242A37] w-full sm:w-auto"
         >
           {(
             [
@@ -217,7 +221,7 @@ export function NotificationsPage() {
                 onClick={() => setTab(item.id)}
                 className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                   active
-                    ? 'bg-gradient-to-r from-[#FF8C1A] to-[#FF6B1A] text-white'
+                    ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
                     : 'text-slate-400 hover:text-slate-100'
                 }`}
               >
@@ -231,10 +235,10 @@ export function NotificationsPage() {
       {/* Notification Feed */}
       {loading ? (
         <div className="py-16 flex justify-center">
-          <Loader2 className="w-7 h-7 text-[#FF8C1A] animate-spin" aria-label="Loading notifications" />
+          <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading notifications" />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl bg-[#16122B] border border-[#2A234A] p-10 text-center space-y-3">
+        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-10 text-center space-y-3">
           <Bell className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
           <h2 className="font-display text-2xl font-bold text-white">No Notifications Yet</h2>
           <p className="text-sm text-slate-400 max-w-md mx-auto">
@@ -258,8 +262,8 @@ export function NotificationsPage() {
                 }}
                 className={`w-full text-left rounded-2xl border p-4 flex items-start gap-3.5 transition-colors ${
                   isUnread
-                    ? 'bg-[#1B1636] border-[#FFB020]/50 hover:bg-[#211B40]'
-                    : 'bg-[#16122B] border-[#2A234A] hover:bg-[#1A1533]'
+                    ? 'bg-[#181C25] border-[#C6FF2E]/50 hover:bg-[#1F2532]'
+                    : 'bg-[#11141B] border-[#242A37] hover:bg-[#181C25]'
                 }`}
               >
                 <span
@@ -274,7 +278,7 @@ export function NotificationsPage() {
                       {isUnread && (
                         <span
                           aria-label="Unread"
-                          className="w-2 h-2 rounded-full bg-[#FFB020] shrink-0"
+                          className="w-2 h-2 rounded-full bg-[#C6FF2E] shrink-0"
                         />
                       )}
                       <span

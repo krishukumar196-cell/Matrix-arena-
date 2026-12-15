@@ -91,7 +91,7 @@ function StepProgress({ activeStep }: { activeStep: 'amount' | 'payment' }) {
           className={`w-6 h-6 rounded-full flex items-center justify-center font-mono tabular-nums ${
             isPayment
               ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-              : 'bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] text-[#0B0917]'
+              : 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
           }`}
         >
           {isPayment ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : '1'}
@@ -99,14 +99,14 @@ function StepProgress({ activeStep }: { activeStep: 'amount' | 'payment' }) {
         <span className={isPayment ? 'text-slate-300' : 'text-white'}>Select Amount</span>
       </div>
 
-      <span className="h-px w-6 sm:w-10 bg-[#2F285B]" aria-hidden="true" />
+      <span className="h-px w-6 sm:w-10 bg-[#2E3646]" aria-hidden="true" />
 
       <div className="flex items-center gap-2">
         <span
           className={`w-6 h-6 rounded-full flex items-center justify-center font-mono tabular-nums ${
             isPayment
-              ? 'bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] text-[#0B0917]'
-              : 'bg-[#16122B] text-slate-400 border border-[#2F285B]'
+              ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
+              : 'bg-[#11141B] text-slate-400 border border-[#2E3646]'
           }`}
         >
           2
@@ -335,16 +335,16 @@ export function WalletPage() {
   if (authLoading) {
     return (
       <div className="max-w-4xl mx-auto py-16 flex justify-center">
-        <Loader2 className="w-7 h-7 text-[#FFB020] animate-spin" aria-label="Loading wallet" />
+        <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading wallet" />
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="max-w-lg mx-auto py-12 text-center bg-[#16122B] border border-[#2A234A] rounded-2xl p-8 space-y-4">
-        <div className="w-12 h-12 mx-auto rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-          <Coins className="w-6 h-6 text-[#FFB020]" aria-hidden="true" />
+      <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
+        <div className="w-12 h-12 mx-auto rounded-xl bg-[#C6FF2E]/10 border border-[#C6FF2E]/30 flex items-center justify-center">
+          <Coins className="w-6 h-6 text-[#C6FF2E]" aria-hidden="true" />
         </div>
         <h1 className="font-display text-3xl font-bold text-white">Wallet &amp; Payouts</h1>
         <p className="text-sm text-slate-400">
@@ -354,7 +354,7 @@ export function WalletPage() {
         <Link
           to="/auth"
           state={{ from: '/wallet' }}
-          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] text-[#0B0917] text-sm font-bold transition-all whitespace-nowrap"
+          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] text-sm font-bold transition-all whitespace-nowrap"
         >
           Sign In to Continue
         </Link>
@@ -372,22 +372,22 @@ export function WalletPage() {
           <button
             type="button"
             onClick={handleBackToOverview}
-            className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#1E193A] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#1B202B] transition-colors whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             Back to Wallet
           </button>
           <span className="text-xs font-mono text-slate-400 tabular-nums">
             Available:{' '}
-            <strong className="text-[#FFB020]">{formatPoints(availableToWithdraw)} Pts</strong>
+            <strong className="text-[#C6FF2E]">{formatPoints(availableToWithdraw)} Pts</strong>
           </span>
         </div>
 
         <section
           aria-label="Withdraw points to UPI"
-          className="bg-[#16122B] border border-[#2A234A] rounded-3xl p-5 sm:p-7 space-y-6"
+          className="bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-7 space-y-6"
         >
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#262045] pb-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#202632] pb-5">
             <div>
               <h1 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-wide">
                 Withdraw / Payout
@@ -427,7 +427,7 @@ export function WalletPage() {
                       setWithdrawPointsInput(String(availableToWithdraw));
                       setFormError(null);
                     }}
-                    className="text-xs font-semibold text-[#FFB020] hover:text-amber-200 transition-colors"
+                    className="text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors"
                   >
                     Withdraw Max ({formatPoints(availableToWithdraw)} Pts)
                   </button>
@@ -451,7 +451,7 @@ export function WalletPage() {
                       className={`min-h-[64px] px-4 py-3 rounded-xl border text-left transition-colors disabled:opacity-40 ${
                         selected
                           ? 'bg-emerald-500/15 border-emerald-500 text-white'
-                          : 'bg-[#100D1E] border-[#2F285B] text-slate-200 hover:border-[#493E8A]'
+                          : 'bg-[#0C0E13] border-[#2E3646] text-slate-200 hover:border-[#45516B]'
                       }`}
                     >
                       <span className="block font-mono text-base font-bold tabular-nums leading-tight">
@@ -494,7 +494,7 @@ export function WalletPage() {
                       setFormError(null);
                     }}
                     placeholder={`Min ${minWithdrawPoints} Pts`}
-                    className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-emerald-500 focus:outline-none text-base font-mono tabular-nums text-white disabled:opacity-50"
+                    className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-emerald-500 focus:outline-none text-base font-mono tabular-nums text-white disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -503,7 +503,7 @@ export function WalletPage() {
                 <span className="block text-sm font-medium text-slate-200">
                   Payout Amount (INR)
                 </span>
-                <div className="h-12 px-4 rounded-xl bg-[#100D1E] border border-emerald-500/35 flex items-center justify-between">
+                <div className="h-12 px-4 rounded-xl bg-[#0C0E13] border border-emerald-500/35 flex items-center justify-between">
                   <span
                     data-testid="calculated-withdraw-inr"
                     className="inline-flex items-center gap-1.5 text-base font-bold font-mono tabular-nums text-emerald-400"
@@ -535,7 +535,7 @@ export function WalletPage() {
                     setFormError(null);
                   }}
                   placeholder="yourname@okaxis / 9876543210@ybl"
-                  className="w-full h-12 px-4 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-emerald-500 focus:outline-none text-sm font-mono text-white disabled:opacity-50"
+                  className="w-full h-12 px-4 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-emerald-500 focus:outline-none text-sm font-mono text-white disabled:opacity-50"
                 />
               </div>
 
@@ -554,7 +554,7 @@ export function WalletPage() {
                   value={withdrawNameInput}
                   onChange={(e) => setWithdrawNameInput(e.target.value)}
                   placeholder="Name on UPI account"
-                  className="w-full h-12 px-4 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-emerald-500 focus:outline-none text-sm text-white disabled:opacity-50"
+                  className="w-full h-12 px-4 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-emerald-500 focus:outline-none text-sm text-white disabled:opacity-50"
                 />
               </div>
             </div>
@@ -599,7 +599,7 @@ export function WalletPage() {
           <button
             type="button"
             onClick={handleBackToOverview}
-            className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#1E193A] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#1B202B] transition-colors whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             Back to Wallet
@@ -609,9 +609,9 @@ export function WalletPage() {
 
         <section
           aria-label="Select deposit amount"
-          className="bg-[#16122B] border border-[#2A234A] rounded-3xl p-5 sm:p-7 space-y-6"
+          className="bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-7 space-y-6"
         >
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#262045] pb-5">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#202632] pb-5">
             <div>
               <h1 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-wide">
                 Add Points
@@ -631,7 +631,7 @@ export function WalletPage() {
 
           {settingsLoading ? (
             <div className="py-10 flex items-center justify-center gap-3 text-sm text-slate-400">
-              <Loader2 className="w-5 h-5 text-[#FFB020] animate-spin" aria-hidden="true" />
+              <Loader2 className="w-5 h-5 text-[#C6FF2E] animate-spin" aria-hidden="true" />
               Loading deposit options...
             </div>
           ) : settingsError ? (
@@ -674,7 +674,7 @@ export function WalletPage() {
                 </label>
                 <div className="relative">
                   <IndianRupee
-                    className="w-5 h-5 text-[#FFB020] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-5 h-5 text-[#C6FF2E] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -691,7 +691,7 @@ export function WalletPage() {
                       setFormError(null);
                     }}
                     placeholder="0"
-                    className="w-full h-16 pl-11 pr-4 rounded-2xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FFB020] focus:outline-none text-3xl font-bold font-mono tabular-nums text-white disabled:opacity-50"
+                    className="w-full h-16 pl-11 pr-4 rounded-2xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-3xl font-bold font-mono tabular-nums text-white disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -712,14 +712,14 @@ export function WalletPage() {
                       }}
                       className={`min-h-[64px] px-4 py-3 rounded-xl border text-left transition-colors disabled:opacity-50 ${
                         selected
-                          ? 'bg-[#FF8C1A]/15 border-[#FFB020] text-white'
-                          : 'bg-[#100D1E] border-[#2F285B] text-slate-200 hover:border-[#493E8A]'
+                          ? 'bg-[#C6FF2E]/15 border-[#C6FF2E] text-[#07080A] font-bold'
+                          : 'bg-[#0C0E13] border-[#2E3646] text-slate-200 hover:border-[#45516B]'
                       }`}
                     >
                       <span className="block font-mono text-lg font-bold tabular-nums leading-tight">
                         ₹{preset}
                       </span>
-                      <span className="block text-xs font-mono tabular-nums text-[#FFB020] mt-0.5">
+                      <span className="block text-xs font-mono tabular-nums text-[#C6FF2E] mt-0.5">
                         +{formatPoints(presetPoints)} Pts
                       </span>
                     </button>
@@ -728,7 +728,7 @@ export function WalletPage() {
               </div>
 
               {/* Clean Money & Points Breakdown (No Conversion Ratios) */}
-              <div className="rounded-2xl bg-[#100D1E] border border-[#262045] divide-y divide-[#262045]">
+              <div className="rounded-2xl bg-[#0C0E13] border border-[#202632] divide-y divide-[#202632]">
                 <div className="px-4 py-3 flex items-center justify-between text-sm">
                   <span className="text-slate-400">You pay</span>
                   <span className="font-mono tabular-nums font-semibold text-white">
@@ -739,7 +739,7 @@ export function WalletPage() {
                   <span className="text-slate-400">Points you get</span>
                   <span
                     data-testid="calculated-points-preview"
-                    className="inline-flex items-center gap-1.5 font-mono tabular-nums font-bold text-[#FFB020]"
+                    className="inline-flex items-center gap-1.5 font-mono tabular-nums font-bold text-[#C6FF2E]"
                   >
                     <Coins className="w-4 h-4" aria-hidden="true" />
                     {formatPoints(calculatedPoints)} Pts
@@ -748,17 +748,17 @@ export function WalletPage() {
               </div>
 
               {/* Payment Method Card */}
-              <div className="rounded-2xl bg-[#100D1E] border border-amber-500/35 px-4 py-3.5 flex items-center justify-between gap-3">
+              <div className="rounded-2xl bg-[#0C0E13] border border-amber-500/35 px-4 py-3.5 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
-                    <QrCode className="w-5 h-5 text-[#FFB020]" aria-hidden="true" />
+                  <span className="w-10 h-10 rounded-xl bg-[#C6FF2E]/10 border border-[#C6FF2E]/30 flex items-center justify-center shrink-0">
+                    <QrCode className="w-5 h-5 text-[#C6FF2E]" aria-hidden="true" />
                   </span>
                   <div>
                     <div className="text-sm font-semibold text-white">UPI QR &amp; UTR Verify</div>
                     <div className="text-xs text-slate-400">Pay with PhonePe, GPay, or Paytm</div>
                   </div>
                 </div>
-                <CheckCircle2 className="w-5 h-5 text-[#FFB020] shrink-0" aria-hidden="true" />
+                <CheckCircle2 className="w-5 h-5 text-[#C6FF2E] shrink-0" aria-hidden="true" />
               </div>
 
               {formError && (
@@ -774,7 +774,7 @@ export function WalletPage() {
               <button
                 type="submit"
                 disabled={!depositsOpen}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] hover:brightness-110 text-[#0B0917] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
               >
                 {numericAmount > 0 && Number.isFinite(numericAmount)
                   ? `Proceed to Pay ₹${numericAmount}`
@@ -801,7 +801,7 @@ export function WalletPage() {
               setFormError(null);
               setStep('amount');
             }}
-            className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#1E193A] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#1B202B] transition-colors whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             Change Amount
@@ -810,7 +810,7 @@ export function WalletPage() {
         </div>
 
         {/* Selected Amount Summary Strip */}
-        <div className="bg-[#16122B] border border-[#2A234A] rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-[#11141B] border border-[#242A37] rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <div>
               <p className="text-xs text-slate-400">Amount to Pay</p>
@@ -818,10 +818,10 @@ export function WalletPage() {
                 ₹{numericAmount}
               </p>
             </div>
-            <span className="hidden sm:block h-8 w-px bg-[#2A234A]" aria-hidden="true" />
+            <span className="hidden sm:block h-8 w-px bg-[#242A37]" aria-hidden="true" />
             <div>
               <p className="text-xs text-slate-400">Points to Credit</p>
-              <p className="font-mono text-2xl font-bold text-[#FFB020] tabular-nums">
+              <p className="font-mono text-2xl font-bold text-[#C6FF2E] tabular-nums">
                 +{formatPoints(calculatedPoints)} Pts
               </p>
             </div>
@@ -833,7 +833,7 @@ export function WalletPage() {
               setFormError(null);
               setStep('amount');
             }}
-            className="min-h-[40px] px-4 rounded-lg bg-[#100D1E] hover:bg-[#211B3D] border border-[#2F285B] text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
+            className="min-h-[40px] px-4 rounded-lg bg-[#0C0E13] hover:bg-[#1E2430] border border-[#2E3646] text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
           >
             Edit Amount
           </button>
@@ -843,7 +843,7 @@ export function WalletPage() {
           {/* Left Panel: QR Code, Payee Name, Copyable UPI ID, Instructions */}
           <section
             aria-label="UPI payment details"
-            className="lg:col-span-5 bg-[#16122B] border border-[#2A234A] rounded-3xl p-5 sm:p-6 space-y-5"
+            className="lg:col-span-5 bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-6 space-y-5"
           >
             <div>
               <h1 className="font-display text-2xl font-bold text-white">
@@ -871,7 +871,7 @@ export function WalletPage() {
                 )}
               </div>
             ) : (
-              <div className="rounded-xl bg-[#100D1E] border border-[#262045] p-6 text-center text-xs text-slate-400">
+              <div className="rounded-xl bg-[#0C0E13] border border-[#202632] p-6 text-center text-xs text-slate-400">
                 QR image not uploaded — use the UPI ID below to pay directly.
               </div>
             )}
@@ -879,7 +879,7 @@ export function WalletPage() {
             {/* Copyable UPI ID */}
             <div className="space-y-1.5">
               <span className="block text-xs font-medium text-slate-400">Official UPI ID</span>
-              <div className="flex items-center justify-between gap-2 bg-[#100D1E] border border-[#2F285B] rounded-xl px-3.5 py-2">
+              <div className="flex items-center justify-between gap-2 bg-[#0C0E13] border border-[#2E3646] rounded-xl px-3.5 py-2">
                 <span className="font-mono text-sm text-white truncate select-all">
                   {settings.upiId || 'Not set'}
                 </span>
@@ -887,7 +887,7 @@ export function WalletPage() {
                   type="button"
                   onClick={handleCopyUpi}
                   disabled={!settings.upiId}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#241D42] hover:bg-[#312859] text-xs font-semibold text-slate-100 shrink-0 transition-colors disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#1F2532] hover:bg-[#2E384B] text-xs font-semibold text-slate-100 shrink-0 transition-colors disabled:opacity-50 whitespace-nowrap"
                 >
                   {copiedUpi ? (
                     <>
@@ -896,7 +896,7 @@ export function WalletPage() {
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3.5 h-3.5 text-[#FFB020]" aria-hidden="true" />
+                      <Copy className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
                       Copy
                     </>
                   )}
@@ -905,9 +905,9 @@ export function WalletPage() {
             </div>
 
             {settings.instructions && (
-              <div className="rounded-xl bg-[#100D1E] border border-[#262045] p-3.5 space-y-1.5">
+              <div className="rounded-xl bg-[#0C0E13] border border-[#202632] p-3.5 space-y-1.5">
                 <p className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#FF8C1A]" aria-hidden="true" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
                   Payment Instructions
                 </p>
                 <p className="text-xs text-slate-400 leading-relaxed whitespace-pre-line">
@@ -920,7 +920,7 @@ export function WalletPage() {
           {/* Right Panel: 12-Digit UTR Verification Form */}
           <section
             aria-label="Submit UTR verification"
-            className="lg:col-span-7 bg-[#16122B] border border-[#2A234A] rounded-3xl p-5 sm:p-6"
+            className="lg:col-span-7 bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-6"
           >
             <h2 className="font-display text-2xl font-bold text-white">
               Verify Your 12-Digit UTR
@@ -959,7 +959,7 @@ export function WalletPage() {
                     setFormError(null);
                   }}
                   placeholder="Enter exact 12-digit UTR (e.g. 412345678901)"
-                  className="w-full h-12 px-4 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FFB020] focus:outline-none text-base font-mono tracking-widest tabular-nums text-white disabled:opacity-50"
+                  className="w-full h-12 px-4 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-base font-mono tracking-widest tabular-nums text-white disabled:opacity-50"
                 />
                 <p className="text-xs text-slate-400">
                   Duplicate or fake UTR numbers will be rejected during admin verification.
@@ -979,7 +979,7 @@ export function WalletPage() {
               <button
                 type="submit"
                 disabled={submitting || !depositsOpen}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] hover:brightness-110 text-[#0B0917] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
               >
                 {submitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -1003,11 +1003,11 @@ export function WalletPage() {
       {/* Main Gold-Bordered Wallet Hero Card */}
       <section
         aria-label="Wallet balance overview"
-        className="bg-gradient-to-br from-[#1C1638] via-[#15112B] to-[#110D22] border border-amber-500/35 rounded-3xl p-6 sm:p-7 space-y-6 shadow-xl"
+        className="bg-gradient-to-br from-[#1C1638] via-[#15112B] to-[#0C0E13] border border-amber-500/35 rounded-3xl p-6 sm:p-7 space-y-6 shadow-xl"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-1.5">
-            <p className="text-xs font-semibold tracking-wider text-[#FFB020] uppercase">
+            <p className="text-xs font-semibold tracking-wider text-[#C6FF2E] uppercase">
               Total Wallet Balance
             </p>
             <h1
@@ -1024,7 +1024,7 @@ export function WalletPage() {
               type="button"
               onClick={handleOpenAddPoints}
               disabled={settingsLoading || (settings !== null && !settings.isEnabled)}
-              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] hover:brightness-110 text-[#0B0917] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Points
@@ -1033,7 +1033,7 @@ export function WalletPage() {
             <button
               type="button"
               onClick={handleOpenWithdraw}
-              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-[#241D42] hover:bg-[#312859] border border-[#3E346B] text-white text-sm font-semibold transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-[#1F2532] hover:bg-[#2E384B] border border-[#394358] text-white text-sm font-semibold transition-colors whitespace-nowrap"
             >
               <ArrowUpRight className="w-4 h-4 text-emerald-400" aria-hidden="true" />
               Withdraw
@@ -1042,7 +1042,7 @@ export function WalletPage() {
         </div>
 
         {/* Clean Summary Strip */}
-        <div className="pt-4 border-t border-[#2B234D] flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-slate-400">
+        <div className="pt-4 border-t border-[#262E3E] flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-slate-400">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
             <span>
               Pending Top-Ups:{' '}
@@ -1059,7 +1059,7 @@ export function WalletPage() {
           </div>
           <Link
             to="/payouts"
-            className="text-xs font-semibold text-[#FFB020] hover:text-amber-200 transition-colors whitespace-nowrap"
+            className="text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
           >
             Tournament Match Prizes →
           </Link>
@@ -1072,9 +1072,9 @@ export function WalletPage() {
           type="button"
           onClick={handleOpenAddPoints}
           disabled={settingsLoading || (settings !== null && !settings.isEnabled)}
-          className="bg-[#16122B] hover:bg-[#1E193A] border border-[#2A234A] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors disabled:opacity-50"
+          className="bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors disabled:opacity-50"
         >
-          <span className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-[#FFB020]">
+          <span className="w-10 h-10 rounded-xl bg-[#C6FF2E]/10 border border-[#C6FF2E]/30 flex items-center justify-center text-[#C6FF2E]">
             <Plus className="w-5 h-5" aria-hidden="true" />
           </span>
           <span className="text-[11px] sm:text-xs font-semibold text-slate-200 whitespace-nowrap">
@@ -1085,7 +1085,7 @@ export function WalletPage() {
         <button
           type="button"
           onClick={handleOpenWithdraw}
-          className="bg-[#16122B] hover:bg-[#1E193A] border border-[#2A234A] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
+          className="bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
         >
           <span className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
             <ArrowUpRight className="w-5 h-5" aria-hidden="true" />
@@ -1097,9 +1097,9 @@ export function WalletPage() {
 
         <Link
           to="/payouts"
-          className="bg-[#16122B] hover:bg-[#1E193A] border border-[#2A234A] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
+          className="bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
         >
-          <span className="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-[#FF8C1A]">
+          <span className="w-10 h-10 rounded-xl bg-[#C6FF2E]/10 border border-[#C6FF2E]/30 flex items-center justify-center text-[#C6FF2E]">
             <Award className="w-5 h-5" aria-hidden="true" />
           </span>
           <span className="text-[11px] sm:text-xs font-semibold text-slate-200 whitespace-nowrap">
@@ -1112,7 +1112,7 @@ export function WalletPage() {
           onClick={() => {
             document.getElementById('wallet-activity')?.scrollIntoView({ behavior: 'smooth' });
           }}
-          className="bg-[#16122B] hover:bg-[#1E193A] border border-[#2A234A] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
+          className="bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
         >
           <span className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300">
             <History className="w-5 h-5" aria-hidden="true" />
@@ -1158,18 +1158,18 @@ export function WalletPage() {
       <section
         id="wallet-activity"
         aria-label="Wallet history"
-        className="bg-[#16122B] border border-[#2A234A] rounded-3xl p-5 sm:p-6 space-y-4"
+        className="bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <ReceiptText className="w-5 h-5 text-[#FFB020]" aria-hidden="true" />
+            <ReceiptText className="w-5 h-5 text-[#C6FF2E]" aria-hidden="true" />
             <h2 className="font-display text-2xl font-bold text-white">Wallet Activity</h2>
           </div>
 
           <div
             role="tablist"
             aria-label="Wallet activity filter"
-            className="inline-flex items-center p-1 rounded-xl bg-[#100D1E] border border-[#2A234A] self-start sm:self-auto"
+            className="inline-flex items-center p-1 rounded-xl bg-[#0C0E13] border border-[#242A37] self-start sm:self-auto"
           >
             <button
               type="button"
@@ -1178,7 +1178,7 @@ export function WalletPage() {
               onClick={() => setHistoryTab('topups')}
               className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                 historyTab === 'topups'
-                  ? 'bg-gradient-to-r from-[#FF8C1A] to-[#FF6B1A] text-white'
+                  ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -1203,21 +1203,21 @@ export function WalletPage() {
         {historyTab === 'topups' ? (
           topupsLoading ? (
             <div className="py-8 flex justify-center">
-              <Loader2 className="w-5 h-5 text-[#FFB020] animate-spin" aria-label="Loading history" />
+              <Loader2 className="w-5 h-5 text-[#C6FF2E] animate-spin" aria-label="Loading history" />
             </div>
           ) : topupsError ? (
             <div className="rounded-xl bg-rose-950/40 border border-rose-800/60 px-4 py-3 text-xs text-rose-200">
               {topupsError}
             </div>
           ) : topups.length === 0 ? (
-            <div className="rounded-xl bg-[#100D1E] border border-[#262045] py-10 px-4 text-center space-y-1.5">
+            <div className="rounded-xl bg-[#0C0E13] border border-[#202632] py-10 px-4 text-center space-y-1.5">
               <p className="text-sm font-medium text-slate-300">No top-up requests yet</p>
               <p className="text-xs text-slate-500">
                 Tap Add Points above to deposit via UPI and track live verification status here.
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-[#241E42] border-t border-[#241E42]">
+            <div className="divide-y divide-[#1E232E] border-t border-[#1E232E]">
               {topups.map((item) => (
                 <div
                   key={item.id}
@@ -1228,7 +1228,7 @@ export function WalletPage() {
                       <span className="font-mono text-base font-bold text-white tabular-nums">
                         ₹{item.amount}
                       </span>
-                      <span className="text-xs font-semibold text-[#FFB020] font-mono tabular-nums">
+                      <span className="text-xs font-semibold text-[#C6FF2E] font-mono tabular-nums">
                         +{formatPoints(item.points)} Pts
                       </span>
                       <span aria-hidden="true" className="text-slate-600">·</span>
@@ -1240,7 +1240,7 @@ export function WalletPage() {
                       <span>{formatRecordDate(item.createdAt)}</span>
                     </div>
                     {item.adminNote && (
-                      <p className="text-xs text-slate-300 bg-[#100D1E] border border-[#262045] rounded-lg px-3 py-1.5 mt-1.5">
+                      <p className="text-xs text-slate-300 bg-[#0C0E13] border border-[#202632] rounded-lg px-3 py-1.5 mt-1.5">
                         <span className="text-slate-400 font-medium">Admin Note: </span>
                         {item.adminNote}
                       </p>
@@ -1259,14 +1259,14 @@ export function WalletPage() {
             {withdrawalsError}
           </div>
         ) : withdrawals.length === 0 ? (
-          <div className="rounded-xl bg-[#100D1E] border border-[#262045] py-10 px-4 text-center space-y-1.5">
+          <div className="rounded-xl bg-[#0C0E13] border border-[#202632] py-10 px-4 text-center space-y-1.5">
             <p className="text-sm font-medium text-slate-300">No withdrawal requests yet</p>
             <p className="text-xs text-slate-500">
               Tap Withdraw above, enter your UPI ID and points, and track live admin payouts here.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#241E42] border-t border-[#241E42]">
+          <div className="divide-y divide-[#1E232E] border-t border-[#1E232E]">
             {withdrawals.map((item) => (
               <div
                 key={item.id}
@@ -1304,7 +1304,7 @@ export function WalletPage() {
                     </p>
                   )}
                   {item.adminNote && (
-                    <p className="text-xs text-slate-300 bg-[#100D1E] border border-[#262045] rounded-lg px-3 py-1.5 mt-1.5">
+                    <p className="text-xs text-slate-300 bg-[#0C0E13] border border-[#202632] rounded-lg px-3 py-1.5 mt-1.5">
                       <span className="text-slate-400 font-medium">Admin Note: </span>
                       {item.adminNote}
                     </p>

@@ -1,7 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#0B0F19"/>
-  <rect x="24" y="24" width="464" height="464" rx="92" fill="#131A2A" stroke="#243049" stroke-width="8"/>
-  <path d="M124 374V146H178L256 266L334 146H388V374H336V238L268 342H244L176 238V374H124Z" fill="#F8FAFC"/>
-  <path d="M256 76L290 132L256 164L222 132L256 76Z" fill="#FF5E1A"/>
-  <rect x="124" y="402" width="264" height="14" rx="7" fill="#FF5E1A"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#4D0219" />
+      <stop offset="55%" stop-color="#9E0315" />
+      <stop offset="100%" stop-color="#CC0412" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bg)" />
+  <image href="/pwa-maskable-512x512.png" x="0" y="0" width="512" height="512" preserveAspectRatio="xMidYMid slice" />
 </svg>

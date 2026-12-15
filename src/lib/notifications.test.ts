@@ -168,6 +168,119 @@ test('buildPlayerNotifications emits wallet, prize, open tournament, and admin a
   assert.ok(items.some((n) => n.id === 'tourney:t2:open'));
 });
 
+test('buildPlayerNotifications filters admin audience (all, player, tournament) and emits published room ID', () => {
+  const now = 1_765_800_000_000;
+  const tourney = {
+    id: 't1',
+    title: 'Bermuda Squad Cup',
+    mode: 'BR_SQUAD' as const,
+    map: 'Bermuda' as const,
+    entryFee: 25,
+    prizePool: 1000,
+    perKillPrize: 15,
+    prizeBreakdown: { '1st': 500 },
+    scoringRules: { kill: 1, placement: { '1': 12 } },
+    maxSlots: 12,
+    filledSlots: 8,
+    startTime: ts(now + 10 * 60 * 1000),
+    revealAt: ts(now - 2 * 60 * 1000),
+    status: 'upcoming' as const,
+    rules: '',
+    upiId: '',
+    upiQrDataUrl: '',
+    createdAt: ts(now - 3600_000),
+  };
+
+  const items = buildPlayerNotifications({
+    userId: 'u1',
+    nowMs: now,
+    registrations: [
+      {
+        id: 't1_u1',
+        tournamentId: 't1',
+        userId: 'u1',
+        slotNumber: 2,
+        teamName: 'MatrixSquad',
+        squadMembers: [
+          { ign: 'P1', uid: '11111111' },
+          { ign: 'P2', uid: '22222222' },
+          { ign: 'P3', uid: '33333333' },
+          { ign: 'P4', uid: '44444444' },
+        ],
+        utrNumber: 'WALLET',
+        paymentProofId: '',
+        paymentStatus: 'approved',
+        adminNote: '',
+        createdAt: ts(now - 1800_000),
+      },
+    ],
+    tournamentsById: { t1: tourney },
+    publishedRoomsById: {
+      t1: {
+        id: 't1',
+        roomId: '88442211',
+        roomPassword: '777',
+        isPublished: true,
+        revealAt: ts(now - 2 * 60 * 1000),
+        updatedAt: ts(now - 30_000),
+      },
+    },
+    recentTournaments: [],
+    topups: [],
+    withdrawals: [],
+    matchResults: [],
+    adminNotifications: [
+      {
+        id: 'a-all',
+        title: 'Global Maintenance',
+        body: 'All players read this.',
+        audience: 'all',
+        createdAt: ts(now - 5_000),
+      },
+      {
+        id: 'a-me',
+        title: 'Direct Bonus',
+        body: 'Just for u1.',
+        audience: 'player',
+        targetUserId: 'u1',
+        createdAt: ts(now - 6_000),
+      },
+      {
+        id: 'a-other',
+        title: 'Other Player Alert',
+        body: 'Should not appear for u1.',
+        audience: 'player',
+        targetUserId: 'u999',
+        createdAt: ts(now - 7_000),
+      },
+      {
+        id: 'a-t1',
+        title: 'Bermuda Room Ready',
+        body: 'Join lobby fast!',
+        audience: 'tournament',
+        tournamentId: 't1',
+        createdAt: ts(now - 8_000),
+      },
+      {
+        id: 'a-t99',
+        title: 'Unjoined Match Alert',
+        body: 'Should not appear for u1.',
+        audience: 'tournament',
+        tournamentId: 't99',
+        createdAt: ts(now - 9_000),
+      },
+    ],
+  });
+
+  assert.ok(items.some((n) => n.id === 'room:t1:published:88442211' && n.message.includes('88442211')));
+  assert.ok(!items.some((n) => n.id === 'room:t1:unlocked'));
+  assert.ok(items.some((n) => n.id === 'admin:a-all'));
+  assert.ok(items.some((n) => n.id === 'admin:a-me'));
+  assert.ok(items.some((n) => n.id === 'admin:a-t1'));
+  assert.ok(!items.some((n) => n.id === 'admin:a-other'));
+  assert.ok(!items.some((n) => n.id === 'admin:a-t99'));
+});
+
 test('formatNotificationTime returns readable relative labels', () => {
   const now = 1_765_800_000_000;
   assert.equal(formatNotificationTime(now - 15_000, now), 'Just now');

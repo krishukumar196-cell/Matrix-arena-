@@ -37,12 +37,12 @@ export function SetupGuidePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-slate-100 px-4 py-8 md:py-12">
+    <div className="min-h-screen bg-[#07080A] text-slate-100 px-4 py-8 md:py-12">
       <div className="max-w-4xl mx-auto space-y-8">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-6">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[#FF5E1A] font-display text-xl font-bold tracking-wide">
+            <div className="flex items-center gap-2 text-[#9BE814] font-display text-xl font-bold tracking-wide">
               <Flame className="w-5 h-5" aria-hidden="true" />
               <span>MATRIX ARENA</span>
             </div>
@@ -57,7 +57,7 @@ export function SetupGuidePage() {
           {isFirebaseConfigured && (
             <Link
               to="/"
-              className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#FF5E1A] hover:bg-[#e55214] text-white text-sm font-semibold whitespace-nowrap shrink-0 transition-colors"
+              className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#9BE814] hover:bg-[#e55214] text-[#07080A] text-sm font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               Back to Lobby
             </Link>
@@ -65,7 +65,7 @@ export function SetupGuidePage() {
         </div>
 
         {/* Runtime Status Notice */}
-        <div className="bg-[#131A2A] border border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-[#11141B] border border-slate-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-white">
               {isFirebaseConfigured
@@ -92,10 +92,10 @@ export function SetupGuidePage() {
         </div>
 
         {/* Step 1: .env Config */}
-        <section className="bg-[#131A2A] border border-slate-800 rounded-2xl p-6 space-y-4">
+        <section className="bg-[#11141B] border border-slate-800 rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <Terminal className="w-5 h-5 text-[#FF5E1A] shrink-0" aria-hidden="true" />
+              <Terminal className="w-5 h-5 text-[#9BE814] shrink-0" aria-hidden="true" />
               <h2 className="font-display text-2xl font-bold tracking-wide text-white">
                 01. Paste Firebase Web Config into .env
               </h2>
@@ -123,14 +123,14 @@ export function SetupGuidePage() {
             register a Web App, copy the SDK config values into a root{' '}
             <code className="font-mono text-amber-400">.env</code> file, and restart Vite.
           </p>
-          <pre className="bg-[#0B0F19] border border-slate-800 rounded-xl p-4 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
+          <pre className="bg-[#07080A] border border-slate-800 rounded-xl p-4 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
             {ENV_TEMPLATE}
           </pre>
         </section>
 
         {/* Steps 2-4 Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <section className="bg-[#131A2A] border border-slate-800 rounded-2xl p-6 space-y-3">
+          <section className="bg-[#11141B] border border-slate-800 rounded-2xl p-6 space-y-3">
             <div className="flex items-center gap-2.5 text-[#F59E0B]">
               <KeyRound className="w-5 h-5 shrink-0" aria-hidden="true" />
               <h2 className="font-display text-xl font-bold tracking-wide text-white">
@@ -152,7 +152,7 @@ export function SetupGuidePage() {
             </ol>
           </section>
 
-          <section className="bg-[#131A2A] border border-slate-800 rounded-2xl p-6 space-y-3">
+          <section className="bg-[#11141B] border border-slate-800 rounded-2xl p-6 space-y-3">
             <div className="flex items-center gap-2.5 text-[#F59E0B]">
               <Database className="w-5 h-5 shrink-0" aria-hidden="true" />
               <h2 className="font-display text-xl font-bold tracking-wide text-white">
@@ -171,7 +171,7 @@ export function SetupGuidePage() {
             </ol>
           </section>
 
-          <section className="bg-[#131A2A] border border-slate-800 rounded-2xl p-6 space-y-3">
+          <section className="bg-[#11141B] border border-slate-800 rounded-2xl p-6 space-y-3">
             <div className="flex items-center gap-2.5 text-[#F59E0B]">
               <ShieldCheck className="w-5 h-5 shrink-0" aria-hidden="true" />
               <h2 className="font-display text-xl font-bold tracking-wide text-white">
@@ -193,7 +193,7 @@ export function SetupGuidePage() {
             </ol>
           </section>
 
-          <section className="bg-[#131A2A] border border-slate-800 rounded-2xl p-6 space-y-3">
+          <section className="bg-[#11141B] border border-slate-800 rounded-2xl p-6 space-y-3">
             <div className="flex items-center gap-2.5 text-[#F59E0B]">
               <UserCog className="w-5 h-5 shrink-0" aria-hidden="true" />
               <h2 className="font-display text-xl font-bold tracking-wide text-white">

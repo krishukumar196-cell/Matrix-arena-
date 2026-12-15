@@ -19,12 +19,21 @@ import {
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../lib/firebase';
 import { buildPlayerNotifications, type AppNotification } from '../lib/notifications';
+import {
+  isRunningInIframe,
+  registerAppServiceWorker,
+  showOuterSystemNotification,
+  syncFcmPushToken,
+  type FcmSyncStatus,
+} from '../lib/pushNotifications';
+import { initNativeAndroidPush, isNativeCapacitorApp } from '../lib/nativePush';
 import { useAuth } from './useAuth';
 import type {
   MatchResult,
   NotificationDoc,
   Registration,
   Tournament,
+  TournamentRoom,
   WalletTopup,
   WalletWithdrawal,
 } from '../types/models';
@@ -42,6 +51,11 @@ interface NotificationContextValue {
   markAllAsRead: () => void;
   browserPermission: BrowserPermissionState;
   browserAlertsEnabled: boolean;
+  isInIframe: boolean;
+  isNativeApp: boolean;
+  fcmSyncStatus: FcmSyncStatus;
+  pendingNavigationPath: string | null;
+  clearPendingNavigation: () => void;
   requestBrowserAlerts: () => Promise<BrowserPermissionState>;
   toggleBrowserAlerts: (enabled: boolean) => void;
 }
@@ -91,11 +105,18 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [tournamentsById, setTournamentsById] = useState<Record<string, Tournament>>({});
+  const [publishedRoomsById, setPublishedRoomsById] = useState<Record<string, TournamentRoom>>({});
   const [recentTournaments, setRecentTournaments] = useState<Tournament[]>([]);
   const [topups, setTopups] = useState<WalletTopup[]>([]);
   const [withdrawals, setWithdrawals] = useState<WalletWithdrawal[]>([]);
   const [matchResults, setMatchResults] = useState<MatchResult[]>([]);
-  const [adminNotifications, setAdminNotifications] = useState<NotificationDoc[]>([]);
+
+  // Store notification docs by query source so all/player/tournament/legacy audiences merge cleanly
+  const [allAudienceDocs, setAllAudienceDocs] = useState<NotificationDoc[]>([]);
+  const [playerAudienceDocs, setPlayerAudienceDocs] = useState<NotificationDoc[]>([]);
+  const [tournamentAudienceDocs, setTournamentAudienceDocs] = useState<NotificationDoc[]>([]);
+  const [legacyAdminDocs, setLegacyAdminDocs] = useState<NotificationDoc[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -103,17 +124,82 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const [activeToast, setActiveToast] = useState<AppNotification | null>(null);
   const [browserPermission, setBrowserPermission] = useState<BrowserPermissionState>(getBrowserPermission);
   const [browserAlertsEnabled, setBrowserAlertsEnabled] = useState(false);
+  const [fcmSyncStatus, setFcmSyncStatus] = useState<FcmSyncStatus>('idle');
+  const [isInIframe] = useState<boolean>(() => isRunningInIframe());
+  const [isNativeApp] = useState<boolean>(() => isNativeCapacitorApp());
+  const [pendingNavigationPath, setPendingNavigationPath] = useState<string | null>(null);
 
   const hydratedAtRef = useRef<number>(0);
   const knownIdsRef = useRef<Set<string>>(new Set());
   const toastTimerRef = useRef<number | null>(null);
+
+  // Register main PWA service worker (/sw.js) early on web/PWA platforms
+  useEffect(() => {
+    if (!isNativeApp) {
+      void registerAppServiceWorker();
+    }
+  }, [isNativeApp]);
+
+  // Register native Capacitor Android push notifications on login (guarded via Capacitor.isNativePlatform())
+  useEffect(() => {
+    if (!authReady || !user || !isNativeApp) return;
+
+    let cleanupFn: (() => void) | null = null;
+    let cancelled = false;
+
+    void initNativeAndroidPush(user.uid, {
+      onReceived: (alert) => {
+        setActiveToast({
+          id: alert.id,
+          category: 'announcement',
+          title: alert.title,
+          message: alert.body,
+          timestampMs: Date.now(),
+          link: alert.link,
+          isImportant: true,
+        });
+        if (toastTimerRef.current) {
+          window.clearTimeout(toastTimerRef.current);
+        }
+        toastTimerRef.current = window.setTimeout(() => {
+          setActiveToast(null);
+        }, 6500);
+      },
+      onActionPerformed: (targetPath) => {
+        setPendingNavigationPath(targetPath);
+      },
+      onStatusChange: (status) => {
+        if (status === 'denied') {
+          setBrowserPermission('denied');
+          setFcmSyncStatus('idle');
+        } else {
+          setBrowserPermission('granted');
+          setBrowserAlertsEnabled(true);
+          setFcmSyncStatus(status);
+        }
+      },
+    }).then((cleanup) => {
+      if (cancelled) {
+        cleanup();
+      } else {
+        cleanupFn = cleanup;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      cleanupFn?.();
+    };
+  }, [authReady, user?.uid, isNativeApp]);
 
   // Sync persisted read IDs & alert preference when user changes
   useEffect(() => {
     knownIdsRef.current = new Set();
     hydratedAtRef.current = Date.now() + 2500;
     setActiveToast(null);
-    setBrowserPermission(getBrowserPermission());
+    const perm = getBrowserPermission();
+    setBrowserPermission(perm);
+    setFcmSyncStatus('idle');
 
     if (!user) {
       setReadIds(new Set());
@@ -122,13 +208,32 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     }
 
     setReadIds(loadReadIds(user.uid));
+    let enabled = false;
     try {
       const savedPref = window.localStorage.getItem(browserPrefStorageKey(user.uid));
-      setBrowserAlertsEnabled(savedPref === '1' && getBrowserPermission() === 'granted');
+      // Default to enabled automatically when permission is already granted unless explicitly paused ('0')
+      enabled = perm === 'granted' && savedPref !== '0';
+      setBrowserAlertsEnabled(enabled);
     } catch {
-      setBrowserAlertsEnabled(false);
+      enabled = perm === 'granted';
+      setBrowserAlertsEnabled(enabled);
     }
-  }, [user?.uid]);
+
+    if (perm === 'granted' && enabled && !isInIframe && !isNativeApp) {
+      setFcmSyncStatus('syncing');
+      void syncFcmPushToken(user.uid, (fg) => {
+        setActiveToast({
+          id: fg.tag || `fcm-${Date.now()}`,
+          category: 'announcement',
+          title: fg.title,
+          message: fg.body,
+          timestampMs: Date.now(),
+          link: fg.url || '/notifications',
+          isImportant: true,
+        });
+      }).then((res) => setFcmSyncStatus(res.status));
+    }
+  }, [user?.uid, isInIframe, isNativeApp]);
 
   // Periodically refresh nowMs (every 60s) so room unlock & starting-soon alerts flip automatically
   useEffect(() => {
@@ -136,17 +241,21 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     return () => window.clearInterval(id);
   }, []);
 
-  // Subscribe to real Firestore collections for signed-in user
+  // Subscribe to core Firestore collections for signed-in user
   useEffect(() => {
     if (!authReady) return;
     if (!db || !isFirebaseConfigured || !user) {
       setRegistrations([]);
       setTournamentsById({});
+      setPublishedRoomsById({});
       setRecentTournaments([]);
       setTopups([]);
       setWithdrawals([]);
       setMatchResults([]);
-      setAdminNotifications([]);
+      setAllAudienceDocs([]);
+      setPlayerAudienceDocs([]);
+      setTournamentAudienceDocs([]);
+      setLegacyAdminDocs([]);
       setLoading(false);
       return;
     }
@@ -241,14 +350,35 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       () => {},
     );
 
-    const unsubAdminNotifs = onSnapshot(
+    // Realtime listeners on Firestore 'notifications' collection (audience: 'all' | 'player' + legacy)
+    const unsubAudienceAll = onSnapshot(
+      query(collection(db, 'notifications'), where('audience', '==', 'all'), limit(30)),
+      (snap) => {
+        setAllAudienceDocs(
+          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
+        );
+      },
+      () => {},
+    );
+
+    const unsubAudiencePlayer = onSnapshot(
+      query(collection(db, 'notifications'), where('targetUserId', '==', user.uid), limit(30)),
+      (snap) => {
+        setPlayerAudienceDocs(
+          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
+        );
+      },
+      () => {},
+    );
+
+    const unsubLegacyAdmin = onSnapshot(
       query(
         collection(db, 'notifications'),
         where('userId', 'in', [user.uid, 'ALL']),
         limit(30),
       ),
       (snap) => {
-        setAdminNotifications(
+        setLegacyAdminDocs(
           snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
         );
       },
@@ -261,16 +391,125 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       unsubTopups();
       unsubWithdrawals();
       unsubResults();
-      unsubAdminNotifs();
+      unsubAudienceAll();
+      unsubAudiencePlayer();
+      unsubLegacyAdmin();
     };
   }, [authReady, user?.uid]);
+
+  // Joined tournament IDs for audience == 'tournament' notifications & live room publishing checks
+  const joinedTournamentKey = useMemo(() => {
+    const ids = Array.from(
+      new Set(
+        registrations
+          .filter((r) => r.paymentStatus !== 'rejected')
+          .map((r) => r.tournamentId),
+      ),
+    ).sort();
+    return ids.slice(0, 10).join(',');
+  }, [registrations]);
+
+  // Subscribe to tournament-scoped admin notifications for tournaments this player joined
+  useEffect(() => {
+    if (!authReady || !db || !isFirebaseConfigured || !user || !joinedTournamentKey) {
+      setTournamentAudienceDocs([]);
+      return;
+    }
+
+    const joinedIds = joinedTournamentKey.split(',').filter(Boolean);
+    if (joinedIds.length === 0) {
+      setTournamentAudienceDocs([]);
+      return;
+    }
+
+    const unsubTourneyNotifs = onSnapshot(
+      query(
+        collection(db, 'notifications'),
+        where('audience', '==', 'tournament'),
+        where('tournamentId', 'in', joinedIds),
+        limit(30),
+      ),
+      (snap) => {
+        setTournamentAudienceDocs(
+          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
+        );
+      },
+      () => {},
+    );
+
+    return () => unsubTourneyNotifs();
+  }, [authReady, user?.uid, joinedTournamentKey]);
+
+  // Check tournament_rooms/{tournamentId} when a joined active match reaches revealAt so Room ID publish triggers outer alerts
+  useEffect(() => {
+    if (!authReady || !db || !isFirebaseConfigured || !user) return;
+
+    const eligibleTourneyIds = registrations
+      .filter((reg) => reg.paymentStatus === 'approved')
+      .map((reg) => tournamentsById[reg.tournamentId])
+      .filter((t): t is Tournament => {
+        if (!t || t.status === 'completed' || t.status === 'cancelled') return false;
+        const revealMs = t.revealAt?.toMillis?.() ?? 0;
+        return t.status === 'live' || (revealMs > 0 && nowMs >= revealMs);
+      })
+      .map((t) => t.id)
+      .slice(0, 5);
+
+    if (eligibleTourneyIds.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      eligibleTourneyIds.map(async (tid) => {
+        try {
+          const snap = await getDoc(doc(db!, 'tournament_rooms', tid));
+          if (!cancelled && snap.exists()) {
+            const roomData = snap.data() as Omit<TournamentRoom, 'id'>;
+            if (roomData.isPublished && roomData.roomId) {
+              setPublishedRoomsById((prev) => {
+                const existingRoom = prev[tid];
+                if (
+                  existingRoom &&
+                  existingRoom.roomId === roomData.roomId &&
+                  existingRoom.roomPassword === roomData.roomPassword
+                ) {
+                  return prev;
+                }
+                return {
+                  ...prev,
+                  [tid]: { id: snap.id, ...roomData },
+                };
+              });
+            }
+          }
+        } catch {
+          // Room not published yet or permission-gated until revealAt — silently retry on next tick
+        }
+      }),
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user?.uid, registrations, tournamentsById, nowMs]);
+
+  const adminNotifications = useMemo(() => {
+    const byId = new Map<string, NotificationDoc>();
+    [...allAudienceDocs, ...playerAudienceDocs, ...tournamentAudienceDocs, ...legacyAdminDocs].forEach(
+      (n) => {
+        byId.set(n.id, n);
+      },
+    );
+    return Array.from(byId.values());
+  }, [allAudienceDocs, playerAudienceDocs, tournamentAudienceDocs, legacyAdminDocs]);
 
   const notifications = useMemo(() => {
     if (!user) return [];
     return buildPlayerNotifications({
+      userId: user.uid,
       nowMs,
       registrations,
       tournamentsById,
+      publishedRoomsById,
       recentTournaments,
       topups,
       withdrawals,
@@ -282,6 +521,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     nowMs,
     registrations,
     tournamentsById,
+    publishedRoomsById,
     recentTournaments,
     topups,
     withdrawals,
@@ -297,7 +537,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     return next;
   }, [notifications, readIds]);
 
-  // Trigger live in-app toast & optional browser alert for newly arrived notifications after initial hydration
+  // Trigger live in-app toast & outer ServiceWorkerRegistration.showNotification() for newly arrived alerts
   useEffect(() => {
     if (!user || loading) return;
 
@@ -307,36 +547,33 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       return;
     }
 
-    const newlyArrived = notifications.find(
+    const newlyArrivedList = notifications.filter(
       (n) => !knownIdsRef.current.has(n.id) && !readIds.has(n.id),
     );
     knownIdsRef.current = currentIds;
 
-    if (newlyArrived) {
-      setActiveToast(newlyArrived);
+    if (newlyArrivedList.length > 0) {
+      const topAlert = newlyArrivedList[0];
+      setActiveToast(topAlert);
       if (toastTimerRef.current) {
         window.clearTimeout(toastTimerRef.current);
       }
       toastTimerRef.current = window.setTimeout(() => {
         setActiveToast(null);
-      }, 6000);
+      }, 6500);
 
-      if (
-        browserAlertsEnabled &&
-        typeof window !== 'undefined' &&
-        'Notification' in window &&
-        window.Notification.permission === 'granted'
-      ) {
-        try {
-          new window.Notification(newlyArrived.title, {
-            body: newlyArrived.message,
+      if (browserAlertsEnabled && browserPermission === 'granted') {
+        newlyArrivedList.slice(0, 3).forEach((item) => {
+          void showOuterSystemNotification({
+            title: item.title,
+            body: item.message,
+            url: item.link,
+            tag: item.id,
           });
-        } catch {
-          // Ignore browser Notification constructor errors in restricted contexts
-        }
+        });
       }
     }
-  }, [user, loading, notifications, readIds, browserAlertsEnabled]);
+  }, [user, loading, notifications, readIds, browserAlertsEnabled, browserPermission]);
 
   useEffect(() => {
     return () => {
@@ -346,6 +583,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   const dismissToast = useCallback(() => {
     setActiveToast(null);
+  }, []);
+
+  const clearPendingNavigation = useCallback(() => {
+    setPendingNavigationPath(null);
   }, []);
 
   const markAsRead = useCallback(
@@ -382,6 +623,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       setBrowserPermission(res);
       const granted = res === 'granted';
       setBrowserAlertsEnabled(granted);
+
       if (user) {
         try {
           window.localStorage.setItem(browserPrefStorageKey(user.uid), granted ? '1' : '0');
@@ -389,6 +631,33 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           // Ignore
         }
       }
+
+      if (granted) {
+        await registerAppServiceWorker();
+        void showOuterSystemNotification({
+          title: 'Matrix Arena Notifications Enabled',
+          body: 'Ab Room ID, Wallet updates aur Admin alerts seedhe phone notification tray me milenge.',
+          url: '/notifications',
+          tag: 'matrix-arena-welcome',
+        });
+
+        if (user) {
+          setFcmSyncStatus('syncing');
+          const syncRes = await syncFcmPushToken(user.uid, (fg) => {
+            setActiveToast({
+              id: fg.tag || `fcm-${Date.now()}`,
+              category: 'announcement',
+              title: fg.title,
+              message: fg.body,
+              timestampMs: Date.now(),
+              link: fg.url || '/notifications',
+              isImportant: true,
+            });
+          });
+          setFcmSyncStatus(syncRes.status);
+        }
+      }
+
       return res;
     } catch {
       const current = getBrowserPermission();
@@ -405,6 +674,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           window.localStorage.setItem(browserPrefStorageKey(user.uid), enabled ? '1' : '0');
         } catch {
           // Ignore
+        }
+        if (enabled && getBrowserPermission() === 'granted') {
+          setFcmSyncStatus('syncing');
+          void syncFcmPushToken(user.uid).then((res) => setFcmSyncStatus(res.status));
         }
       }
     },
@@ -423,6 +696,11 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       markAllAsRead,
       browserPermission,
       browserAlertsEnabled,
+      isInIframe,
+      isNativeApp,
+      fcmSyncStatus,
+      pendingNavigationPath,
+      clearPendingNavigation,
       requestBrowserAlerts,
       toggleBrowserAlerts,
     }),
@@ -436,6 +714,11 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       markAllAsRead,
       browserPermission,
       browserAlertsEnabled,
+      isInIframe,
+      isNativeApp,
+      fcmSyncStatus,
+      pendingNavigationPath,
+      clearPendingNavigation,
       requestBrowserAlerts,
       toggleBrowserAlerts,
     ],

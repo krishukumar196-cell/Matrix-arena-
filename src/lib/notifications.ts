@@ -6,6 +6,7 @@ import type {
   NotificationDoc,
   Registration,
   Tournament,
+  TournamentRoom,
   WalletTopup,
   WalletWithdrawal,
 } from '../types/models';
@@ -21,9 +22,11 @@ export interface AppNotification {
 }
 
 export interface BuildNotificationsInput {
+  userId?: string;
   nowMs: number;
   registrations: Registration[];
   tournamentsById: Record<string, Tournament>;
+  publishedRoomsById?: Record<string, TournamentRoom>;
   recentTournaments: Tournament[];
   topups: WalletTopup[];
   withdrawals: WalletWithdrawal[];
@@ -38,12 +41,38 @@ function getMs(ts?: { toMillis?: () => number } | null): number {
   return 0;
 }
 
+export function isNotificationForPlayer(
+  doc: NotificationDoc,
+  userId: string | undefined,
+  joinedTournamentIds: Set<string>,
+): boolean {
+  if (doc.audience === 'all') {
+    return true;
+  }
+  if (doc.audience === 'player') {
+    return Boolean(userId && doc.targetUserId === userId);
+  }
+  if (doc.audience === 'tournament') {
+    return Boolean(doc.tournamentId && joinedTournamentIds.has(doc.tournamentId));
+  }
+  // Legacy fallback using userId: 'ALL' | uid
+  if (doc.userId === 'ALL') {
+    return true;
+  }
+  if (doc.userId && userId) {
+    return doc.userId === userId;
+  }
+  return false;
+}
+
 export function buildPlayerNotifications(input: BuildNotificationsInput): AppNotification[] {
   const items: AppNotification[] = [];
   const {
+    userId,
     nowMs,
     registrations,
     tournamentsById,
+    publishedRoomsById = {},
     recentTournaments,
     topups,
     withdrawals,
@@ -52,21 +81,40 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
   } = input;
 
   const bookedTourneyIds = new Set<string>();
+  registrations.forEach((reg) => {
+    if (reg.paymentStatus !== 'rejected') {
+      bookedTourneyIds.add(reg.tournamentId);
+    }
+  });
 
-  // 1. Custom admin broadcasts & targeted notifications
+  // 1. Custom admin broadcasts, tournament announcements & player-targeted notifications
   adminNotifications.forEach((doc) => {
+    if (!isNotificationForPlayer(doc, userId, bookedTourneyIds)) {
+      return;
+    }
+
+    const derivedCategory: NotificationCategory =
+      doc.category ||
+      (doc.audience === 'tournament' ? 'match' : 'announcement');
+    const derivedLink =
+      doc.link && doc.link.startsWith('/')
+        ? doc.link
+        : doc.audience === 'tournament' && doc.tournamentId
+          ? `/matches`
+          : '/notifications';
+
     items.push({
       id: `admin:${doc.id}`,
-      category: doc.category || 'announcement',
+      category: derivedCategory,
       title: doc.title,
       message: doc.body,
       timestampMs: getMs(doc.createdAt) || nowMs,
-      link: doc.link?.startsWith('/') ? doc.link : '/notifications',
-      isImportant: doc.category === 'room' || doc.category === 'announcement',
+      link: derivedLink,
+      isImportant: true,
     });
   });
 
-  // 2. Booked matches: confirmations, room reveal alerts & starting soon
+  // 2. Booked matches: confirmations, live published Room ID & Password, unlock & starting soon
   registrations.forEach((reg) => {
     bookedTourneyIds.add(reg.tournamentId);
     const tourney = tournamentsById[reg.tournamentId];
@@ -88,8 +136,19 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
       if (tourney && tourney.status !== 'completed' && tourney.status !== 'cancelled') {
         const startMs = getMs(tourney.startTime) || createdMs;
         const revealMs = getMs(tourney.revealAt) || startMs - 15 * 60 * 1000;
+        const publishedRoom = publishedRoomsById[tourney.id];
 
-        if (nowMs >= revealMs) {
+        if (publishedRoom && publishedRoom.isPublished && publishedRoom.roomId) {
+          items.push({
+            id: `room:${tourney.id}:published:${publishedRoom.roomId}`,
+            category: 'room',
+            title: 'Room ID & Password Live!',
+            message: `${tourneyTitle} (${tourney.map}) · Room ID: ${publishedRoom.roomId} — Tap My Matches to join.`,
+            timestampMs: Math.max(getMs(publishedRoom.updatedAt), revealMs, createdMs),
+            link: '/matches',
+            isImportant: true,
+          });
+        } else if (nowMs >= revealMs) {
           items.push({
             id: `room:${tourney.id}:unlocked`,
             category: 'room',
@@ -181,6 +240,7 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
         message: `${formatPoints(wd.points)} Pts (${formatInr(wd.amount)}) approved for payout to ${wd.upiId}.`,
         timestampMs: timeMs,
         link: '/wallet',
+        isImportant: true,
       });
     } else if (wd.status === 'rejected') {
       items.push({

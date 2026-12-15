@@ -81,8 +81,8 @@ export function PayoutsPage() {
 
   if (!user && authReady) {
     return (
-      <div className="max-w-lg mx-auto py-12 text-center bg-[#16122B] border border-[#2A234A] rounded-2xl p-8 space-y-4">
-        <Wallet className="w-10 h-10 text-[#FFB020] mx-auto" aria-hidden="true" />
+      <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
+        <Wallet className="w-10 h-10 text-[#C6FF2E] mx-auto" aria-hidden="true" />
         <h1 className="font-display text-3xl font-bold text-white">My Winnings &amp; Payouts</h1>
         <p className="text-sm text-slate-400">
           Sign in to track verified tournament prizes and UPI payout references.
@@ -90,7 +90,7 @@ export function PayoutsPage() {
         <Link
           to="/auth"
           state={{ from: '/payouts' }}
-          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors whitespace-nowrap"
+          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors whitespace-nowrap"
         >
           Sign In
         </Link>
@@ -111,14 +111,14 @@ export function PayoutsPage() {
               {profile?.payoutUpi || 'Not configured yet'}
             </span>{' '}
             ·{' '}
-            <Link to="/profile" className="text-[#FF8C1A] hover:underline">
+            <Link to="/profile" className="text-[#C6FF2E] hover:underline">
               Edit UPI
             </Link>
           </p>
         </div>
         <Link
           to="/wallet"
-          className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#16122B] hover:bg-[#241D42] border border-[#2A234A] text-slate-200 text-sm font-semibold transition-colors shrink-0 whitespace-nowrap"
+          className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#11141B] hover:bg-[#1F2532] border border-[#242A37] text-slate-200 text-sm font-semibold transition-colors shrink-0 whitespace-nowrap"
         >
           Open Wallet
         </Link>
@@ -126,19 +126,19 @@ export function PayoutsPage() {
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-5">
+        <div className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5">
           <div className="text-xs text-slate-400">Total Verified Winnings</div>
-          <div className="font-mono tabular-nums text-2xl font-bold text-[#FFB020] mt-1">
+          <div className="font-mono tabular-nums text-2xl font-bold text-[#C6FF2E] mt-1">
             {formatInr(totals.earned)}
           </div>
         </div>
-        <div className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-5">
+        <div className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5">
           <div className="text-xs text-slate-400">Paid to UPI</div>
           <div className="font-mono tabular-nums text-2xl font-bold text-emerald-400 mt-1">
             {formatInr(totals.paid)}
           </div>
         </div>
-        <div className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-5">
+        <div className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5">
           <div className="text-xs text-slate-400">Pending Payout</div>
           <div className="font-mono tabular-nums text-2xl font-bold text-white mt-1">
             {formatInr(totals.unpaid)}
@@ -149,10 +149,10 @@ export function PayoutsPage() {
       {/* Payout Ledger */}
       {loading ? (
         <div className="py-16 flex justify-center">
-          <Loader2 className="w-7 h-7 text-[#FF8C1A] animate-spin" aria-label="Loading payouts" />
+          <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading payouts" />
         </div>
       ) : results.length === 0 ? (
-        <div className="rounded-2xl bg-[#16122B] border border-[#2A234A] p-10 text-center space-y-3">
+        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-10 text-center space-y-3">
           <Wallet className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
           <h2 className="font-display text-2xl font-bold text-white">No Verified Winnings Yet</h2>
           <p className="text-sm text-slate-400 max-w-md mx-auto">
@@ -161,7 +161,7 @@ export function PayoutsPage() {
           </p>
         </div>
       ) : (
-        <div className="bg-[#16122B] border border-[#2A234A] rounded-2xl divide-y divide-[#241E42]">
+        <div className="bg-[#11141B] border border-[#242A37] rounded-2xl divide-y divide-[#1E232E]">
           {results.map((item) => {
             const tourney = tournamentsById[item.tournamentId];
             const isPaid = item.payoutStatus === 'paid';
@@ -185,7 +185,7 @@ export function PayoutsPage() {
                 </div>
 
                 <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0">
-                  <div className="font-mono tabular-nums text-lg font-bold text-[#FFB020]">
+                  <div className="font-mono tabular-nums text-lg font-bold text-[#C6FF2E]">
                     {formatInr(item.prizeWon)}
                   </div>
                   <div

@@ -12,50 +12,21 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        manifest: false,
+        injectRegister: false,
+        filename: 'workbox-sw.js',
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'manifest.webmanifest',
         ],
-        manifest: {
-          id: '/',
-          name: 'Matrix Arena — Free Fire Esports',
-          short_name: 'MatrixArena',
-          description:
-            'Mobile-first Free Fire esports tournament platform with UPI slot booking, live Room IDs, and verified leaderboards.',
-          theme_color: '#0B0F19',
-          background_color: '#0B0F19',
-          display: 'standalone',
-          orientation: 'portrait',
-          start_url: '/',
-          scope: '/',
-          categories: ['games', 'sports', 'entertainment'],
-          icons: [
-            {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-        },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2}'],
+          globIgnores: ['assets/aistudio/**', 'sw.js', 'firebase-messaging-sw.js'],
           navigateFallback: '/index.html',
           runtimeCaching: [
             {
@@ -89,8 +60,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

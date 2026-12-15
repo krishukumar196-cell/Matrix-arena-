@@ -52,7 +52,7 @@ function renderToDataUrl(
   if (!ctx) {
     throw new Error('HTML5 Canvas 2D context is unavailable in this browser.');
   }
-  ctx.fillStyle = '#0B0F19';
+  ctx.fillStyle = '#07080A';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 

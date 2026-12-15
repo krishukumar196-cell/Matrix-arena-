@@ -71,11 +71,16 @@ service cloud.firestore {
         data.keys().hasOnly([
           'title', 'mode', 'map', 'entryFee', 'prizePool', 'perKillPrize',
           'prizeBreakdown', 'scoringRules', 'maxSlots', 'filledSlots',
-          'startTime', 'revealAt', 'status', 'rules', 'upiId', 'upiQrDataUrl', 'createdAt'
+          'startTime', 'revealAt', 'status', 'rules', 'upiId', 'upiQrDataUrl',
+          'posterDataUrl', 'createdAt'
         ]) &&
         data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
-        data.mode in ['BR_SOLO', 'BR_DUO', 'BR_SQUAD', 'CS_SQUAD'] &&
-        data.map in ['Bermuda', 'Purgatory', 'Kalahari', 'Alpine', 'Nextera'] &&
+        data.mode in [
+          'BR_SOLO', 'BR_DUO', 'BR_SQUAD',
+          'CS_1V1', 'CS_2V2', 'CS_SQUAD',
+          'LONE_WOLF_1V1', 'LONE_WOLF_2V2'
+        ] &&
+        data.map is string && data.map.size() >= 2 && data.map.size() <= 60 &&
         data.entryFee is number && data.entryFee >= 0 && data.entryFee <= 100000 &&
         data.prizePool is number && data.prizePool >= 0 && data.prizePool <= 10000000 &&
         data.perKillPrize is number && data.perKillPrize >= 0 && data.perKillPrize <= 100000 &&
@@ -91,8 +96,9 @@ service cloud.firestore {
         data.revealAt is timestamp &&
         data.status in ['upcoming', 'live', 'completed', 'cancelled'] &&
         data.rules is string && data.rules.size() <= 4000 &&
-        data.upiId is string && data.upiId.size() >= 5 && data.upiId.size() <= 80 &&
-        data.upiQrDataUrl is string && data.upiQrDataUrl.size() <= 350000 &&
+        data.upiId is string && data.upiId.size() <= 80 &&
+        data.upiQrDataUrl is string && data.upiQrDataUrl.size() <= 450000 &&
+        (!('posterDataUrl' in data) || (data.posterDataUrl is string && data.posterDataUrl.size() <= 450000)) &&
         data.createdAt is timestamp;
     }
 
@@ -247,15 +253,30 @@ service cloud.firestore {
     }
 
     function isValidNotification(data) {
-      return data.keys().hasAll(['userId', 'category', 'title', 'body', 'link', 'createdAt']) &&
-        data.keys().hasOnly(['userId', 'category', 'title', 'body', 'link', 'createdAt']) &&
-        isValidId(data.userId) &&
-        data.category in ['room', 'match', 'wallet', 'prize', 'announcement'] &&
-        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
-        data.body is string && data.body.size() >= 2 && data.body.size() <= 500 &&
-        data.link is string && data.link.size() >= 1 && data.link.size() <= 200 &&
-        data.link.matches('^/.*') &&
+      return data.keys().hasAll(['title', 'body', 'createdAt']) &&
+        data.keys().hasOnly([
+          'title', 'body', 'audience', 'tournamentId', 'targetUserId',
+          'userId', 'category', 'link', 'createdAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 600 &&
+        (!('audience' in data) || data.audience in ['all', 'tournament', 'player']) &&
+        (!('tournamentId' in data) || data.tournamentId == null || data.tournamentId == '' || isValidId(data.tournamentId)) &&
+        (!('targetUserId' in data) || data.targetUserId == null || data.targetUserId == '' || isValidId(data.targetUserId)) &&
+        (!('userId' in data) || data.userId == null || data.userId == '' || isValidId(data.userId)) &&
+        (!('category' in data) || data.category in ['room', 'match', 'wallet', 'prize', 'announcement']) &&
+        (!('link' in data) || (data.link is string && data.link.size() >= 1 && data.link.size() <= 200 && data.link.matches('^/.*'))) &&
         data.createdAt is timestamp;
+    }
+
+    function isValidPushToken(data) {
+      return data.keys().hasAll(['userId', 'token', 'role', 'platform', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'token', 'role', 'platform', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.token is string && data.token.size() >= 10 && data.token.size() <= 512 &&
+        data.role in ['player', 'admin'] &&
+        data.platform is string && data.platform.size() >= 2 && data.platform.size() <= 64 &&
+        data.updatedAt is timestamp;
     }
 
     function isValidWalletDeduction(data) {
@@ -279,7 +300,8 @@ service cloud.firestore {
     }
 
     function getModeSquadSize(mode) {
-      return mode == 'BR_DUO' ? 2 : (mode == 'BR_SQUAD' || mode == 'CS_SQUAD') ? 4 : 1;
+      return (mode == 'BR_DUO' || mode == 'CS_2V2' || mode == 'LONE_WOLF_2V2') ? 2 :
+        (mode == 'BR_SQUAD' || mode == 'CS_SQUAD') ? 4 : 1;
     }
 
     function hasValidWalletCharge(regId, fee, walletBefore, walletAfter) {
@@ -385,7 +407,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly([
               'title', 'mode', 'map', 'entryFee', 'prizePool', 'perKillPrize',
               'prizeBreakdown', 'scoringRules', 'maxSlots', 'filledSlots',
-              'startTime', 'revealAt', 'status', 'rules', 'upiId', 'upiQrDataUrl'
+              'startTime', 'revealAt', 'status', 'rules', 'upiId', 'upiQrDataUrl', 'posterDataUrl'
             ])
           ) || (
             isSignedIn() &&
@@ -410,16 +432,7 @@ service cloud.firestore {
     // 3. tournament_rooms/{tournamentId}
     // =========================================================
     match /tournament_rooms/{tournamentId} {
-      allow get: if isValidId(tournamentId) && (
-        isAdmin() || (
-          isSignedIn() &&
-          resource != null &&
-          existing().isPublished == true &&
-          request.time >= existing().revealAt &&
-          exists(/databases/$(database)/documents/registrations/$(tournamentId + '_' + request.auth.uid)) &&
-          get(/databases/$(database)/documents/registrations/$(tournamentId + '_' + request.auth.uid)).data.paymentStatus == 'approved'
-        )
-      );
+      allow get: if isValidId(tournamentId) && isSignedIn();
       allow list: if isAdmin();
       allow create: if isValidId(tournamentId) &&
         isAdmin() &&
@@ -603,6 +616,14 @@ service cloud.firestore {
     }
 
     // =========================================================
+    // 9b. app_config/push_settings (Web Push VAPID Key Config)
+    // =========================================================
+    match /app_config/push_settings {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // =========================================================
     // 10. wallets/{userId} (Player Wallet Balances)
     // =========================================================
     match /wallets/{userId} {
@@ -691,14 +712,13 @@ service cloud.firestore {
     // 14. notifications/{notificationId}
     // =========================================================
     match /notifications/{notificationId} {
-      allow get: if isValidId(notificationId) && (
-        isAdmin() ||
-        (resource != null && existing().userId == 'ALL') ||
-        (isSignedIn() && resource != null && existing().userId == request.auth.uid)
-      );
+      allow get: if isValidId(notificationId) && isSignedIn();
       allow list: if isAdmin() ||
-        existing().userId == 'ALL' ||
-        (isSignedIn() && existing().userId == request.auth.uid);
+        ('audience' in existing() && existing().audience == 'all') ||
+        (isSignedIn() && 'targetUserId' in existing() && existing().targetUserId == request.auth.uid) ||
+        (isSignedIn() && 'audience' in existing() && existing().audience == 'tournament') ||
+        ('userId' in existing() && existing().userId == 'ALL') ||
+        (isSignedIn() && 'userId' in existing() && existing().userId == request.auth.uid);
       allow create: if isValidId(notificationId) &&
         isAdmin() &&
         isValidNotification(incoming()) &&
@@ -708,6 +728,37 @@ service cloud.firestore {
         isValidNotification(incoming()) &&
         incoming().createdAt == existing().createdAt;
       allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    // =========================================================
+    // 15. push_tokens/{uid} (Player FCM Device Push Tokens)
+    // =========================================================
+    match /push_tokens/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) &&
+        isSignedIn() &&
+        isValidPushToken(incoming()) &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            request.auth.uid == uid &&
+            incoming().userId == request.auth.uid &&
+            incoming().role == 'player'
+          )
+        );
+      allow update: if isValidId(uid) &&
+        isSignedIn() &&
+        isValidPushToken(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().userId == existing().userId && (
+          isAdmin() || (
+            request.auth.uid == uid &&
+            incoming().userId == request.auth.uid &&
+            incoming().role == 'player' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['token', 'platform', 'updatedAt', 'role', 'userId'])
+          )
+        );
+      allow delete: if isValidId(uid) && isSignedIn() && (request.auth.uid == uid || isAdmin());
     }
   }
 }

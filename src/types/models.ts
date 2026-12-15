@@ -14,9 +14,24 @@ export interface UserProfile {
   createdAt: Timestamp | null;
 }
 
-export type TournamentMode = 'BR_SOLO' | 'BR_DUO' | 'BR_SQUAD' | 'CS_SQUAD';
+export type TournamentMode =
+  | 'BR_SOLO'
+  | 'BR_DUO'
+  | 'BR_SQUAD'
+  | 'CS_1V1'
+  | 'CS_2V2'
+  | 'CS_SQUAD'
+  | 'LONE_WOLF_1V1'
+  | 'LONE_WOLF_2V2';
 
-export type FreeFireMap = 'Bermuda' | 'Purgatory' | 'Kalahari' | 'Alpine' | 'Nextera';
+export type FreeFireMap =
+  | 'Bermuda'
+  | 'Purgatory'
+  | 'Kalahari'
+  | 'Alpine'
+  | 'Nextera'
+  | 'Iron Cage'
+  | (string & {});
 
 export type TournamentStatus = 'upcoming' | 'live' | 'completed' | 'cancelled';
 
@@ -43,6 +58,7 @@ export interface Tournament {
   rules: string;
   upiId: string;
   upiQrDataUrl: string;
+  posterDataUrl?: string;
   createdAt: Timestamp | null;
 }
 
@@ -168,15 +184,34 @@ export interface WalletWithdrawal {
 }
 
 export type NotificationCategory = 'room' | 'match' | 'wallet' | 'prize' | 'announcement';
+export type NotificationAudience = 'all' | 'tournament' | 'player';
 
 export interface NotificationDoc {
   id: string;
-  userId: string;
-  category: NotificationCategory;
   title: string;
   body: string;
-  link: string;
+  audience?: NotificationAudience;
+  tournamentId?: string | null;
+  targetUserId?: string | null;
+  userId?: string | null;
+  category?: NotificationCategory;
+  link?: string;
   createdAt: Timestamp | null;
 }
+
+export interface PushSettings {
+  vapidKey: string;
+  enabled?: boolean;
+  updatedAt?: Timestamp | null;
+}
+
+export interface PushTokenDoc {
+  userId: string;
+  token: string;
+  role: UserRole;
+  platform: string;
+  updatedAt: Timestamp | null;
+}
+
 
 

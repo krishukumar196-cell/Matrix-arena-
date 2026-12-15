@@ -405,14 +405,14 @@ export function AssistantPage() {
   const returnTo = (location.state as { from?: string } | null)?.from || '/profile';
 
   return (
-    <div className="max-w-2xl mx-auto h-[100dvh] md:h-[calc(100vh-8rem)] flex flex-col bg-[#0B0917] md:bg-[#100D22] md:border md:border-[#2A234A] md:rounded-3xl md:overflow-hidden">
+    <div className="max-w-2xl mx-auto h-[100dvh] md:h-[calc(100vh-8rem)] flex flex-col bg-[#07080A] md:bg-[#0C0E13] md:border md:border-[#242A37] md:rounded-3xl md:overflow-hidden">
       {/* Top Assistant Header */}
-      <header className="shrink-0 z-30 bg-[#100D22]/95 backdrop-blur-md border-b border-[#251E46] px-4 py-3 flex items-center justify-between gap-3">
+      <header className="shrink-0 z-30 bg-[#0C0E13]/95 backdrop-blur-md border-b border-[#251E46] px-4 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             to={returnTo}
             aria-label="Back to Profile"
-            className="w-10 h-10 rounded-full bg-[#1C173B] hover:bg-[#282152] active:scale-95 border border-[#322960] flex items-center justify-center text-white transition-all shrink-0 cursor-pointer"
+            className="w-10 h-10 rounded-full bg-[#191E28] hover:bg-[#232936] active:scale-95 border border-[#31394A] flex items-center justify-center text-white transition-all shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" aria-hidden="true" />
           </Link>
@@ -426,7 +426,7 @@ export function AssistantPage() {
           type="button"
           onClick={handleRefresh}
           aria-label="Refresh personal data"
-          className="w-9 h-9 rounded-full bg-[#1C173B] hover:bg-[#282152] border border-[#322960] flex items-center justify-center text-[#FFB020] shrink-0 transition-colors"
+          className="w-9 h-9 rounded-full bg-[#191E28] hover:bg-[#232936] border border-[#31394A] flex items-center justify-center text-[#C6FF2E] shrink-0 transition-colors"
         >
           <RefreshCw
             className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`}
@@ -449,20 +449,20 @@ export function AssistantPage() {
         <div className="flex items-end gap-2.5">
           <div
             aria-hidden="true"
-            className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FFD15C] to-[#FF8C1A] flex items-center justify-center text-[#0B0917] shadow-[0_4px_14px_rgba(255,176,32,0.35)] shrink-0"
+            className="w-8 h-8 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] flex items-center justify-center text-[#07080A] font-bold shadow-[0_4px_14px_rgba(198,255,46,0.35)] shrink-0"
           >
             <Bot className="w-4 h-4" />
           </div>
-          <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-[#211C4A] border border-[#383070] px-4 py-3 text-sm leading-relaxed text-slate-100 shadow-sm">
+          <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-[#211C4A] border border-[#374155] px-4 py-3 text-sm leading-relaxed text-slate-100 shadow-sm">
             {language === 'hi' ? (
               <>
-                Namaste <span className="font-bold text-[#FFB020]">{playerName}</span>! 👋 Main
+                Namaste <span className="font-bold text-[#C6FF2E]">{playerName}</span>! 👋 Main
                 Matrix Assistant hu. Apne points, transactions, matches, withdraw status ya app ke
                 baare me kuch bhi poochiye.
               </>
             ) : (
               <>
-                Hello <span className="font-bold text-[#FFB020]">{playerName}</span>! 👋 I am Matrix
+                Hello <span className="font-bold text-[#C6FF2E]">{playerName}</span>! 👋 I am Matrix
                 Assistant. Ask me anything about your points, transactions, matches, withdraw status,
                 or how the app works.
               </>
@@ -472,7 +472,7 @@ export function AssistantPage() {
 
         {/* Sign-in Prompt when Signed Out */}
         {authReady && !user && (
-          <div className="ml-10 rounded-2xl bg-[#16122B] border border-amber-500/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="ml-10 rounded-2xl bg-[#11141B] border border-amber-500/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-xs text-slate-300">
               {language === 'hi'
                 ? 'Apna live balance aur booked matches dekhne ke liye Sign In karein.'
@@ -481,7 +481,7 @@ export function AssistantPage() {
             <Link
               to="/auth"
               state={{ from: '/assistant' }}
-              className="inline-flex items-center justify-center min-h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#FF7A18] text-[#0B0917] text-xs font-bold whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center min-h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] text-xs font-bold whitespace-nowrap shrink-0"
             >
               Sign In
             </Link>
@@ -497,9 +497,9 @@ export function AssistantPage() {
                 key={prompt.id}
                 type="button"
                 onClick={() => sendQuery(prompt.query)}
-                className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full bg-[#191536] hover:bg-[#231D4B] border border-[#3B326B] hover:border-[#FFB020]/60 text-xs sm:text-[13px] font-medium text-white transition-colors text-left"
+                className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full bg-[#191536] hover:bg-[#231D4B] border border-[#3B326B] hover:border-[#C6FF2E]/60 text-xs sm:text-[13px] font-medium text-white transition-colors text-left"
               >
-                <Icon className="w-3.5 h-3.5 text-[#FFB020] shrink-0" aria-hidden="true" />
+                <Icon className="w-3.5 h-3.5 text-[#C6FF2E] shrink-0" aria-hidden="true" />
                 <span>{prompt.label}</span>
               </button>
             );
@@ -510,7 +510,7 @@ export function AssistantPage() {
         {messages.map((msg) =>
           msg.sender === 'user' ? (
             <div key={msg.id} className="flex justify-end">
-              <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-gradient-to-r from-[#FF8C1A] to-[#FF6B1A] text-white px-4 py-2.5 text-sm font-medium shadow-sm whitespace-pre-line">
+              <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold px-4 py-2.5 text-sm font-medium shadow-sm whitespace-pre-line">
                 {msg.text}
               </div>
             </div>
@@ -518,11 +518,11 @@ export function AssistantPage() {
             <div key={msg.id} className="flex items-end gap-2.5">
               <div
                 aria-hidden="true"
-                className="w-8 h-8 rounded-full bg-gradient-to-br from-[#FFD15C] to-[#FF8C1A] flex items-center justify-center text-[#0B0917] shrink-0"
+                className="w-8 h-8 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] flex items-center justify-center text-[#07080A] font-bold shrink-0"
               >
                 <Bot className="w-4 h-4" />
               </div>
-              <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-[#211C4A] border border-[#383070] px-4 py-3 text-sm leading-relaxed text-slate-100 whitespace-pre-line tabular-nums">
+              <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-[#211C4A] border border-[#374155] px-4 py-3 text-sm leading-relaxed text-slate-100 whitespace-pre-line tabular-nums">
                 {msg.text}
               </div>
             </div>
@@ -533,12 +533,12 @@ export function AssistantPage() {
       </div>
 
       {/* Bottom Composer Bar */}
-      <div className="shrink-0 z-20 bg-[#100D22]/96 backdrop-blur-md border-t border-[#251E46] px-3 py-3 space-y-1.5">
+      <div className="shrink-0 z-20 bg-[#0C0E13]/96 backdrop-blur-md border-t border-[#251E46] px-3 py-3 space-y-1.5">
         {voiceNotice && (
           <p
             role="status"
             className={`text-[11px] px-2 font-medium ${
-              listening ? 'text-emerald-300' : 'text-amber-300'
+              listening ? 'text-emerald-300' : 'text-[#D9FF6E]'
             }`}
           >
             {voiceNotice}
@@ -551,7 +551,7 @@ export function AssistantPage() {
             aria-label={
               language === 'hi' ? 'Switch language to English' : 'Switch language to Hinglish'
             }
-            className="w-11 h-11 rounded-full bg-[#1C173B] hover:bg-[#272053] border border-[#362C63] text-xs font-bold text-white flex items-center justify-center shrink-0 transition-colors"
+            className="w-11 h-11 rounded-full bg-[#191E28] hover:bg-[#222835] border border-[#343D50] text-xs font-bold text-white flex items-center justify-center shrink-0 transition-colors"
           >
             {language === 'hi' ? 'हि' : 'EN'}
           </button>
@@ -563,7 +563,7 @@ export function AssistantPage() {
             className={`w-11 h-11 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
               listening
                 ? 'bg-rose-600 border-rose-400 text-white animate-pulse'
-                : 'bg-[#1C173B] hover:bg-[#272053] border-[#362C63] text-white'
+                : 'bg-[#191E28] hover:bg-[#222835] border-[#343D50] text-white'
             }`}
           >
             {listening ? (
@@ -579,13 +579,13 @@ export function AssistantPage() {
             onChange={(e) => setInputText(e.target.value)}
             placeholder={language === 'hi' ? 'Apna sawal likhiye...' : 'Ask your question...'}
             aria-label="Ask Matrix Arena Assistant"
-            className="flex-1 min-w-0 h-11 px-4 rounded-full bg-[#181434] border border-[#322960] focus:border-[#FFB020] focus:outline-none text-sm text-white placeholder:text-slate-400"
+            className="flex-1 min-w-0 h-11 px-4 rounded-full bg-[#181434] border border-[#31394A] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-400"
           />
 
           <button
             type="submit"
             aria-label="Send message"
-            className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FFD15C] to-[#FF8C1A] hover:brightness-110 text-[#0B0917] flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(255,140,26,0.35)] transition-all active:scale-95"
+            className="w-11 h-11 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] font-bold flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(198,255,46,0.35)] transition-all active:scale-95"
           >
             <ChevronRight className="w-5 h-5 stroke-[2.5]" aria-hidden="true" />
           </button>
