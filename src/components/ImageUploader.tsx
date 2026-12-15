@@ -70,19 +70,19 @@ export function ImageUploader({
       />
 
       {previewUrl ? (
-        <div className="relative rounded-xl overflow-hidden border border-slate-700 bg-[#0B0F19]">
+        <div className="relative rounded-xl overflow-hidden border border-[#2F285B] bg-[#100D1E]">
           <img
             src={previewUrl}
             alt={label}
             referrerPolicy="no-referrer"
-            className="w-full max-h-60 object-contain bg-[#0B0F19]"
+            className="w-full max-h-60 object-contain bg-[#100D1E]"
           />
-          <div className="p-3 bg-[#131A2A] border-t border-slate-800 flex items-center justify-between gap-3">
+          <div className="p-3 bg-[#16122B] border-t border-[#2A234A] flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={compressing}
-              className="text-xs font-medium text-slate-200 hover:text-white px-3 py-2 rounded-lg bg-[#1A2338] border border-slate-700 transition-colors"
+              className="text-xs font-medium text-slate-200 hover:text-white px-3 py-2 rounded-lg bg-[#241D42] border border-[#2F285B] transition-colors"
             >
               Replace Screenshot
             </button>
@@ -104,11 +104,11 @@ export function ImageUploader({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={compressing}
-          className="w-full min-h-[116px] rounded-xl border border-dashed border-slate-700 hover:border-[#FF5E1A]/70 bg-[#0B0F19]/80 hover:bg-[#131A2A] transition-colors p-5 flex flex-col items-center justify-center gap-2 text-center"
+          className="w-full min-h-[116px] rounded-xl border border-dashed border-[#2F285B] hover:border-[#FF8C1A]/70 bg-[#100D1E]/80 hover:bg-[#16122B] transition-colors p-5 flex flex-col items-center justify-center gap-2 text-center"
         >
           {compressing ? (
             <>
-              <Loader2 className="w-6 h-6 text-[#FF5E1A] animate-spin" aria-hidden="true" />
+              <Loader2 className="w-6 h-6 text-[#FF8C1A] animate-spin" aria-hidden="true" />
               <span className="text-sm font-medium text-slate-200">
                 Compressing screenshot...
               </span>

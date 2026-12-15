@@ -1,6 +1,6 @@
 {
   "name": "Booyah Arena",
   "description": "Mobile-first Free Fire esports tournament management platform with UPI slot booking, timed custom room credentials, verified leaderboards, and admin payout controls.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

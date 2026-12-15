@@ -10,13 +10,10 @@ android {
         applicationId "com.matrixarena.esports"
         minSdk 23
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        versionCode (System.getenv("APP_VERSION_CODE") ?: "1").toInteger()
+        versionName System.getenv("APP_VERSION_NAME") ?: "1.0.0"
 
         resValue "string", "app_name", "Matrix Arena"
-        resValue "string", "launch_url", "https://ais-pre-j4b76735rw5qv3jgu7bms2-483337266348.asia-northeast1.run.app"
-        resValue "string", "host_name", "ais-pre-j4b76735rw5qv3jgu7bms2-483337266348.asia-northeast1.run.app"
-        resValue "string", "provider_authority", "com.matrixarena.esports.fileprovider"
     }
 
     signingConfigs {
@@ -48,5 +45,6 @@ android {
 }
 
 dependencies {
-    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
 }

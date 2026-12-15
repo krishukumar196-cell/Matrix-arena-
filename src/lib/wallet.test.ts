@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateWalletPoints,
+  calculateWithdrawalInr,
   formatPoints,
   getDepositPresets,
+  getWithdrawPresets,
   sortTopupsNewestFirst,
+  validateWalletAmountStep,
   validateWalletTopupForm,
+  validateWalletWithdrawalForm,
 } from './wallet';
 
 test('calculateWalletPoints floors amount * pointsPerRupee and guards invalid values', () => {
@@ -15,6 +19,33 @@ test('calculateWalletPoints floors amount * pointsPerRupee and guards invalid va
   assert.equal(calculateWalletPoints(0, 10), 0);
   assert.equal(calculateWalletPoints(-25, 10), 0);
   assert.equal(calculateWalletPoints(Number.NaN, 10), 0);
+});
+
+test('calculateWithdrawalInr converts points to INR accurately', () => {
+  assert.equal(calculateWithdrawalInr(100, 1), 100);
+  assert.equal(calculateWithdrawalInr(250, 2), 125);
+  assert.equal(calculateWithdrawalInr(100, 3), 33.33);
+  assert.equal(calculateWithdrawalInr(0, 1), 0);
+  assert.equal(calculateWithdrawalInr(-10, 1), 0);
+});
+
+test('validateWalletAmountStep validates amount bounds and enabled status before payment step', () => {
+  const settings = {
+    isEnabled: true,
+    minDeposit: 20,
+    maxDeposit: 5000,
+    pointsPerRupee: 2,
+  };
+
+  assert.equal(validateWalletAmountStep('', settings).valid, false);
+  assert.equal(validateWalletAmountStep('10', settings).valid, false);
+  assert.equal(validateWalletAmountStep('6000', settings).valid, false);
+  assert.equal(validateWalletAmountStep('100', { ...settings, isEnabled: false }).valid, false);
+
+  const ok = validateWalletAmountStep('150', settings);
+  assert.equal(ok.valid, true);
+  assert.equal(ok.amount, 150);
+  assert.equal(ok.points, 300);
 });
 
 test('validateWalletTopupForm enforces enabled flag, deposit limits, and 12-digit UTR', () => {
@@ -45,12 +76,67 @@ test('validateWalletTopupForm enforces enabled flag, deposit limits, and 12-digi
   assert.equal(ok.utrNumber, '412345678901');
 });
 
-test('formatPoints and getDepositPresets handle bounds cleanly', () => {
+test('validateWalletWithdrawalForm enforces balance, pending lock, minimum points, and UPI ID', () => {
+  assert.equal(
+    validateWalletWithdrawalForm({
+      pointsInput: '100',
+      upiInput: 'player@okaxis',
+      walletBalance: 0,
+    }).valid,
+    false,
+  );
+
+  assert.equal(
+    validateWalletWithdrawalForm({
+      pointsInput: '100',
+      upiInput: 'player@okaxis',
+      walletBalance: 150,
+      pendingWithdrawalPoints: 100,
+    }).valid,
+    false,
+  );
+
+  assert.equal(
+    validateWalletWithdrawalForm({
+      pointsInput: '5',
+      upiInput: 'player@okaxis',
+      walletBalance: 500,
+      minWithdrawPoints: 50,
+    }).valid,
+    false,
+  );
+
+  assert.equal(
+    validateWalletWithdrawalForm({
+      pointsInput: '100',
+      upiInput: 'invalid-upi',
+      walletBalance: 500,
+    }).valid,
+    false,
+  );
+
+  const ok = validateWalletWithdrawalForm({
+    pointsInput: '200',
+    upiInput: 'blaze.ff@ybl',
+    walletBalance: 500,
+    pendingWithdrawalPoints: 100,
+    pointsPerRupee: 2,
+    minWithdrawPoints: 50,
+  });
+  assert.equal(ok.valid, true);
+  assert.equal(ok.points, 200);
+  assert.equal(ok.amount, 100);
+  assert.equal(ok.upiId, 'blaze.ff@ybl');
+});
+
+test('formatPoints, getDepositPresets, and getWithdrawPresets handle bounds cleanly', () => {
   assert.equal(formatPoints(0), '0');
   assert.equal(formatPoints(12500), '12,500');
   assert.equal(formatPoints(-10), '0');
   assert.deepEqual(getDepositPresets(50, 500), [50, 100, 250, 500]);
   assert.deepEqual(getDepositPresets(7500, 10000), [7500]);
+  assert.deepEqual(getWithdrawPresets(300, 50), [50, 100, 250]);
+  assert.deepEqual(getWithdrawPresets(35, 20), [35]);
 });
 
 test('sortTopupsNewestFirst orders pending/newest records first', () => {

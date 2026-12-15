@@ -197,15 +197,13 @@
         },
         "utrNumber": {
           "type": "string",
-          "minLength": 12,
+          "minLength": 4,
           "maxLength": 12,
-          "pattern": "^[0-9]{12}$"
+          "pattern": "^(WALLET|FREE|[0-9]{12})$"
         },
         "paymentProofId": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "maxLength": 128
         },
         "paymentStatus": {
           "type": "string",
@@ -453,11 +451,23 @@
     },
     "Wallet": {
       "title": "Wallet",
-      "description": "Player wallet points balance managed exclusively by admins.",
+      "description": "Player wallet points balance managed by admins and atomically deducted when players submit withdrawal requests or book tournament slots.",
       "type": "object",
       "properties": {
         "balance": {
           "type": "number"
+        },
+        "lastWithdrawalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastRegistrationId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 260,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "updatedAt": {
           "type": "string",
@@ -529,6 +539,97 @@
         }
       },
       "required": ["userId", "topupId", "createdAt"]
+    },
+    "WalletWithdrawal": {
+      "title": "WalletWithdrawal",
+      "description": "Player wallet withdrawal/payout request with destination UPI ID and requested points awaiting admin processing.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "ffIgn": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "upiId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$"
+        },
+        "points": {
+          "type": "number"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "paid", "rejected"]
+        },
+        "payoutReference": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "balanceDeducted": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "userName", "ffIgn", "upiId", "points", "amount", "status", "payoutReference", "adminNote", "balanceDeducted", "createdAt"]
+    },
+    "NotificationDoc": {
+      "title": "NotificationDoc",
+      "description": "Targeted or broadcast player notification sent by admins.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["room", "match", "wallet", "prize", "announcement"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "link": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^/.*"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "category", "title", "body", "link", "createdAt"]
     }
   },
   "firestore": {
@@ -579,6 +680,14 @@
     "/wallet_used_utrs/{utr}": {
       "schema": { "$ref": "#/entities/WalletUsedUtr" },
       "description": "Admin-only registry of UTR numbers already credited to player wallets."
+    },
+    "/wallet_withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/WalletWithdrawal" },
+      "description": "Player-submitted UPI withdrawal requests reviewed, paid, or rejected by admins."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationDoc" },
+      "description": "Targeted or broadcast player alerts and announcements."
     }
   }
 }

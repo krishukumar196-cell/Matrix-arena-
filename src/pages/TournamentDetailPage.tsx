@@ -10,17 +10,17 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowLeft,
-  Check,
   CheckCircle2,
   Clock,
-  Copy,
   Loader2,
   ShieldAlert,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { db, extractFriendlyError, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   MAP_VISUALS,
+  calculateTotalEntryFee,
   formatInr,
   formatModeLabel,
   getRequiredSquadSize,
@@ -29,18 +29,18 @@ import {
 import {
   buildDeterministicId,
   validateSquadMembers,
-  validateUtr,
 } from '../lib/validation';
 import { submitRegistrationTransaction } from '../lib/tournamentService';
-import type { CompressedImageResult } from '../lib/imageCompress';
+import { formatPoints } from '../lib/wallet';
 import { useAuth } from '../hooks/useAuth';
+import { useWalletBalance } from '../hooks/useWallet';
 import { CountdownTimer } from '../components/CountdownTimer';
-import { ImageUploader } from '../components/ImageUploader';
 import type { Registration, SquadMember, Tournament } from '../types/models';
 
 export function TournamentDetailPage() {
   const { tournamentId } = useParams<{ tournamentId: string }>();
   const { user, profile, profileComplete } = useAuth();
+  const { balance: walletBalance, loading: walletLoading } = useWalletBalance();
 
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,9 +50,6 @@ export function TournamentDetailPage() {
   // Booking form state
   const [teamName, setTeamName] = useState('');
   const [members, setMembers] = useState<SquadMember[]>([]);
-  const [utrNumber, setUtrNumber] = useState('');
-  const [paymentProof, setPaymentProof] = useState<CompressedImageResult | null>(null);
-  const [copiedUpi, setCopiedUpi] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -187,17 +184,6 @@ export function TournamentDetailPage() {
     );
   }, [tournament]);
 
-  const handleCopyUpi = async () => {
-    if (!tournament?.upiId) return;
-    try {
-      await navigator.clipboard.writeText(tournament.upiId);
-      setCopiedUpi(true);
-      window.setTimeout(() => setCopiedUpi(false), 2000);
-    } catch {
-      // Ignore clipboard restriction
-    }
-  };
-
   const handleMemberChange = (index: number, field: keyof SquadMember, value: string) => {
     setMembers((prev) =>
       prev.map((m, idx) =>
@@ -224,14 +210,11 @@ export function TournamentDetailPage() {
       return;
     }
 
-    const utrErr = validateUtr(utrNumber);
-    if (utrErr) {
-      setSubmitError(utrErr);
-      return;
-    }
-
-    if (!paymentProof) {
-      setSubmitError('Please upload your UPI payment screenshot.');
+    const totalEntryPoints = calculateTotalEntryFee(tournament.entryFee, tournament.mode);
+    if (totalEntryPoints > 0 && !walletLoading && walletBalance < totalEntryPoints) {
+      setSubmitError(
+        `Insufficient wallet balance (${formatPoints(walletBalance)} Pts). You need ${formatPoints(totalEntryPoints)} Pts to join.`,
+      );
       return;
     }
 
@@ -242,12 +225,10 @@ export function TournamentDetailPage() {
         userId: user.uid,
         teamName,
         squadMembers: members,
-        utrNumber,
-        compressedPaymentDataUrl: paymentProof.dataUrl,
       });
       setSubmitSuccess(true);
     } catch (err) {
-      setSubmitError(extractFriendlyError(err, 'Failed to submit registration.'));
+      setSubmitError(extractFriendlyError(err, 'Failed to book slot.'));
     } finally {
       setSubmitting(false);
     }
@@ -256,7 +237,7 @@ export function TournamentDetailPage() {
   if (loading) {
     return (
       <div className="py-20 flex justify-center">
-        <Loader2 className="w-7 h-7 text-[#FF5E1A] animate-spin" aria-label="Loading tournament" />
+        <Loader2 className="w-7 h-7 text-[#FF8C1A] animate-spin" aria-label="Loading tournament" />
       </div>
     );
   }
@@ -270,7 +251,7 @@ export function TournamentDetailPage() {
         </p>
         <Link
           to="/"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF5E1A] text-white text-sm font-semibold"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF8C1A] text-white text-sm font-semibold"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           Back to Lobby
@@ -285,6 +266,11 @@ export function TournamentDetailPage() {
   const revealMs = tournament.revealAt?.toMillis?.() ?? startMs - 15 * 60 * 1000;
   const squadSize = getRequiredSquadSize(tournament.mode);
   const canBook = tournament.status === 'upcoming' && !slots.isFull;
+  const isClashSquad = tournament.mode === 'CS_SQUAD';
+  const entryPoints = Math.max(0, Math.floor(tournament.entryFee));
+  const totalEntryPoints = calculateTotalEntryFee(entryPoints, tournament.mode);
+  const hasInsufficientBalance =
+    totalEntryPoints > 0 && !walletLoading && walletBalance < totalEntryPoints;
 
   return (
     <div className="space-y-6">
@@ -297,7 +283,7 @@ export function TournamentDetailPage() {
       </Link>
 
       {/* Banner Header */}
-      <section className="relative overflow-hidden rounded-2xl border border-slate-800 bg-[#131A2A]">
+      <section className="relative overflow-hidden rounded-2xl border border-[#2A234A] bg-[#16122B]">
         {visual.imageUrl && (
           <img
             src={visual.imageUrl}
@@ -306,7 +292,7 @@ export function TournamentDetailPage() {
             className="absolute inset-0 w-full h-full object-cover opacity-35"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#131A2A] via-[#131A2A]/85 to-[#0B0F19]/40" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#16122B] via-[#16122B]/85 to-[#0B0F19]/40" />
 
         <div className="relative z-10 p-6 sm:p-8 space-y-5">
           <div className="text-xs font-medium text-slate-300 flex flex-wrap items-center gap-2">
@@ -314,33 +300,39 @@ export function TournamentDetailPage() {
             <span aria-hidden="true">·</span>
             <span>{formatModeLabel(tournament.mode)}</span>
             <span aria-hidden="true">·</span>
-            <span className="capitalize text-[#F59E0B]">{tournament.status}</span>
+            <span className="capitalize text-[#FFB020]">{tournament.status}</span>
           </div>
 
           <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-wide text-white">
             {tournament.title}
           </h1>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-slate-800/90">
+          <div
+            className={`grid grid-cols-2 ${isClashSquad ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} gap-4 pt-3 border-t border-[#2A234A]/90`}
+          >
             <div>
-              <div className="text-xs text-slate-400">Prize Pool</div>
-              <div className="font-mono tabular-nums text-xl font-bold text-[#F59E0B]">
+              <div className="text-xs text-slate-400">
+                {isClashSquad ? 'Winner Prize' : 'Prize Pool'}
+              </div>
+              <div className="font-mono tabular-nums text-xl font-bold text-[#FFB020]">
                 {formatInr(tournament.prizePool)}
               </div>
             </div>
+            {!isClashSquad && (
+              <div>
+                <div className="text-xs text-slate-400">Per Kill Reward</div>
+                <div className="font-mono tabular-nums text-xl font-bold text-white">
+                  {formatInr(tournament.perKillPrize)}
+                </div>
+              </div>
+            )}
             <div>
-              <div className="text-xs text-slate-400">Per Kill Reward</div>
+              <div className="text-xs text-slate-400">Entry / Player</div>
               <div className="font-mono tabular-nums text-xl font-bold text-white">
-                {formatInr(tournament.perKillPrize)}
+                {entryPoints === 0 ? 'Free' : `${formatPoints(entryPoints)} Pts`}
               </div>
             </div>
-            <div>
-              <div className="text-xs text-slate-400">Entry Fee</div>
-              <div className="font-mono tabular-nums text-xl font-bold text-white">
-                {tournament.entryFee === 0 ? 'Free' : formatInr(tournament.entryFee)}
-              </div>
-            </div>
-            <div>
+            <div className={isClashSquad ? 'col-span-2 sm:col-span-1' : ''}>
               <div className="text-xs text-slate-400">Match Countdown</div>
               <div className="text-xl font-bold text-white">
                 <CountdownTimer targetMs={startMs} pastLabel="Live / Started" />
@@ -354,61 +346,81 @@ export function TournamentDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Rules, Prize Breakdown, Scoring, Approved Slots */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Prize Breakdown & Scoring */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <section className="bg-[#131A2A] border border-slate-800 rounded-2xl p-5 space-y-3">
+          {/* Prize Breakdown & Scoring (BR shows full breakdown + kill/placement points; Clash Squad shows Winner Prize only) */}
+          {isClashSquad ? (
+            <section className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-5 space-y-3">
               <h2 className="font-display text-xl font-bold tracking-wide text-white">
-                Prize Breakdown
+                Match Prize
               </h2>
-              <div className="divide-y divide-slate-800/80 text-sm">
-                {sortedPrizes.map(([rank, amount]) => (
-                  <div key={rank} className="py-2.5 flex items-center justify-between">
-                    <span className="text-slate-300">{rank} Place</span>
-                    <span className="font-mono tabular-nums font-semibold text-[#F59E0B]">
-                      {formatInr(amount)}
-                    </span>
-                  </div>
-                ))}
+              <div className="divide-y divide-[#241E42]/80 text-sm">
                 <div className="py-2.5 flex items-center justify-between">
-                  <span className="text-slate-300">Per Kill Bonus</span>
-                  <span className="font-mono tabular-nums font-semibold text-white">
-                    {formatInr(tournament.perKillPrize)}
+                  <span className="text-slate-300">1st Place (Match Winner)</span>
+                  <span className="font-mono tabular-nums font-semibold text-[#FFB020]">
+                    {formatInr(tournament.prizePool)}
                   </span>
                 </div>
               </div>
+              <p className="text-xs text-slate-400">
+                Winner takes the full match prize in Clash Squad. Runner-up placements and per-kill
+                rewards do not apply.
+              </p>
             </section>
-
-            <section className="bg-[#131A2A] border border-slate-800 rounded-2xl p-5 space-y-3">
-              <h2 className="font-display text-xl font-bold tracking-wide text-white">
-                Scoring Table
-              </h2>
-              <div className="divide-y divide-slate-800/80 text-sm">
-                <div className="py-2 flex items-center justify-between">
-                  <span className="text-slate-300">Each Elimination</span>
-                  <span className="font-mono tabular-nums font-semibold text-white">
-                    +{tournament.scoringRules.kill} pt
-                  </span>
-                </div>
-                {sortedPlacements.map(([rank, pts]) => (
-                  <div key={rank} className="py-2 flex items-center justify-between">
-                    <span className="text-slate-300">Rank #{rank}</span>
-                    <span className="font-mono tabular-nums font-semibold text-slate-100">
-                      +{pts} pts
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              <section className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-5 space-y-3">
+                <h2 className="font-display text-xl font-bold tracking-wide text-white">
+                  Prize Breakdown
+                </h2>
+                <div className="divide-y divide-[#241E42]/80 text-sm">
+                  {sortedPrizes.map(([rank, amount]) => (
+                    <div key={rank} className="py-2.5 flex items-center justify-between">
+                      <span className="text-slate-300">{rank} Place</span>
+                      <span className="font-mono tabular-nums font-semibold text-[#FFB020]">
+                        {formatInr(amount)}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="py-2.5 flex items-center justify-between">
+                    <span className="text-slate-300">Per Kill Bonus</span>
+                    <span className="font-mono tabular-nums font-semibold text-white">
+                      {formatInr(tournament.perKillPrize)}
                     </span>
                   </div>
-                ))}
-              </div>
-            </section>
-          </div>
+                </div>
+              </section>
+
+              <section className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-5 space-y-3">
+                <h2 className="font-display text-xl font-bold tracking-wide text-white">
+                  Scoring Table
+                </h2>
+                <div className="divide-y divide-[#241E42]/80 text-sm">
+                  <div className="py-2 flex items-center justify-between">
+                    <span className="text-slate-300">Each Elimination</span>
+                    <span className="font-mono tabular-nums font-semibold text-white">
+                      +{tournament.scoringRules.kill} pt
+                    </span>
+                  </div>
+                  {sortedPlacements.map(([rank, pts]) => (
+                    <div key={rank} className="py-2 flex items-center justify-between">
+                      <span className="text-slate-300">Rank #{rank}</span>
+                      <span className="font-mono tabular-nums font-semibold text-slate-100">
+                        +{pts} pts
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          )}
 
           {/* Match Schedule & Rules */}
-          <section className="bg-[#131A2A] border border-slate-800 rounded-2xl p-5 space-y-3">
+          <section className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-5 space-y-3">
             <h2 className="font-display text-xl font-bold tracking-wide text-white">
               Schedule &amp; Rules
             </h2>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300 pb-3 border-b border-slate-800/80">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300 pb-3 border-b border-[#2A234A]/80">
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
+                <Clock className="w-3.5 h-3.5 text-[#FFB020]" aria-hidden="true" />
                 Start:{' '}
                 <strong className="font-mono">
                   {new Date(startMs).toLocaleString('en-IN')}
@@ -428,10 +440,10 @@ export function TournamentDetailPage() {
           </section>
 
           {/* Approved Slots Roster */}
-          <section className="bg-[#131A2A] border border-slate-800 rounded-2xl p-5 space-y-4">
+          <section className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-xl font-bold tracking-wide text-white flex items-center gap-2">
-                <Users className="w-5 h-5 text-[#FF5E1A]" aria-hidden="true" />
+                <Users className="w-5 h-5 text-[#FF8C1A]" aria-hidden="true" />
                 Approved Slots ({tournament.filledSlots}/{tournament.maxSlots})
               </h2>
               <span className="text-xs font-mono tabular-nums text-slate-400">
@@ -444,14 +456,14 @@ export function TournamentDetailPage() {
                 No approved squads yet. Be the first to claim Slot #1.
               </p>
             ) : (
-              <div className="divide-y divide-slate-800/80">
+              <div className="divide-y divide-[#241E42]/80">
                 {approvedRegs.map((reg) => (
                   <div
                     key={reg.id}
                     className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="font-mono tabular-nums text-xs font-semibold text-[#F59E0B] w-14 shrink-0">
+                      <span className="font-mono tabular-nums text-xs font-semibold text-[#FFB020] w-14 shrink-0">
                         Slot #{reg.slotNumber ?? '—'}
                       </span>
                       <span className="text-sm font-semibold text-white">{reg.teamName}</span>
@@ -466,27 +478,32 @@ export function TournamentDetailPage() {
           </section>
         </div>
 
-        {/* Right Column: Registration & UPI Payment Box */}
-        <aside className="lg:col-span-5 bg-[#131A2A] border border-slate-800 rounded-2xl p-6 space-y-5 lg:sticky lg:top-20">
+        {/* Right Column: Wallet Points Slot Booking */}
+        <aside className="lg:col-span-5 bg-[#16122B] border border-[#2A234A] rounded-2xl p-6 space-y-5 lg:sticky lg:top-20">
           <div className="space-y-1">
             <h2 className="font-display text-2xl font-bold tracking-wide text-white">
               Book Your Slot
             </h2>
             <p className="text-xs text-slate-400">
               {formatModeLabel(tournament.mode)} requires {squadSize} player
-              {squadSize > 1 ? 's' : ''}. Each 12-digit UTR can be used once.
+              {squadSize > 1 ? 's' : ''}.{' '}
+              {totalEntryPoints > 0
+                ? squadSize > 1
+                  ? `Entry is ${formatPoints(entryPoints)} Pts per player (${formatPoints(totalEntryPoints)} Pts total from your Wallet).`
+                  : 'Entry fee is deducted directly from your Wallet Points.'
+                : 'Free tournament entry — reserve your slot directly.'}
             </p>
           </div>
 
           {!user ? (
             <div className="space-y-4 pt-2">
               <p className="text-sm text-slate-300">
-                Sign in with your Free Fire profile to pay via UPI and reserve a slot.
+                Sign in with your Free Fire profile to reserve a slot using Wallet Points.
               </p>
               <Link
                 to="/auth"
                 state={{ from: `/tournaments/${tournament.id}` }}
-                className="w-full min-h-[48px] rounded-xl bg-[#FF5E1A] hover:bg-[#e55214] text-white text-sm font-semibold flex items-center justify-center transition-colors"
+                className="w-full min-h-[48px] rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold flex items-center justify-center transition-colors"
               >
                 Sign In to Register
               </Link>
@@ -495,44 +512,43 @@ export function TournamentDetailPage() {
             <div className="space-y-4 pt-1">
               <div
                 className={`rounded-xl border p-4 space-y-2 ${
-                  myRegistration?.paymentStatus === 'approved'
-                    ? 'bg-emerald-950/40 border-emerald-800/70'
-                    : myRegistration?.paymentStatus === 'rejected'
-                      ? 'bg-rose-950/40 border-rose-800/70'
-                      : 'bg-amber-950/40 border-amber-800/70'
+                  myRegistration?.paymentStatus === 'rejected'
+                    ? 'bg-rose-950/40 border-rose-800/70'
+                    : 'bg-emerald-950/40 border-emerald-800/70'
                 }`}
               >
                 <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                  {myRegistration?.paymentStatus === 'approved' ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
-                      Approved · Slot #{myRegistration.slotNumber}
-                    </>
-                  ) : myRegistration?.paymentStatus === 'rejected' ? (
+                  {myRegistration?.paymentStatus === 'rejected' ? (
                     <>
                       <ShieldAlert className="w-4 h-4 text-rose-400" aria-hidden="true" />
                       Registration Rejected
                     </>
                   ) : (
                     <>
-                      <Clock className="w-4 h-4 text-amber-400" aria-hidden="true" />
-                      Pending Admin Verification
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                      Confirmed · Slot #{myRegistration?.slotNumber ?? '—'}
                     </>
                   )}
                 </div>
                 <p className="text-xs text-slate-300">
-                  Team: <strong>{myRegistration?.teamName || teamName}</strong> · UTR:{' '}
-                  <span className="font-mono">{myRegistration?.utrNumber || utrNumber}</span>
+                  Team: <strong>{myRegistration?.teamName || teamName}</strong> · Entry:{' '}
+                  <span className="font-mono">
+                    {totalEntryPoints === 0
+                      ? 'Free'
+                      : squadSize > 1
+                        ? `${formatPoints(totalEntryPoints)} Pts (${formatPoints(entryPoints)} × ${squadSize})`
+                        : `${formatPoints(totalEntryPoints)} Pts`}
+                  </span>
                 </p>
                 {myRegistration?.adminNote && (
-                  <p className="text-xs text-slate-300 pt-1 border-t border-slate-800/60">
-                    Organizer Note: {myRegistration.adminNote}
+                  <p className="text-xs text-slate-300 pt-1 border-t border-[#2A234A]/60">
+                    {myRegistration.adminNote}
                   </p>
                 )}
               </div>
               <Link
                 to="/matches"
-                className="w-full min-h-[46px] rounded-xl bg-[#FF5E1A] hover:bg-[#e55214] text-white text-sm font-semibold flex items-center justify-center transition-colors"
+                className="w-full min-h-[46px] rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold flex items-center justify-center transition-colors"
               >
                 Go to My Matches &amp; Room Credentials
               </Link>
@@ -545,65 +561,82 @@ export function TournamentDetailPage() {
               </p>
               <Link
                 to="/profile"
-                className="w-full min-h-[46px] rounded-xl bg-[#FF5E1A] hover:bg-[#e55214] text-white text-sm font-semibold flex items-center justify-center transition-colors"
+                className="w-full min-h-[46px] rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold flex items-center justify-center transition-colors"
               >
                 Complete Profile
               </Link>
             </div>
           ) : !canBook ? (
-            <div className="rounded-xl bg-[#0B0F19] border border-slate-800 p-4 text-sm text-slate-300">
+            <div className="rounded-xl bg-[#100D1E] border border-[#2A234A] p-4 text-sm text-slate-300">
               {slots.isFull
                 ? 'All slots for this tournament are filled.'
                 : `Registration is closed (status: ${tournament.status}).`}
             </div>
           ) : (
             <form onSubmit={handleBookSlot} noValidate className="space-y-5">
-              {/* Step 1: Organizer UPI Payment Info */}
-              <div className="rounded-xl bg-[#0B0F19] border border-slate-800 p-4 space-y-3">
+              {/* Wallet Entry Summary */}
+              <div className="rounded-xl bg-[#100D1E] border border-[#2A234A] p-4 space-y-2.5">
                 <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span>Pay Exact Entry Fee</span>
-                  <span className="font-mono tabular-nums text-base font-bold text-[#F59E0B]">
-                    {formatInr(tournament.entryFee)}
+                  <span>Entry Fee (Per Player)</span>
+                  <span className="font-mono tabular-nums text-sm font-semibold text-white">
+                    {entryPoints === 0 ? 'Free' : `${formatPoints(entryPoints)} Pts`}
                   </span>
                 </div>
 
-                {tournament.upiQrDataUrl && (
-                  <div className="flex justify-center py-2">
-                    <img
-                      src={tournament.upiQrDataUrl}
-                      alt="Organizer UPI QR Code"
-                      referrerPolicy="no-referrer"
-                      className="w-44 h-44 object-contain rounded-lg bg-white p-2"
-                    />
+                {squadSize > 1 && totalEntryPoints > 0 && (
+                  <>
+                    <div className="flex items-center justify-between text-xs text-slate-400">
+                      <span>Squad Size</span>
+                      <span className="font-mono tabular-nums font-semibold text-slate-200">
+                        {squadSize} Players
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs pt-2 border-t border-[#2A234A]">
+                      <span className="text-slate-300 font-medium">
+                        Total Entry ({formatPoints(entryPoints)} × {squadSize})
+                      </span>
+                      <span className="font-mono tabular-nums text-base font-bold text-[#FFB020]">
+                        {formatPoints(totalEntryPoints)} Pts
+                      </span>
+                    </div>
+                  </>
+                )}
+
+                {totalEntryPoints > 0 && (
+                  <div className="flex items-center justify-between text-xs pt-2 border-t border-[#2A234A]">
+                    <span className="text-slate-400 flex items-center gap-1.5">
+                      <Wallet className="w-3.5 h-3.5 text-[#FF8C1A]" aria-hidden="true" />
+                      Your Wallet Balance
+                    </span>
+                    <span
+                      className={`font-mono tabular-nums font-bold ${
+                        hasInsufficientBalance ? 'text-rose-400' : 'text-emerald-400'
+                      }`}
+                    >
+                      {walletLoading ? '...' : `${formatPoints(walletBalance)} Pts`}
+                    </span>
                   </div>
                 )}
 
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800">
-                  <div className="min-w-0">
-                    <div className="text-[11px] text-slate-400">Organizer UPI ID</div>
-                    <div className="font-mono text-xs text-white truncate">{tournament.upiId}</div>
+                {hasInsufficientBalance && (
+                  <div className="rounded-lg bg-rose-950/40 border border-rose-800/70 p-3 space-y-2.5">
+                    <p className="text-xs text-rose-200 leading-relaxed">
+                      Insufficient wallet points. Add at least{' '}
+                      <strong>{formatPoints(totalEntryPoints - walletBalance)} Pts</strong> in your
+                      Wallet to join this {squadSize > 1 ? 'squad match' : 'match'}.
+                    </p>
+                    <Link
+                      to="/wallet"
+                      className="w-full min-h-[38px] rounded-lg bg-[#FFB020] hover:brightness-110 text-[#0B0917] text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                    >
+                      <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
+                      Add Points in Wallet
+                    </Link>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleCopyUpi}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#1A2338] hover:bg-slate-700 text-xs font-medium text-slate-200 shrink-0 transition-colors"
-                  >
-                    {copiedUpi ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                        Copy UPI
-                      </>
-                    )}
-                  </button>
-                </div>
+                )}
               </div>
 
-              {/* Step 2: Team & Squad Roster */}
+              {/* Team & Squad Roster */}
               <div className="space-y-3">
                 <div className="space-y-1.5">
                   <label htmlFor="reg-team" className="block text-sm font-medium text-slate-200">
@@ -617,7 +650,7 @@ export function TournamentDetailPage() {
                     value={teamName}
                     onChange={(e) => setTeamName(e.target.value)}
                     placeholder={squadSize === 1 ? 'Your IGN' : 'e.g. Inferno Esports'}
-                    className="w-full h-11 px-3.5 rounded-xl bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-sm text-white"
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm text-white"
                   />
                 </div>
 
@@ -638,7 +671,7 @@ export function TournamentDetailPage() {
                         value={member.ign}
                         onChange={(e) => handleMemberChange(idx, 'ign', e.target.value)}
                         placeholder="IGN"
-                        className="w-full h-10 px-3 rounded-lg bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-xs text-white"
+                        className="w-full h-10 px-3 rounded-lg bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-xs text-white"
                       />
                     </div>
                     <div className="space-y-1">
@@ -657,38 +690,11 @@ export function TournamentDetailPage() {
                         value={member.uid}
                         onChange={(e) => handleMemberChange(idx, 'uid', e.target.value)}
                         placeholder="1948273645"
-                        className="w-full h-10 px-3 rounded-lg bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-xs font-mono tabular-nums text-white"
+                        className="w-full h-10 px-3 rounded-lg bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-xs font-mono tabular-nums text-white"
                       />
                     </div>
                   </div>
                 ))}
-              </div>
-
-              {/* Step 3: UTR & Compressed Screenshot */}
-              <div className="space-y-4 pt-2 border-t border-slate-800">
-                <div className="space-y-1.5">
-                  <label htmlFor="reg-utr" className="block text-sm font-medium text-slate-200">
-                    12-Digit UPI UTR / Reference Number
-                  </label>
-                  <input
-                    id="reg-utr"
-                    type="text"
-                    inputMode="numeric"
-                    required
-                    maxLength={12}
-                    value={utrNumber}
-                    onChange={(e) => setUtrNumber(e.target.value.replace(/\D/g, '').slice(0, 12))}
-                    placeholder="412345678901"
-                    className="w-full h-11 px-3.5 rounded-xl bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-sm font-mono tabular-nums tracking-wider text-white"
-                  />
-                </div>
-
-                <ImageUploader
-                  label="Payment Screenshot"
-                  helperText="Auto-compressed client-side to WebP/JPEG under 200 KB."
-                  value={paymentProof}
-                  onChange={setPaymentProof}
-                />
               </div>
 
               {submitError && (
@@ -702,11 +708,13 @@ export function TournamentDetailPage() {
 
               <button
                 type="submit"
-                disabled={submitting}
-                className="w-full min-h-[48px] rounded-xl bg-[#FF5E1A] hover:bg-[#e55214] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                disabled={submitting || hasInsufficientBalance}
+                className="w-full min-h-[48px] rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-                Submit Payment &amp; Reserve Slot
+                {totalEntryPoints === 0
+                  ? 'Join Free Match'
+                  : `Join Match (${formatPoints(totalEntryPoints)} Pts)`}
               </button>
             </form>
           )}

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { isFirebaseConfigured } from './lib/firebase';
 import { AuthProvider } from './hooks/useAuth';
+import { NotificationProvider } from './hooks/useNotifications';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { SetupGuidePage } from './pages/SetupGuidePage';
@@ -11,8 +12,9 @@ import { LeaderboardPage } from './pages/LeaderboardPage';
 import { PayoutsPage } from './pages/PayoutsPage';
 import { AuthPage } from './pages/AuthPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { AdminPage } from './pages/AdminPage';
 import { WalletPage } from './pages/WalletPage';
+import { AssistantPage } from './pages/AssistantPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 
 export default function App() {
   if (!isFirebaseConfigured) {
@@ -28,30 +30,33 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/setup" element={<SetupGuidePage />} />
-            <Route
-              path="*"
-              element={
-                <Layout>
-                  <Routes>
-                    <Route path="/" element={<LobbyPage />} />
-                    <Route path="/tournaments/:tournamentId" element={<TournamentDetailPage />} />
-                    <Route path="/matches" element={<MyMatchesPage />} />
-                    <Route path="/leaderboard" element={<LeaderboardPage />} />
-                    <Route path="/payouts" element={<PayoutsPage />} />
-                    <Route path="/wallet" element={<WalletPage />} />
-                    <Route path="/profile" element={<ProfilePage />} />
-                    <Route path="/auth" element={<AuthPage />} />
-                    <Route path="/admin" element={<AdminPage />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
-                </Layout>
-              }
-            />
-          </Routes>
-        </BrowserRouter>
+        <NotificationProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/setup" element={<SetupGuidePage />} />
+              <Route
+                path="*"
+                element={
+                  <Layout>
+                    <Routes>
+                      <Route path="/" element={<LobbyPage />} />
+                      <Route path="/tournaments/:tournamentId" element={<TournamentDetailPage />} />
+                      <Route path="/matches" element={<MyMatchesPage />} />
+                      <Route path="/leaderboard" element={<LeaderboardPage />} />
+                      <Route path="/payouts" element={<PayoutsPage />} />
+                      <Route path="/wallet" element={<WalletPage />} />
+                      <Route path="/notifications" element={<NotificationsPage />} />
+                      <Route path="/profile" element={<ProfilePage />} />
+                      <Route path="/assistant" element={<AssistantPage />} />
+                      <Route path="/auth" element={<AuthPage />} />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </Layout>
+                }
+              />
+            </Routes>
+          </BrowserRouter>
+        </NotificationProvider>
       </AuthProvider>
     </ErrorBoundary>
   );

@@ -1,21 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Coins, Loader2, LogOut, Plus, Save, ShieldCheck } from 'lucide-react';
+import { Bell, Bot, CheckCircle2, ChevronRight, Coins, Loader2, LogOut, Mic, Plus, Save, UserRound } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useWalletBalance } from '../hooks/useWallet';
+import { useNotifications } from '../hooks/useNotifications';
 import { extractFriendlyError } from '../lib/firebase';
 import { formatPoints } from '../lib/wallet';
+import { ARENA_ARTWORK } from '../lib/scoring';
 import {
   validateFfUid,
   validateIgn,
   validatePhone,
   validateUpiId,
 } from '../lib/validation';
-import { PWAInstallButton } from '../components/PWAInstallButton';
 
 export function ProfilePage() {
-  const { user, profile, loading, isAdmin, profileComplete, updateUserProfile, logout } = useAuth();
+  const { user, profile, loading, profileComplete, updateUserProfile, logout } = useAuth();
   const { balance, loading: balanceLoading } = useWalletBalance();
+  const { unreadCount } = useNotifications();
   const navigate = useNavigate();
 
   const [fullName, setFullName] = useState('');
@@ -27,6 +29,7 @@ export function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [avatarImgFailed, setAvatarImgFailed] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -43,25 +46,47 @@ export function ProfilePage() {
   if (loading) {
     return (
       <div className="max-w-2xl mx-auto py-16 flex justify-center">
-        <Loader2 className="w-7 h-7 text-[#FF5E1A] animate-spin" aria-label="Loading profile" />
+        <Loader2 className="w-7 h-7 text-[#FF8C1A] animate-spin" aria-label="Loading profile" />
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="max-w-lg mx-auto py-12 text-center bg-[#131A2A] border border-slate-800 rounded-2xl p-8 space-y-4">
+      <div className="max-w-lg mx-auto py-12 text-center bg-[#16122B] border border-[#2A234A] rounded-2xl p-8 space-y-4">
+        <div className="w-20 h-20 mx-auto rounded-full bg-[#120E24] border-2 border-[#FFB020] shadow-[0_0_24px_rgba(255,140,26,0.3)] flex items-center justify-center overflow-hidden">
+          {!avatarImgFailed ? (
+            <img
+              src={ARENA_ARTWORK.playerAvatar}
+              alt="Matrix Arena Esports Avatar"
+              onError={() => setAvatarImgFailed(true)}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <UserRound className="w-9 h-9 text-[#FFB020]" aria-hidden="true" />
+          )}
+        </div>
         <h1 className="font-display text-3xl font-bold text-white">Sign In Required</h1>
         <p className="text-sm text-slate-400">
           Sign in to configure your Free Fire IGN, UID, and UPI payout ID.
         </p>
-        <Link
-          to="/auth"
-          state={{ from: '/profile' }}
-          className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#FF5E1A] hover:bg-[#e55214] text-white text-sm font-semibold transition-colors"
-        >
-          Sign In
-        </Link>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Link
+            to="/auth"
+            state={{ from: '/profile' }}
+            className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors"
+          >
+            Sign In
+          </Link>
+          <Link
+            to="/assistant"
+            state={{ from: '/profile' }}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#100D1E] hover:bg-[#1E193A] border border-[#322960] text-[#FFB020] text-sm font-semibold transition-colors"
+          >
+            <Bot className="w-4 h-4" aria-hidden="true" />
+            Matrix Assistant
+          </Link>
+        </div>
       </div>
     );
   }
@@ -102,30 +127,34 @@ export function ProfilePage() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl md:text-4xl font-bold tracking-wide text-white">
-            Competitor Profile
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            {user.email} · {isAdmin ? 'Administrator' : 'Player'}
-          </p>
+      <div className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="w-16 h-16 rounded-full bg-[#120E24] border-2 border-[#FFB020] shadow-[0_0_22px_rgba(255,140,26,0.3)] flex items-center justify-center overflow-hidden shrink-0">
+            {!avatarImgFailed ? (
+              <img
+                src={ARENA_ARTWORK.playerAvatar}
+                alt={profile?.ffIgn || profile?.fullName || 'Competitor Esports Logo'}
+                onError={() => setAvatarImgFailed(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <UserRound className="w-8 h-8 text-[#FFB020]" aria-hidden="true" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white truncate">
+              {profile?.ffIgn || profile?.fullName || 'Competitor Profile'}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-400 mt-0.5 truncate">
+              {user.email} · Competitor
+            </p>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <PWAInstallButton variant="compact" />
-          {isAdmin && (
-            <Link
-              to="/admin"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1A2338] hover:bg-slate-700 border border-slate-700 text-sm font-medium text-amber-400 transition-colors"
-            >
-              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              Admin Panel
-            </Link>
-          )}
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#131A2A] hover:bg-rose-950/60 border border-slate-800 hover:border-rose-800/70 text-sm font-medium text-slate-300 hover:text-rose-200 transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-[#100D1E] hover:bg-rose-950/60 border border-[#2F285B] hover:border-rose-800/70 text-sm font-medium text-slate-300 hover:text-rose-200 transition-colors"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
             Sign Out
@@ -134,10 +163,10 @@ export function ProfilePage() {
       </div>
 
       {/* Live Wallet Points Banner */}
-      <div className="bg-[#131A2A] border border-amber-500/30 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#16122B] border border-amber-500/30 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center shrink-0">
-            <Coins className="w-5 h-5 text-[#F59E0B]" aria-hidden="true" />
+            <Coins className="w-5 h-5 text-[#FFB020]" aria-hidden="true" />
           </div>
           <div>
             <p className="text-xs font-medium text-slate-400">Wallet Points Balance</p>
@@ -146,13 +175,21 @@ export function ProfilePage() {
             </p>
           </div>
         </div>
-        <Link
-          to="/wallet"
-          className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#FF5E1A] hover:bg-[#e55214] text-white text-sm font-semibold transition-colors shrink-0"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          Add Points
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Link
+            to="/payouts"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#100D1E] hover:bg-slate-800 border border-[#2F285B] text-slate-200 text-sm font-semibold transition-colors whitespace-nowrap"
+          >
+            My Payouts
+          </Link>
+          <Link
+            to="/wallet"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            Add Points
+          </Link>
+        </div>
       </div>
 
       {!profileComplete && (
@@ -165,7 +202,7 @@ export function ProfilePage() {
       <form
         onSubmit={handleSave}
         noValidate
-        className="bg-[#131A2A] border border-slate-800 rounded-2xl p-6 space-y-5"
+        className="bg-[#16122B] border border-[#2A234A] rounded-2xl p-6 space-y-5"
       >
         <div className="space-y-1.5">
           <label htmlFor="profile-fullname" className="block text-sm font-medium text-slate-200">
@@ -177,7 +214,7 @@ export function ProfilePage() {
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Your full name"
-            className="w-full h-11 px-3.5 rounded-xl bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-sm text-white"
+            className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm text-white"
           />
         </div>
 
@@ -192,7 +229,7 @@ export function ProfilePage() {
               value={ffIgn}
               onChange={(e) => setFfIgn(e.target.value)}
               placeholder="e.g. IND_BLAZE"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-sm text-white"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm text-white"
             />
           </div>
 
@@ -208,7 +245,7 @@ export function ProfilePage() {
               value={ffUid}
               onChange={(e) => setFfUid(e.target.value.replace(/\D/g, ''))}
               placeholder="1948273645"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-sm font-mono tabular-nums text-white"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm font-mono tabular-nums text-white"
             />
           </div>
         </div>
@@ -224,7 +261,7 @@ export function ProfilePage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="9876543210"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-sm font-mono tabular-nums text-white"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm font-mono tabular-nums text-white"
             />
           </div>
 
@@ -238,7 +275,7 @@ export function ProfilePage() {
               value={payoutUpi}
               onChange={(e) => setPayoutUpi(e.target.value)}
               placeholder="player@okicici"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-sm font-mono text-white"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FF8C1A] focus:outline-none text-sm font-mono text-white"
             />
           </div>
         </div>
@@ -263,7 +300,7 @@ export function ProfilePage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 rounded-xl bg-[#FF5E1A] hover:bg-[#e55214] text-white text-sm font-semibold transition-colors disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 rounded-xl bg-[#FF8C1A] hover:brightness-110 text-white text-sm font-semibold transition-colors disabled:opacity-60"
           >
             {saving ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -274,6 +311,74 @@ export function ProfilePage() {
           </button>
         </div>
       </form>
+
+      {/* Compact Notifications Shortcut */}
+      <Link
+        to="/notifications"
+        className="bg-[#16122B] border border-[#2A234A] hover:border-[#FFB020]/50 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition-colors group"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-full bg-[#241D42] border border-[#3D3270] flex items-center justify-center text-[#FFB020] shrink-0">
+            <Bell className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-white group-hover:text-[#FFB020] transition-colors truncate">
+              Notifications
+            </div>
+            <div className="text-[11px] text-slate-400 truncate">
+              Room ID alerts, wallet updates &amp; prizes
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {unreadCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-[#FF6B1A] text-white text-[11px] font-mono font-bold">
+              {unreadCount} new
+            </span>
+          )}
+          <ChevronRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
+        </div>
+      </Link>
+
+      {/* Compact Matrix Assistant Bar with Voice Mic */}
+      <div className="bg-[#16122B] border border-[#352C66] hover:border-[#FFB020]/50 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition-colors">
+        <Link
+          to="/assistant"
+          state={{ from: '/profile' }}
+          className="flex-1 min-w-0 flex items-center gap-3 py-0.5 group"
+        >
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FFD15C] to-[#FF8C1A] flex items-center justify-center text-[#0B0917] shadow-[0_4px_12px_rgba(255,176,32,0.28)] shrink-0">
+            <Bot className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-white group-hover:text-[#FFB020] transition-colors truncate">
+              Matrix Assistant
+            </div>
+            <div className="text-[11px] text-slate-400 truncate">
+              Ask balance, matches &amp; payouts
+            </div>
+          </div>
+        </Link>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Link
+            to="/assistant?voice=1"
+            state={{ from: '/profile' }}
+            aria-label="Open Matrix Assistant with Voice Mic"
+            className="w-9 h-9 rounded-full bg-[#241D42] hover:bg-[#31275A] border border-[#3D3270] flex items-center justify-center text-[#FFB020] transition-colors"
+          >
+            <Mic className="w-4 h-4" aria-hidden="true" />
+          </Link>
+          <Link
+            to="/assistant"
+            state={{ from: '/profile' }}
+            aria-label="Open Matrix Assistant"
+            className="w-8 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-white transition-colors"
+          >
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }

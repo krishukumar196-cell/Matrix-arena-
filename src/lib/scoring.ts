@@ -61,6 +61,14 @@ export const MAP_VISUALS: Record<
 
 export const HERO_BANNER_IMAGE = '/src/assets/images/hero_arena_banner_1797230611231.jpg';
 
+export const ARENA_ARTWORK = {
+  promoBanner: '/src/assets/images/arena_promo_banner_1797313179989.jpg',
+  paidCard: '/src/assets/images/arena_paid_card_1797313181787.jpg',
+  freeCard: '/src/assets/images/arena_free_card_1797313180397.jpg',
+  clashMode: '/src/assets/images/arena_mode_clash_1797313182515.jpg',
+  playerAvatar: '/src/assets/images/esports_player_logo_1797315108793.jpg',
+} as const;
+
 export function getRequiredSquadSize(mode: TournamentMode): number {
   switch (mode) {
     case 'BR_SOLO':
@@ -71,6 +79,16 @@ export function getRequiredSquadSize(mode: TournamentMode): number {
     case 'CS_SQUAD':
       return 4;
   }
+}
+
+export function calculateTotalEntryFee(
+  entryFeePerPlayer: number,
+  mode: TournamentMode,
+): number {
+  const safePerPlayer = Number.isFinite(entryFeePerPlayer)
+    ? Math.max(0, Math.floor(entryFeePerPlayer))
+    : 0;
+  return safePerPlayer * getRequiredSquadSize(mode);
 }
 
 export function formatModeLabel(mode: TournamentMode): string {

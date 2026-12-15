@@ -117,15 +117,6 @@ export interface MatchResult {
   createdAt: Timestamp | null;
 }
 
-export interface AndroidApkConfig {
-  apkUrl: string;
-  versionName: string;
-  fileSizeMb: string;
-  releaseNotes: string;
-  requireApkOnAndroid: boolean;
-  updatedAt: Timestamp | null;
-}
-
 export interface PaymentSettings {
   upiId: string;
   payeeName: string;
@@ -133,12 +124,15 @@ export interface PaymentSettings {
   pointsPerRupee: number;
   minDeposit: number;
   maxDeposit: number;
+  minWithdraw?: number;
   instructions: string;
   isEnabled: boolean;
 }
 
 export interface WalletDoc {
   balance: number;
+  lastWithdrawalId?: string;
+  lastRegistrationId?: string;
   updatedAt?: Timestamp | null;
 }
 
@@ -153,6 +147,35 @@ export interface WalletTopup {
   paymentProofId: string;
   status: WalletTopupStatus;
   adminNote: string;
+  createdAt: Timestamp | null;
+}
+
+export type WalletWithdrawalStatus = 'pending' | 'approved' | 'paid' | 'rejected';
+
+export interface WalletWithdrawal {
+  id: string;
+  userId: string;
+  userName: string;
+  ffIgn: string;
+  upiId: string;
+  points: number;
+  amount: number;
+  status: WalletWithdrawalStatus;
+  payoutReference: string;
+  adminNote: string;
+  balanceDeducted?: boolean;
+  createdAt: Timestamp | null;
+}
+
+export type NotificationCategory = 'room' | 'match' | 'wallet' | 'prize' | 'announcement';
+
+export interface NotificationDoc {
+  id: string;
+  userId: string;
+  category: NotificationCategory;
+  title: string;
+  body: string;
+  link: string;
   createdAt: Timestamp | null;
 }
 

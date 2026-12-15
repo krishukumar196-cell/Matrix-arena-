@@ -1,37 +1,53 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Award,
   Check,
   CheckCircle2,
   Clock,
   Coins,
   Copy,
+  History,
   IndianRupee,
   Loader2,
+  Plus,
   QrCode,
   ReceiptText,
   Send,
   ShieldCheck,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import {
   submitWalletTopup,
+  submitWalletWithdrawal,
   usePaymentSettings,
   useUserWalletTopups,
+  useUserWalletWithdrawals,
   useWalletBalance,
 } from '../hooks/useWallet';
 import { extractFriendlyError } from '../lib/firebase';
 import {
   calculateWalletPoints,
+  calculateWithdrawalInr,
   formatPoints,
   getDepositPresets,
+  getWithdrawPresets,
+  validateWalletAmountStep,
   validateWalletTopupForm,
+  validateWalletWithdrawalForm,
 } from '../lib/wallet';
-import type { WalletTopupStatus } from '../types/models';
+import type { WalletTopupStatus, WalletWithdrawalStatus } from '../types/models';
 
-function formatTopupDate(ts: { toDate?: () => Date } | null): string {
+type WalletFlowStep = 'overview' | 'amount' | 'payment' | 'withdraw';
+type HistoryTab = 'topups' | 'withdrawals';
+
+function formatRecordDate(ts: { toDate?: () => Date } | null): string {
   if (!ts?.toDate) return 'Just now';
   return ts.toDate().toLocaleString('en-IN', {
     day: '2-digit',
@@ -41,43 +57,105 @@ function formatTopupDate(ts: { toDate?: () => Date } | null): string {
   });
 }
 
-function StatusBadge({ status }: { status: WalletTopupStatus }) {
-  if (status === 'approved') {
+function StatusLabel({ status }: { status: WalletTopupStatus | WalletWithdrawalStatus }) {
+  if (status === 'approved' || status === 'paid') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-950/60 border border-emerald-800/70 text-xs font-semibold text-emerald-300">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
         <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-        Approved
+        {status === 'paid' ? 'Paid' : 'Approved'}
       </span>
     );
   }
   if (status === 'rejected') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-950/60 border border-rose-800/70 text-xs font-semibold text-rose-300">
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400">
         <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
         Rejected
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-950/60 border border-amber-800/70 text-xs font-semibold text-amber-300">
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-400">
       <Clock className="w-3.5 h-3.5" aria-hidden="true" />
       Pending
     </span>
   );
 }
 
+function StepProgress({ activeStep }: { activeStep: 'amount' | 'payment' }) {
+  const isPayment = activeStep === 'payment';
+  return (
+    <nav aria-label="Add points progress" className="flex items-center gap-3 text-xs font-semibold">
+      <div className="flex items-center gap-2">
+        <span
+          className={`w-6 h-6 rounded-full flex items-center justify-center font-mono tabular-nums ${
+            isPayment
+              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+              : 'bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] text-[#0B0917]'
+          }`}
+        >
+          {isPayment ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : '1'}
+        </span>
+        <span className={isPayment ? 'text-slate-300' : 'text-white'}>Select Amount</span>
+      </div>
+
+      <span className="h-px w-6 sm:w-10 bg-[#2F285B]" aria-hidden="true" />
+
+      <div className="flex items-center gap-2">
+        <span
+          className={`w-6 h-6 rounded-full flex items-center justify-center font-mono tabular-nums ${
+            isPayment
+              ? 'bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] text-[#0B0917]'
+              : 'bg-[#16122B] text-slate-400 border border-[#2F285B]'
+          }`}
+        >
+          2
+        </span>
+        <span className={isPayment ? 'text-white' : 'text-slate-400'}>Pay &amp; Verify UTR</span>
+      </div>
+    </nav>
+  );
+}
+
 export function WalletPage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
   const { balance, loading: balanceLoading } = useWalletBalance();
   const { settings, loading: settingsLoading, error: settingsError } = usePaymentSettings();
   const { topups, loading: topupsLoading, error: topupsError } = useUserWalletTopups();
+  const {
+    withdrawals,
+    loading: withdrawalsLoading,
+    error: withdrawalsError,
+  } = useUserWalletWithdrawals();
 
+  const [step, setStep] = useState<WalletFlowStep>('overview');
+  const [historyTab, setHistoryTab] = useState<HistoryTab>('topups');
+
+  // Top-up state
   const [amountInput, setAmountInput] = useState('');
   const [utrInput, setUtrInput] = useState('');
   const [copiedUpi, setCopiedUpi] = useState(false);
+
+  // Withdrawal / Payout state
+  const [withdrawPointsInput, setWithdrawPointsInput] = useState('');
+  const [withdrawUpiInput, setWithdrawUpiInput] = useState('');
+  const [withdrawNameInput, setWithdrawNameInput] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (profile?.payoutUpi && !withdrawUpiInput) {
+      setWithdrawUpiInput(profile.payoutUpi);
+    }
+    if (profile?.fullName && !withdrawNameInput) {
+      setWithdrawNameInput(profile.fullName);
+    }
+  }, [profile?.payoutUpi, profile?.fullName, withdrawUpiInput, withdrawNameInput]);
+
+  const pointsPerRupee = settings?.pointsPerRupee || 1;
+  const minWithdrawPoints = settings?.minWithdraw || 10;
 
   const numericAmount = Number(amountInput.trim());
   const calculatedPoints = useMemo(() => {
@@ -90,10 +168,86 @@ export function WalletPage() {
     return getDepositPresets(settings.minDeposit, settings.maxDeposit);
   }, [settings]);
 
+  const pendingTopupCount = useMemo(
+    () => topups.filter((item) => item.status === 'pending').length,
+    [topups],
+  );
+
+  const pendingWithdrawalPoints = useMemo(
+    () =>
+      withdrawals
+        .filter((item) => item.status === 'pending')
+        .reduce((sum, item) => sum + (item.points || 0), 0),
+    [withdrawals],
+  );
+
+  const pendingWithdrawalCount = useMemo(
+    () => withdrawals.filter((item) => item.status === 'pending').length,
+    [withdrawals],
+  );
+
+  const availableToWithdraw = Math.max(0, Math.floor(balance));
+
+  const withdrawPresets = useMemo(
+    () => getWithdrawPresets(availableToWithdraw, minWithdrawPoints),
+    [availableToWithdraw, minWithdrawPoints],
+  );
+
+  const numericWithdrawPoints = Number(withdrawPointsInput.trim());
+  const calculatedWithdrawInr = useMemo(
+    () => calculateWithdrawalInr(numericWithdrawPoints, pointsPerRupee),
+    [numericWithdrawPoints, pointsPerRupee],
+  );
+
+  const depositsOpen = Boolean(settings && settings.isEnabled);
+
+  const handleOpenAddPoints = () => {
+    setFormError(null);
+    setSuccessMsg(null);
+    setStep('amount');
+  };
+
+  const handleOpenWithdraw = () => {
+    setFormError(null);
+    setSuccessMsg(null);
+    if (!withdrawUpiInput && profile?.payoutUpi) {
+      setWithdrawUpiInput(profile.payoutUpi);
+    }
+    if (!withdrawNameInput && profile?.fullName) {
+      setWithdrawNameInput(profile.fullName);
+    }
+    setStep('withdraw');
+  };
+
+  const handleBackToOverview = () => {
+    setFormError(null);
+    setStep('overview');
+  };
+
+  const handleProceedToPayment = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    const validation = validateWalletAmountStep(amountInput, settings);
+    if (!validation.valid || !validation.amount || !validation.points) {
+      setFormError(validation.error || 'Please enter a valid deposit amount.');
+      return;
+    }
+
+    setStep('payment');
+  };
+
   const handleCopyUpi = async () => {
     if (!settings?.upiId) return;
     try {
-      await navigator.clipboard.writeText(settings.upiId);
+      const nativeBridge = (
+        window as unknown as { MatrixArenaNative?: { copyText?: (t: string) => void } }
+      ).MatrixArenaNative;
+      if (nativeBridge?.copyText) {
+        nativeBridge.copyText(settings.upiId);
+      } else {
+        await navigator.clipboard.writeText(settings.upiId);
+      }
       setCopiedUpi(true);
       window.setTimeout(() => setCopiedUpi(false), 2000);
     } catch {
@@ -101,7 +255,7 @@ export function WalletPage() {
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmitTopup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
     setFormError(null);
@@ -123,8 +277,10 @@ export function WalletPage() {
       });
       setAmountInput('');
       setUtrInput('');
+      setHistoryTab('topups');
+      setStep('overview');
       setSuccessMsg(
-        `UTR ${validation.utrNumber} submitted for ₹${validation.amount} (${formatPoints(validation.points)} Pts). Your balance will update as soon as an admin verifies it.`,
+        `UTR ${validation.utrNumber} submitted for ₹${validation.amount} (+${formatPoints(validation.points)} Pts). Your balance will update as soon as an admin verifies it.`,
       );
     } catch (err) {
       setFormError(extractFriendlyError(err, 'Failed to submit UTR for verification.'));
@@ -133,29 +289,72 @@ export function WalletPage() {
     }
   };
 
+  const handleSubmitWithdrawal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setFormError(null);
+    setSuccessMsg(null);
+
+    const validation = validateWalletWithdrawalForm({
+      pointsInput: withdrawPointsInput,
+      upiInput: withdrawUpiInput,
+      walletBalance: balance,
+      pendingWithdrawalPoints: 0,
+      pointsPerRupee,
+      minWithdrawPoints,
+    });
+
+    if (!validation.valid || !validation.points || !validation.amount || !validation.upiId) {
+      setFormError(validation.error || 'Please enter a valid withdrawal amount and UPI ID.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await submitWalletWithdrawal({
+        userId: user.uid,
+        userName: withdrawNameInput || profile?.fullName || user.displayName || '',
+        ffIgn: profile?.ffIgn || '',
+        upiId: validation.upiId,
+        points: validation.points,
+        amount: validation.amount,
+      });
+      setWithdrawPointsInput('');
+      setHistoryTab('withdrawals');
+      setStep('overview');
+      setSuccessMsg(
+        `Withdrawal request for ₹${validation.amount} (${formatPoints(validation.points)} Pts) to ${validation.upiId} submitted! ${formatPoints(validation.points)} Pts have been deducted from your wallet.`,
+      );
+    } catch (err) {
+      setFormError(extractFriendlyError(err, 'Failed to submit withdrawal request.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="max-w-4xl mx-auto py-16 flex justify-center">
-        <Loader2 className="w-7 h-7 text-[#FF5E1A] animate-spin" aria-label="Loading wallet" />
+        <Loader2 className="w-7 h-7 text-[#FFB020] animate-spin" aria-label="Loading wallet" />
       </div>
     );
   }
 
   if (!user) {
     return (
-      <div className="max-w-lg mx-auto py-12 text-center bg-[#131A2A] border border-slate-800 rounded-2xl p-8 space-y-4">
+      <div className="max-w-lg mx-auto py-12 text-center bg-[#16122B] border border-[#2A234A] rounded-2xl p-8 space-y-4">
         <div className="w-12 h-12 mx-auto rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-          <Coins className="w-6 h-6 text-[#F59E0B]" aria-hidden="true" />
+          <Coins className="w-6 h-6 text-[#FFB020]" aria-hidden="true" />
         </div>
-        <h1 className="font-display text-3xl font-bold text-white">Wallet &amp; Add Points</h1>
+        <h1 className="font-display text-3xl font-bold text-white">Wallet &amp; Payouts</h1>
         <p className="text-sm text-slate-400">
-          Sign in to view your live Matrix Arena wallet points balance, scan the official UPI QR,
-          and submit UTR numbers for top-up verification.
+          Sign in to check your Matrix Arena wallet points balance, add points via UPI, or request
+          instant UPI withdrawals.
         </p>
         <Link
           to="/auth"
           state={{ from: '/wallet' }}
-          className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#FF5E1A] hover:bg-[#e55214] text-white text-sm font-semibold transition-colors"
+          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] text-[#0B0917] text-sm font-bold transition-all whitespace-nowrap"
         >
           Sign In to Continue
         </Link>
@@ -163,98 +362,505 @@ export function WalletPage() {
     );
   }
 
-  const depositsOpen = Boolean(settings && settings.isEnabled);
-
-  return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      {/* Header + Live Balance Card */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#131A2A] border border-slate-800 rounded-2xl p-5 sm:p-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-[#FF5E1A]">
-            Matrix Arena Wallet
-          </p>
-          <h1 className="font-display text-3xl md:text-4xl font-bold tracking-wide text-white mt-0.5">
-            Add Points
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Pay via UPI QR or UPI ID, then submit your 12-digit UTR number for verification.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3.5 px-5 py-3.5 rounded-xl bg-[#0B0F19] border border-amber-500/30 shrink-0">
-          <div className="w-10 h-10 rounded-lg bg-amber-500/15 flex items-center justify-center shrink-0">
-            <Coins className="w-5 h-5 text-[#F59E0B]" aria-hidden="true" />
-          </div>
-          <div>
-            <p className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">
-              Current Balance
-            </p>
-            <p
-              data-testid="wallet-balance-value"
-              className="font-display text-2xl font-bold text-white tabular-nums leading-tight"
-            >
-              {balanceLoading ? '...' : `${formatPoints(balance)} Pts`}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Deposit Workspace */}
-      {settingsLoading ? (
-        <div className="bg-[#131A2A] border border-slate-800 rounded-2xl p-10 flex items-center justify-center gap-3 text-sm text-slate-400">
-          <Loader2 className="w-5 h-5 text-[#FF5E1A] animate-spin" aria-hidden="true" />
-          Loading UPI payment settings...
-        </div>
-      ) : settingsError ? (
-        <div
-          role="alert"
-          className="rounded-2xl bg-rose-950/50 border border-rose-800/70 p-5 text-sm text-rose-200 flex items-center gap-3"
-        >
-          <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
-          {settingsError}
-        </div>
-      ) : !settings ? (
-        <div className="bg-[#131A2A] border border-slate-800 rounded-2xl p-8 text-center space-y-2">
-          <QrCode className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
-          <h2 className="font-display text-2xl font-bold text-white">
-            Payment Settings Not Configured Yet
-          </h2>
-          <p className="text-sm text-slate-400 max-w-md mx-auto">
-            The organizer has not published the UPI QR and deposit settings yet. Check back
-            shortly once payment details are live.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Panel: QR Code, UPI ID, Rate & Instructions */}
-          <section
-            aria-label="UPI payment details"
-            className="lg:col-span-5 bg-[#131A2A] border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5"
+  /* =========================================================================
+   * WITHDRAW / PAYOUT REQUEST SCREEN
+   * ========================================================================= */
+  if (step === 'withdraw') {
+    return (
+      <div className="max-w-3xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handleBackToOverview}
+            className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#1E193A] transition-colors whitespace-nowrap"
           >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-2xl font-bold text-white">1. Scan &amp; Pay</h2>
-              <span className="text-xs font-semibold text-[#F59E0B] bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 rounded-md tabular-nums">
-                ₹1 = {settings.pointsPerRupee} Pts
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            Back to Wallet
+          </button>
+          <span className="text-xs font-mono text-slate-400 tabular-nums">
+            Available:{' '}
+            <strong className="text-[#FFB020]">{formatPoints(availableToWithdraw)} Pts</strong>
+          </span>
+        </div>
+
+        <section
+          aria-label="Withdraw points to UPI"
+          className="bg-[#16122B] border border-[#2A234A] rounded-3xl p-5 sm:p-7 space-y-6"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#262045] pb-5">
+            <div>
+              <h1 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-wide">
+                Withdraw / Payout
+              </h1>
+              <p className="text-sm text-slate-400 mt-1">
+                Enter your UPI ID and points to withdraw. Your request goes directly to the admin
+                payout queue.
+              </p>
+            </div>
+            <div className="text-xs text-slate-400 font-mono tabular-nums shrink-0">
+              <span>Min {formatPoints(minWithdrawPoints)} Pts</span>
+            </div>
+          </div>
+
+          {availableToWithdraw < minWithdrawPoints && (
+            <div className="rounded-xl bg-amber-950/50 border border-amber-800/70 px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                {balance <= 0
+                  ? 'Your wallet balance is currently 0 Pts. Win matches or add points before requesting a payout.'
+                  : `Minimum withdrawal is ${formatPoints(minWithdrawPoints)} Pts. Your current balance is ${formatPoints(availableToWithdraw)} Pts.`}
               </span>
             </div>
+          )}
 
-            {!settings.isEnabled && (
-              <div className="rounded-xl bg-amber-950/50 border border-amber-800/70 px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>
-                  Wallet top-ups are currently paused by the admin. Please wait until deposits
-                  reopen.
+          <form onSubmit={handleSubmitWithdrawal} noValidate className="space-y-6">
+            {/* Quick Select Withdrawal Points */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="block text-sm font-medium text-slate-200">
+                  Select Withdrawal Points
                 </span>
+                {availableToWithdraw >= minWithdrawPoints && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWithdrawPointsInput(String(availableToWithdraw));
+                      setFormError(null);
+                    }}
+                    className="text-xs font-semibold text-[#FFB020] hover:text-amber-200 transition-colors"
+                  >
+                    Withdraw Max ({formatPoints(availableToWithdraw)} Pts)
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {withdrawPresets.map((preset) => {
+                  const selected = withdrawPointsInput === String(preset);
+                  const disabled = preset > availableToWithdraw;
+                  const presetInr = calculateWithdrawalInr(preset, pointsPerRupee);
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        setWithdrawPointsInput(String(preset));
+                        setFormError(null);
+                      }}
+                      className={`min-h-[64px] px-4 py-3 rounded-xl border text-left transition-colors disabled:opacity-40 ${
+                        selected
+                          ? 'bg-emerald-500/15 border-emerald-500 text-white'
+                          : 'bg-[#100D1E] border-[#2F285B] text-slate-200 hover:border-[#493E8A]'
+                      }`}
+                    >
+                      <span className="block font-mono text-base font-bold tabular-nums leading-tight">
+                        {formatPoints(preset)} Pts
+                      </span>
+                      <span className="block text-xs font-mono tabular-nums text-emerald-400 mt-0.5">
+                        ₹{presetInr}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Points Input + Live INR Payout Preview */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="wallet-withdraw-points"
+                  className="block text-sm font-medium text-slate-200"
+                >
+                  Points to Withdraw
+                </label>
+                <div className="relative">
+                  <Coins
+                    className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="wallet-withdraw-points"
+                    type="number"
+                    inputMode="numeric"
+                    min={minWithdrawPoints}
+                    max={availableToWithdraw}
+                    step="1"
+                    disabled={submitting || availableToWithdraw < minWithdrawPoints}
+                    value={withdrawPointsInput}
+                    onChange={(e) => {
+                      setWithdrawPointsInput(e.target.value.replace(/\D/g, ''));
+                      setFormError(null);
+                    }}
+                    placeholder={`Min ${minWithdrawPoints} Pts`}
+                    className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-emerald-500 focus:outline-none text-base font-mono tabular-nums text-white disabled:opacity-50"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="block text-sm font-medium text-slate-200">
+                  Payout Amount (INR)
+                </span>
+                <div className="h-12 px-4 rounded-xl bg-[#100D1E] border border-emerald-500/35 flex items-center justify-between">
+                  <span
+                    data-testid="calculated-withdraw-inr"
+                    className="inline-flex items-center gap-1.5 text-base font-bold font-mono tabular-nums text-emerald-400"
+                  >
+                    <IndianRupee className="w-4 h-4" aria-hidden="true" />
+                    {calculatedWithdrawInr}
+                  </span>
+                  <span className="text-xs text-slate-400 font-mono">via UPI</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Destination UPI ID & Account Holder Name */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="wallet-withdraw-upi"
+                  className="block text-sm font-medium text-slate-200"
+                >
+                  Your UPI ID
+                </label>
+                <input
+                  id="wallet-withdraw-upi"
+                  type="text"
+                  disabled={submitting}
+                  value={withdrawUpiInput}
+                  onChange={(e) => {
+                    setWithdrawUpiInput(e.target.value);
+                    setFormError(null);
+                  }}
+                  placeholder="yourname@okaxis / 9876543210@ybl"
+                  className="w-full h-12 px-4 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-emerald-500 focus:outline-none text-sm font-mono text-white disabled:opacity-50"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="wallet-withdraw-name"
+                  className="block text-sm font-medium text-slate-200"
+                >
+                  Account Holder Name (Optional)
+                </label>
+                <input
+                  id="wallet-withdraw-name"
+                  type="text"
+                  maxLength={80}
+                  disabled={submitting}
+                  value={withdrawNameInput}
+                  onChange={(e) => setWithdrawNameInput(e.target.value)}
+                  placeholder="Name on UPI account"
+                  className="w-full h-12 px-4 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-emerald-500 focus:outline-none text-sm text-white disabled:opacity-50"
+                />
+              </div>
+            </div>
+
+            {formError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-rose-950/50 border border-rose-800/70 px-4 py-3 text-xs text-rose-200 flex items-start gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{formError}</span>
               </div>
             )}
 
-            {/* QR Code */}
+            <button
+              type="submit"
+              disabled={submitting || availableToWithdraw < minWithdrawPoints}
+              className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+            >
+              {submitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
+              )}
+              {calculatedWithdrawInr > 0
+                ? `Request ₹${calculatedWithdrawInr} Payout`
+                : 'Request Withdrawal'}
+            </button>
+          </form>
+        </section>
+      </div>
+    );
+  }
+
+  /* =========================================================================
+   * ADD POINTS — STEP 1: SELECT AMOUNT (Matching Video Add Coins Interior)
+   * ========================================================================= */
+  if (step === 'amount') {
+    return (
+      <div className="max-w-3xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handleBackToOverview}
+            className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#1E193A] transition-colors whitespace-nowrap"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            Back to Wallet
+          </button>
+          <StepProgress activeStep="amount" />
+        </div>
+
+        <section
+          aria-label="Select deposit amount"
+          className="bg-[#16122B] border border-[#2A234A] rounded-3xl p-5 sm:p-7 space-y-6"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#262045] pb-5">
+            <div>
+              <h1 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-wide">
+                Add Points
+              </h1>
+              <p className="text-sm text-slate-400 mt-1">
+                Select or enter your deposit amount before proceeding to UPI payment.
+              </p>
+            </div>
+            {settings && (
+              <div className="text-xs text-slate-400 font-mono tabular-nums shrink-0">
+                <span>
+                  Min ₹{settings.minDeposit} · Max ₹{settings.maxDeposit}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {settingsLoading ? (
+            <div className="py-10 flex items-center justify-center gap-3 text-sm text-slate-400">
+              <Loader2 className="w-5 h-5 text-[#FFB020] animate-spin" aria-hidden="true" />
+              Loading deposit options...
+            </div>
+          ) : settingsError ? (
+            <div
+              role="alert"
+              className="rounded-xl bg-rose-950/50 border border-rose-800/70 p-4 text-sm text-rose-200 flex items-center gap-3"
+            >
+              <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+              {settingsError}
+            </div>
+          ) : !settings ? (
+            <div className="py-8 text-center space-y-2">
+              <QrCode className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-bold text-white">
+                Payment Settings Not Configured Yet
+              </h2>
+              <p className="text-sm text-slate-400 max-w-md mx-auto">
+                The organizer has not published UPI deposit settings yet. Please check back shortly.
+              </p>
+            </div>
+          ) : (
+            <form onSubmit={handleProceedToPayment} noValidate className="space-y-6">
+              {!settings.isEnabled && (
+                <div className="rounded-xl bg-amber-950/50 border border-amber-800/70 px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    Wallet top-ups are currently paused by the admin. Please wait until deposits
+                    reopen.
+                  </span>
+                </div>
+              )}
+
+              {/* Large Centered Amount Box */}
+              <div className="space-y-2">
+                <label
+                  htmlFor="wallet-amount"
+                  className="block text-xs font-semibold tracking-wider text-slate-400"
+                >
+                  ENTER AMOUNT
+                </label>
+                <div className="relative">
+                  <IndianRupee
+                    className="w-5 h-5 text-[#FFB020] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="wallet-amount"
+                    type="number"
+                    inputMode="decimal"
+                    min={settings.minDeposit}
+                    max={settings.maxDeposit}
+                    step="any"
+                    disabled={!depositsOpen}
+                    value={amountInput}
+                    onChange={(e) => {
+                      setAmountInput(e.target.value);
+                      setFormError(null);
+                    }}
+                    placeholder="0"
+                    className="w-full h-16 pl-11 pr-4 rounded-2xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FFB020] focus:outline-none text-3xl font-bold font-mono tabular-nums text-white disabled:opacity-50"
+                  />
+                </div>
+              </div>
+
+              {/* Quick Select Amount Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {presets.map((preset) => {
+                  const selected = amountInput === String(preset);
+                  const presetPoints = calculateWalletPoints(preset, settings.pointsPerRupee);
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={!depositsOpen}
+                      onClick={() => {
+                        setAmountInput(String(preset));
+                        setFormError(null);
+                      }}
+                      className={`min-h-[64px] px-4 py-3 rounded-xl border text-left transition-colors disabled:opacity-50 ${
+                        selected
+                          ? 'bg-[#FF8C1A]/15 border-[#FFB020] text-white'
+                          : 'bg-[#100D1E] border-[#2F285B] text-slate-200 hover:border-[#493E8A]'
+                      }`}
+                    >
+                      <span className="block font-mono text-lg font-bold tabular-nums leading-tight">
+                        ₹{preset}
+                      </span>
+                      <span className="block text-xs font-mono tabular-nums text-[#FFB020] mt-0.5">
+                        +{formatPoints(presetPoints)} Pts
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Clean Money & Points Breakdown (No Conversion Ratios) */}
+              <div className="rounded-2xl bg-[#100D1E] border border-[#262045] divide-y divide-[#262045]">
+                <div className="px-4 py-3 flex items-center justify-between text-sm">
+                  <span className="text-slate-400">You pay</span>
+                  <span className="font-mono tabular-nums font-semibold text-white">
+                    ₹{numericAmount > 0 && Number.isFinite(numericAmount) ? numericAmount : 0}
+                  </span>
+                </div>
+                <div className="px-4 py-3 flex items-center justify-between text-sm">
+                  <span className="text-slate-400">Points you get</span>
+                  <span
+                    data-testid="calculated-points-preview"
+                    className="inline-flex items-center gap-1.5 font-mono tabular-nums font-bold text-[#FFB020]"
+                  >
+                    <Coins className="w-4 h-4" aria-hidden="true" />
+                    {formatPoints(calculatedPoints)} Pts
+                  </span>
+                </div>
+              </div>
+
+              {/* Payment Method Card */}
+              <div className="rounded-2xl bg-[#100D1E] border border-amber-500/35 px-4 py-3.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+                    <QrCode className="w-5 h-5 text-[#FFB020]" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <div className="text-sm font-semibold text-white">UPI QR &amp; UTR Verify</div>
+                    <div className="text-xs text-slate-400">Pay with PhonePe, GPay, or Paytm</div>
+                  </div>
+                </div>
+                <CheckCircle2 className="w-5 h-5 text-[#FFB020] shrink-0" aria-hidden="true" />
+              </div>
+
+              {formError && (
+                <div
+                  role="alert"
+                  className="rounded-xl bg-rose-950/50 border border-rose-800/70 px-4 py-3 text-xs text-rose-200 flex items-start gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={!depositsOpen}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] hover:brightness-110 text-[#0B0917] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+              >
+                {numericAmount > 0 && Number.isFinite(numericAmount)
+                  ? `Proceed to Pay ₹${numericAmount}`
+                  : 'Proceed to Pay'}
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </form>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  /* =========================================================================
+   * ADD POINTS — STEP 2: QR / UPI PAYMENT & 12-DIGIT UTR VERIFICATION
+   * ========================================================================= */
+  if (step === 'payment' && settings) {
+    return (
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setStep('amount');
+            }}
+            className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#1E193A] transition-colors whitespace-nowrap"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            Change Amount
+          </button>
+          <StepProgress activeStep="payment" />
+        </div>
+
+        {/* Selected Amount Summary Strip */}
+        <div className="bg-[#16122B] border border-[#2A234A] rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <div>
+              <p className="text-xs text-slate-400">Amount to Pay</p>
+              <p className="font-mono text-2xl font-bold text-white tabular-nums">
+                ₹{numericAmount}
+              </p>
+            </div>
+            <span className="hidden sm:block h-8 w-px bg-[#2A234A]" aria-hidden="true" />
+            <div>
+              <p className="text-xs text-slate-400">Points to Credit</p>
+              <p className="font-mono text-2xl font-bold text-[#FFB020] tabular-nums">
+                +{formatPoints(calculatedPoints)} Pts
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setStep('amount');
+            }}
+            className="min-h-[40px] px-4 rounded-lg bg-[#100D1E] hover:bg-[#211B3D] border border-[#2F285B] text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
+          >
+            Edit Amount
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Panel: QR Code, Payee Name, Copyable UPI ID, Instructions */}
+          <section
+            aria-label="UPI payment details"
+            className="lg:col-span-5 bg-[#16122B] border border-[#2A234A] rounded-3xl p-5 sm:p-6 space-y-5"
+          >
+            <div>
+              <h1 className="font-display text-2xl font-bold text-white">
+                Scan &amp; Pay ₹{numericAmount}
+              </h1>
+              <p className="text-xs text-slate-400 mt-1">
+                Scan the QR code or copy the official UPI ID in PhonePe, GPay, or Paytm.
+              </p>
+            </div>
+
             {settings.upiQrDataUrl ? (
               <div className="flex flex-col items-center gap-2.5">
                 <div className="bg-white p-3 rounded-xl shadow-md">
                   <img
                     src={settings.upiQrDataUrl}
                     alt={`UPI QR code for ${settings.payeeName || 'Matrix Arena'}`}
+                    referrerPolicy="no-referrer"
                     className="w-48 h-48 sm:w-52 sm:h-52 object-contain"
                   />
                 </div>
@@ -265,7 +871,7 @@ export function WalletPage() {
                 )}
               </div>
             ) : (
-              <div className="rounded-xl bg-[#0B0F19] border border-slate-800 p-6 text-center text-xs text-slate-400">
+              <div className="rounded-xl bg-[#100D1E] border border-[#262045] p-6 text-center text-xs text-slate-400">
                 QR image not uploaded — use the UPI ID below to pay directly.
               </div>
             )}
@@ -273,7 +879,7 @@ export function WalletPage() {
             {/* Copyable UPI ID */}
             <div className="space-y-1.5">
               <span className="block text-xs font-medium text-slate-400">Official UPI ID</span>
-              <div className="flex items-center justify-between gap-2 bg-[#0B0F19] border border-slate-700/80 rounded-xl px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-2 bg-[#100D1E] border border-[#2F285B] rounded-xl px-3.5 py-2">
                 <span className="font-mono text-sm text-white truncate select-all">
                   {settings.upiId || 'Not set'}
                 </span>
@@ -281,7 +887,7 @@ export function WalletPage() {
                   type="button"
                   onClick={handleCopyUpi}
                   disabled={!settings.upiId}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1A2338] hover:bg-slate-700 text-xs font-semibold text-slate-100 shrink-0 transition-colors disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-lg bg-[#241D42] hover:bg-[#312859] text-xs font-semibold text-slate-100 shrink-0 transition-colors disabled:opacity-50 whitespace-nowrap"
                 >
                   {copiedUpi ? (
                     <>
@@ -290,7 +896,7 @@ export function WalletPage() {
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
+                      <Copy className="w-3.5 h-3.5 text-[#FFB020]" aria-hidden="true" />
                       Copy
                     </>
                   )}
@@ -298,27 +904,10 @@ export function WalletPage() {
               </div>
             </div>
 
-            {/* Deposit Limits */}
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="rounded-xl bg-[#0B0F19] border border-slate-800 px-3.5 py-2.5">
-                <span className="block text-slate-400">Min Deposit</span>
-                <span className="font-mono font-semibold text-white tabular-nums">
-                  ₹{settings.minDeposit}
-                </span>
-              </div>
-              <div className="rounded-xl bg-[#0B0F19] border border-slate-800 px-3.5 py-2.5">
-                <span className="block text-slate-400">Max Deposit</span>
-                <span className="font-mono font-semibold text-white tabular-nums">
-                  ₹{settings.maxDeposit}
-                </span>
-              </div>
-            </div>
-
-            {/* Payment Instructions */}
             {settings.instructions && (
-              <div className="rounded-xl bg-[#0B0F19] border border-slate-800 p-3.5 space-y-1.5">
+              <div className="rounded-xl bg-[#100D1E] border border-[#262045] p-3.5 space-y-1.5">
                 <p className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#FF5E1A]" aria-hidden="true" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#FF8C1A]" aria-hidden="true" />
                   Payment Instructions
                 </p>
                 <p className="text-xs text-slate-400 leading-relaxed whitespace-pre-line">
@@ -328,92 +917,20 @@ export function WalletPage() {
             )}
           </section>
 
-          {/* Right Panel: Amount & 12-Digit UTR Submission Form */}
+          {/* Right Panel: 12-Digit UTR Verification Form */}
           <section
             aria-label="Submit UTR verification"
-            className="lg:col-span-7 bg-[#131A2A] border border-slate-800 rounded-2xl p-5 sm:p-6"
+            className="lg:col-span-7 bg-[#16122B] border border-[#2A234A] rounded-3xl p-5 sm:p-6"
           >
             <h2 className="font-display text-2xl font-bold text-white">
-              2. Submit UTR for Verification
+              Verify Your 12-Digit UTR
             </h2>
             <p className="text-xs text-slate-400 mt-1">
-              After paying via PhonePe, GPay, or Paytm, enter the exact amount and 12-digit UTR /
-              Ref No. below.
+              After completing your ₹{numericAmount} UPI payment, paste or type the exact 12-digit
+              UTR / Transaction Ref No. below.
             </p>
 
-            <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-5">
-              {/* Quick Presets */}
-              <div className="space-y-2">
-                <span className="block text-xs font-medium text-slate-400">Quick Amounts</span>
-                <div className="flex flex-wrap gap-2">
-                  {presets.map((preset) => {
-                    const selected = amountInput === String(preset);
-                    return (
-                      <button
-                        key={preset}
-                        type="button"
-                        disabled={!depositsOpen}
-                        onClick={() => setAmountInput(String(preset))}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold font-mono tabular-nums border transition-colors disabled:opacity-50 ${
-                          selected
-                            ? 'bg-[#FF5E1A]/20 border-[#FF5E1A] text-white'
-                            : 'bg-[#0B0F19] border-slate-700 text-slate-300 hover:border-slate-500'
-                        }`}
-                      >
-                        ₹{preset}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Amount + Live Calculated Points */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="wallet-amount"
-                    className="block text-sm font-medium text-slate-200"
-                  >
-                    Amount Paid (₹)
-                  </label>
-                  <div className="relative">
-                    <IndianRupee
-                      className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="wallet-amount"
-                      type="number"
-                      inputMode="decimal"
-                      min={settings.minDeposit}
-                      max={settings.maxDeposit}
-                      step="any"
-                      disabled={!depositsOpen}
-                      value={amountInput}
-                      onChange={(e) => setAmountInput(e.target.value)}
-                      placeholder={`${settings.minDeposit} – ${settings.maxDeposit}`}
-                      className="w-full h-11 pl-9 pr-3.5 rounded-xl bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-sm font-mono tabular-nums text-white disabled:opacity-50"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <span className="block text-sm font-medium text-slate-200">
-                    Points to Credit
-                  </span>
-                  <div className="h-11 px-3.5 rounded-xl bg-[#0B0F19] border border-amber-500/30 flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-bold font-mono tabular-nums text-[#F59E0B]">
-                      <Coins className="w-4 h-4" aria-hidden="true" />
-                      {formatPoints(calculatedPoints)} Pts
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      ×{settings.pointsPerRupee}/₹
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 12-Digit UTR Input Bar */}
+            <form onSubmit={handleSubmitTopup} noValidate className="mt-5 space-y-5">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label
@@ -435,14 +952,17 @@ export function WalletPage() {
                   type="text"
                   inputMode="numeric"
                   maxLength={12}
-                  disabled={!depositsOpen}
+                  disabled={!depositsOpen || submitting}
                   value={utrInput}
-                  onChange={(e) => setUtrInput(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                  onChange={(e) => {
+                    setUtrInput(e.target.value.replace(/\D/g, '').slice(0, 12));
+                    setFormError(null);
+                  }}
                   placeholder="Enter exact 12-digit UTR (e.g. 412345678901)"
-                  className="w-full h-12 px-4 rounded-xl bg-[#0B0F19] border border-slate-700 focus:border-[#FF5E1A] focus:outline-none text-base font-mono tracking-widest tabular-nums text-white disabled:opacity-50"
+                  className="w-full h-12 px-4 rounded-xl bg-[#100D1E] border border-[#2F285B] focus:border-[#FFB020] focus:outline-none text-base font-mono tracking-widest tabular-nums text-white disabled:opacity-50"
                 />
-                <p className="text-xs text-slate-500">
-                  Duplicate or fake UTR numbers will be rejected by admin verification.
+                <p className="text-xs text-slate-400">
+                  Duplicate or fake UTR numbers will be rejected during admin verification.
                 </p>
               </div>
 
@@ -456,17 +976,10 @@ export function WalletPage() {
                 </div>
               )}
 
-              {successMsg && (
-                <div className="rounded-xl bg-emerald-950/50 border border-emerald-800/70 px-4 py-3 text-xs text-emerald-200 flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>{successMsg}</span>
-                </div>
-              )}
-
               <button
                 type="submit"
                 disabled={submitting || !depositsOpen}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl bg-[#FF5E1A] hover:bg-[#e55214] text-white text-sm font-semibold transition-colors disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] hover:brightness-110 text-[#0B0917] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
               >
                 {submitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -478,61 +991,320 @@ export function WalletPage() {
             </form>
           </section>
         </div>
-      )}
+      </div>
+    );
+  }
 
-      {/* User's Top-Up History */}
+  /* =========================================================================
+   * OVERVIEW: WALLET BALANCE + QUICK ACTIONS + LIVE HISTORIES
+   * ========================================================================= */
+  return (
+    <div className="max-w-5xl mx-auto space-y-6">
+      {/* Main Gold-Bordered Wallet Hero Card */}
       <section
-        aria-label="Top-up history"
-        className="bg-[#131A2A] border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4"
+        aria-label="Wallet balance overview"
+        className="bg-gradient-to-br from-[#1C1638] via-[#15112B] to-[#110D22] border border-amber-500/35 rounded-3xl p-6 sm:p-7 space-y-6 shadow-xl"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <ReceiptText className="w-5 h-5 text-[#F59E0B]" aria-hidden="true" />
-            <h2 className="font-display text-2xl font-bold text-white">Your Top-Up History</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold tracking-wider text-[#FFB020] uppercase">
+              Total Wallet Balance
+            </p>
+            <h1
+              data-testid="wallet-balance-value"
+              className="font-display text-4xl sm:text-5xl font-bold text-white tabular-nums tracking-tight"
+            >
+              {balanceLoading ? '...' : `${formatPoints(balance)} Pts`}
+            </h1>
+            <p className="text-sm text-slate-400">Available wallet balance</p>
           </div>
-          <span className="text-xs text-slate-400 tabular-nums">
-            {topups.length} {topups.length === 1 ? 'request' : 'requests'}
-          </span>
+
+          <div className="grid grid-cols-2 sm:flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={handleOpenAddPoints}
+              disabled={settingsLoading || (settings !== null && !settings.isEnabled)}
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-gradient-to-r from-[#FFB020] to-[#FF6B1A] hover:brightness-110 text-[#0B0917] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Add Points
+            </button>
+
+            <button
+              type="button"
+              onClick={handleOpenWithdraw}
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-[#241D42] hover:bg-[#312859] border border-[#3E346B] text-white text-sm font-semibold transition-colors whitespace-nowrap"
+            >
+              <ArrowUpRight className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+              Withdraw
+            </button>
+          </div>
         </div>
 
-        {topupsLoading ? (
+        {/* Clean Summary Strip */}
+        <div className="pt-4 border-t border-[#2B234D] flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+            <span>
+              Pending Top-Ups:{' '}
+              <strong className="text-amber-400 font-mono tabular-nums">{pendingTopupCount}</strong>
+            </span>
+            <span aria-hidden="true" className="text-slate-600">·</span>
+            <span>
+              Pending Withdrawals:{' '}
+              <strong className="text-emerald-400 font-mono tabular-nums">
+                {pendingWithdrawalCount}
+                {pendingWithdrawalPoints > 0 ? ` (${formatPoints(pendingWithdrawalPoints)} Pts)` : ''}
+              </strong>
+            </span>
+          </div>
+          <Link
+            to="/payouts"
+            className="text-xs font-semibold text-[#FFB020] hover:text-amber-200 transition-colors whitespace-nowrap"
+          >
+            Tournament Match Prizes →
+          </Link>
+        </div>
+      </section>
+
+      {/* Quick Actions 4-Tile Strip */}
+      <section aria-label="Wallet quick actions" className="grid grid-cols-4 gap-2.5 sm:gap-4">
+        <button
+          type="button"
+          onClick={handleOpenAddPoints}
+          disabled={settingsLoading || (settings !== null && !settings.isEnabled)}
+          className="bg-[#16122B] hover:bg-[#1E193A] border border-[#2A234A] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors disabled:opacity-50"
+        >
+          <span className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-[#FFB020]">
+            <Plus className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <span className="text-[11px] sm:text-xs font-semibold text-slate-200 whitespace-nowrap">
+            Add Points
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleOpenWithdraw}
+          className="bg-[#16122B] hover:bg-[#1E193A] border border-[#2A234A] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
+        >
+          <span className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <ArrowUpRight className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <span className="text-[11px] sm:text-xs font-semibold text-slate-200 whitespace-nowrap">
+            Withdraw
+          </span>
+        </button>
+
+        <Link
+          to="/payouts"
+          className="bg-[#16122B] hover:bg-[#1E193A] border border-[#2A234A] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
+        >
+          <span className="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-[#FF8C1A]">
+            <Award className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <span className="text-[11px] sm:text-xs font-semibold text-slate-200 whitespace-nowrap">
+            Prizes
+          </span>
+        </Link>
+
+        <button
+          type="button"
+          onClick={() => {
+            document.getElementById('wallet-activity')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+          className="bg-[#16122B] hover:bg-[#1E193A] border border-[#2A234A] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
+        >
+          <span className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300">
+            <History className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <span className="text-[11px] sm:text-xs font-semibold text-slate-200 whitespace-nowrap">
+            History
+          </span>
+        </button>
+      </section>
+
+      {/* Paused Deposits Notice */}
+      {settings && !settings.isEnabled && (
+        <div className="rounded-xl bg-amber-950/50 border border-amber-800/70 px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            Wallet top-ups are currently paused by the admin. Please wait until deposits reopen.
+          </span>
+        </div>
+      )}
+
+      {/* Submission Confirmation Banner */}
+      {successMsg && (
+        <div
+          role="status"
+          className="rounded-xl bg-emerald-950/50 border border-emerald-800/70 px-4 py-3.5 text-xs text-emerald-200 flex items-start justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" aria-hidden="true" />
+            <span>{successMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSuccessMsg(null)}
+            aria-label="Dismiss confirmation"
+            className="text-emerald-300/80 hover:text-emerald-100 p-1 -m-1"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Wallet Activity: Segmented Top-Ups & Withdrawals History */}
+      <section
+        id="wallet-activity"
+        aria-label="Wallet history"
+        className="bg-[#16122B] border border-[#2A234A] rounded-3xl p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ReceiptText className="w-5 h-5 text-[#FFB020]" aria-hidden="true" />
+            <h2 className="font-display text-2xl font-bold text-white">Wallet Activity</h2>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Wallet activity filter"
+            className="inline-flex items-center p-1 rounded-xl bg-[#100D1E] border border-[#2A234A] self-start sm:self-auto"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={historyTab === 'topups'}
+              onClick={() => setHistoryTab('topups')}
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                historyTab === 'topups'
+                  ? 'bg-gradient-to-r from-[#FF8C1A] to-[#FF6B1A] text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Add Points ({topups.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={historyTab === 'withdrawals'}
+              onClick={() => setHistoryTab('withdrawals')}
+              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                historyTab === 'withdrawals'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Withdrawals ({withdrawals.length})
+            </button>
+          </div>
+        </div>
+
+        {historyTab === 'topups' ? (
+          topupsLoading ? (
+            <div className="py-8 flex justify-center">
+              <Loader2 className="w-5 h-5 text-[#FFB020] animate-spin" aria-label="Loading history" />
+            </div>
+          ) : topupsError ? (
+            <div className="rounded-xl bg-rose-950/40 border border-rose-800/60 px-4 py-3 text-xs text-rose-200">
+              {topupsError}
+            </div>
+          ) : topups.length === 0 ? (
+            <div className="rounded-xl bg-[#100D1E] border border-[#262045] py-10 px-4 text-center space-y-1.5">
+              <p className="text-sm font-medium text-slate-300">No top-up requests yet</p>
+              <p className="text-xs text-slate-500">
+                Tap Add Points above to deposit via UPI and track live verification status here.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-[#241E42] border-t border-[#241E42]">
+              {topups.map((item) => (
+                <div
+                  key={item.id}
+                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="font-mono text-base font-bold text-white tabular-nums">
+                        ₹{item.amount}
+                      </span>
+                      <span className="text-xs font-semibold text-[#FFB020] font-mono tabular-nums">
+                        +{formatPoints(item.points)} Pts
+                      </span>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <StatusLabel status={item.status} />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                      <span className="font-mono">UTR: {item.utrNumber}</span>
+                      <span aria-hidden="true" className="text-slate-600">·</span>
+                      <span>{formatRecordDate(item.createdAt)}</span>
+                    </div>
+                    {item.adminNote && (
+                      <p className="text-xs text-slate-300 bg-[#100D1E] border border-[#262045] rounded-lg px-3 py-1.5 mt-1.5">
+                        <span className="text-slate-400 font-medium">Admin Note: </span>
+                        {item.adminNote}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        ) : withdrawalsLoading ? (
           <div className="py-8 flex justify-center">
-            <Loader2 className="w-5 h-5 text-[#FF5E1A] animate-spin" aria-label="Loading history" />
+            <Loader2 className="w-5 h-5 text-emerald-400 animate-spin" aria-label="Loading withdrawals" />
           </div>
-        ) : topupsError ? (
+        ) : withdrawalsError ? (
           <div className="rounded-xl bg-rose-950/40 border border-rose-800/60 px-4 py-3 text-xs text-rose-200">
-            {topupsError}
+            {withdrawalsError}
           </div>
-        ) : topups.length === 0 ? (
-          <div className="rounded-xl bg-[#0B0F19] border border-slate-800/80 py-10 px-4 text-center space-y-1">
-            <p className="text-sm font-medium text-slate-300">No top-up requests yet</p>
+        ) : withdrawals.length === 0 ? (
+          <div className="rounded-xl bg-[#100D1E] border border-[#262045] py-10 px-4 text-center space-y-1.5">
+            <p className="text-sm font-medium text-slate-300">No withdrawal requests yet</p>
             <p className="text-xs text-slate-500">
-              Submit a 12-digit UTR above and track live approval status here.
+              Tap Withdraw above, enter your UPI ID and points, and track live admin payouts here.
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
-            {topups.map((item) => (
+          <div className="divide-y divide-[#241E42] border-t border-[#241E42]">
+            {withdrawals.map((item) => (
               <div
                 key={item.id}
-                className="rounded-xl bg-[#0B0F19] border border-slate-800 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
               >
                 <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="font-mono text-base font-bold text-white tabular-nums">
                       ₹{item.amount}
                     </span>
-                    <span className="text-xs font-semibold text-[#F59E0B] font-mono tabular-nums">
-                      +{formatPoints(item.points)} Pts
+                    <span
+                      className={`text-xs font-semibold font-mono tabular-nums ${
+                        item.status === 'rejected'
+                          ? 'text-slate-400 line-through'
+                          : item.status === 'pending'
+                            ? 'text-amber-400'
+                            : 'text-emerald-400'
+                      }`}
+                    >
+                      {item.status === 'rejected'
+                        ? `${formatPoints(item.points)} Pts`
+                        : `-${formatPoints(item.points)} Pts`}
                     </span>
-                    <StatusBadge status={item.status} />
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <StatusLabel status={item.status} />
                   </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
-                    <span className="font-mono">UTR: {item.utrNumber}</span>
-                    <span>{formatTopupDate(item.createdAt)}</span>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                    <span className="font-mono">UPI: {item.upiId}</span>
+                    <span aria-hidden="true" className="text-slate-600">·</span>
+                    <span>{formatRecordDate(item.createdAt)}</span>
                   </div>
+                  {item.payoutReference && (
+                    <p className="text-xs text-emerald-300 font-mono">
+                      Payout UTR: {item.payoutReference}
+                    </p>
+                  )}
                   {item.adminNote && (
-                    <p className="text-xs text-slate-300 bg-[#131A2A] border border-slate-800 rounded-lg px-3 py-1.5 mt-1.5">
+                    <p className="text-xs text-slate-300 bg-[#100D1E] border border-[#262045] rounded-lg px-3 py-1.5 mt-1.5">
                       <span className="text-slate-400 font-medium">Admin Note: </span>
                       {item.adminNote}
                     </p>

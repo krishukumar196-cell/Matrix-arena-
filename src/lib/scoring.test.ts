@@ -5,6 +5,7 @@ import {
   DEFAULT_SCORING_RULES,
   calculatePoints,
   calculatePrize,
+  calculateTotalEntryFee,
   canRevealRoom,
   formatCountdown,
   getOrdinalKey,
@@ -18,6 +19,14 @@ test('getRequiredSquadSize maps Free Fire modes accurately', () => {
   assert.equal(getRequiredSquadSize('BR_DUO'), 2);
   assert.equal(getRequiredSquadSize('BR_SQUAD'), 4);
   assert.equal(getRequiredSquadSize('CS_SQUAD'), 4);
+});
+
+test('calculateTotalEntryFee multiplies per-player entry fee by squad size', () => {
+  assert.equal(calculateTotalEntryFee(20, 'BR_SOLO'), 20);
+  assert.equal(calculateTotalEntryFee(20, 'BR_DUO'), 40);
+  assert.equal(calculateTotalEntryFee(20, 'BR_SQUAD'), 80);
+  assert.equal(calculateTotalEntryFee(25, 'CS_SQUAD'), 100);
+  assert.equal(calculateTotalEntryFee(0, 'BR_SQUAD'), 0);
 });
 
 test('calculatePoints computes placement + kill points from tournament rules', () => {

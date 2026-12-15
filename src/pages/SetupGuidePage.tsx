@@ -208,8 +208,8 @@ export function SetupGuidePage() {
               <li>
                 Change the <code className="font-mono text-amber-400">role</code> field from{' '}
                 <code className="font-mono">"player"</code> to{' '}
-                <code className="font-mono text-emerald-400">"admin"</code>, then open{' '}
-                <code className="font-mono">/admin</code>.
+                <code className="font-mono text-emerald-400">"admin"</code> to sign into your
+                separate Admin Panel web console.
               </li>
             </ol>
           </section>

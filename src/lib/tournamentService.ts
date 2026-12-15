@@ -1,54 +1,35 @@
 import {
-  Timestamp,
-  collection,
   doc,
   getDoc,
   runTransaction,
   serverTimestamp,
-  setDoc,
-  updateDoc,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
-import { calculatePoints, calculatePrize } from './scoring';
+import { calculateTotalEntryFee, getRequiredSquadSize } from './scoring';
 import { buildDeterministicId, generateProofId } from './validation';
-import type {
-  FreeFireMap,
-  MatchResult,
-  Proof,
-  ScoringRules,
-  SquadMember,
-  Tournament,
-  TournamentMode,
-  TournamentStatus,
-} from '../types/models';
+import type { Proof, SquadMember, TournamentMode } from '../types/models';
 
 export interface RegisterSlotInput {
   tournamentId: string;
   userId: string;
   teamName: string;
   squadMembers: SquadMember[];
-  utrNumber: string;
-  compressedPaymentDataUrl: string;
 }
 
 export async function submitRegistrationTransaction(input: RegisterSlotInput): Promise<string> {
   if (!db) throw new Error('Firebase is not configured.');
 
   const regId = buildDeterministicId(input.tournamentId, input.userId);
-  const proofId = generateProofId('pay', input.userId);
-  const cleanUtr = input.utrNumber.trim();
 
   const tournamentRef = doc(db, 'tournaments', input.tournamentId);
   const regRef = doc(db, 'registrations', regId);
-  const utrRef = doc(db, 'used_utrs', cleanUtr);
-  const proofRef = doc(db, 'proofs', proofId);
+  const walletRef = doc(db, 'wallets', input.userId);
 
   try {
     await runTransaction(db, async (tx) => {
-      const [tourneySnap, existingRegSnap, existingUtrSnap] = await Promise.all([
+      const [tourneySnap, existingRegSnap] = await Promise.all([
         tx.get(tournamentRef),
         tx.get(regRef),
-        tx.get(utrRef),
       ]);
 
       if (!tourneySnap.exists()) {
@@ -59,43 +40,68 @@ export async function submitRegistrationTransaction(input: RegisterSlotInput): P
       if (tourneyData.status !== 'upcoming') {
         throw new Error('BUSINESS:Registration is closed for this tournament.');
       }
-      if (Number(tourneyData.filledSlots) >= Number(tourneyData.maxSlots)) {
+
+      const currentFilled = Math.max(0, Math.floor(Number(tourneyData.filledSlots ?? 0)));
+      const maxSlots = Math.max(1, Math.floor(Number(tourneyData.maxSlots ?? 0)));
+      if (currentFilled >= maxSlots) {
         throw new Error('BUSINESS:All slots for this tournament are already filled.');
       }
       if (existingRegSnap.exists()) {
         throw new Error('BUSINESS:You have already registered for this tournament.');
       }
-      if (existingUtrSnap.exists()) {
-        throw new Error('BUSINESS:This 12-digit UTR number has already been used for a registration.');
+
+      const mode = (tourneyData.mode as TournamentMode) || 'BR_SOLO';
+      const squadSize = getRequiredSquadSize(mode);
+      const perPlayerFee = Math.max(0, Math.floor(Number(tourneyData.entryFee ?? 0)));
+      const totalEntryFee = calculateTotalEntryFee(perPlayerFee, mode);
+      let walletBalance = 0;
+
+      if (totalEntryFee > 0) {
+        const walletSnap = await tx.get(walletRef);
+        walletBalance = walletSnap.exists() ? Number(walletSnap.data().balance ?? 0) : 0;
+        if (!walletSnap.exists() || !Number.isFinite(walletBalance) || walletBalance < totalEntryFee) {
+          throw new Error(
+            squadSize > 1
+              ? `BUSINESS:Insufficient wallet balance. Need ${totalEntryFee} Pts (${perPlayerFee} × ${squadSize} players).`
+              : 'BUSINESS:Insufficient wallet balance. Add points in your Wallet first.',
+          );
+        }
       }
 
-      tx.set(utrRef, {
-        userId: input.userId,
-        tournamentId: input.tournamentId,
-        createdAt: serverTimestamp(),
+      const nextSlot = currentFilled + 1;
+
+      if (totalEntryFee > 0) {
+        tx.update(walletRef, {
+          balance: walletBalance - totalEntryFee,
+          lastRegistrationId: regId,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      tx.update(tournamentRef, {
+        filledSlots: nextSlot,
       });
 
-      tx.set(proofRef, {
-        userId: input.userId,
-        type: 'payment',
-        tournamentId: input.tournamentId,
-        imageDataUrl: input.compressedPaymentDataUrl,
-        createdAt: serverTimestamp(),
-      });
+      const note =
+        totalEntryFee === 0
+          ? 'Free Entry'
+          : squadSize > 1
+            ? `Joined using ${totalEntryFee} Wallet Pts (${perPlayerFee} × ${squadSize} players)`
+            : 'Joined using Wallet Points';
 
       tx.set(regRef, {
         tournamentId: input.tournamentId,
         userId: input.userId,
-        slotNumber: null,
+        slotNumber: nextSlot,
         teamName: input.teamName.trim().slice(0, 48),
         squadMembers: input.squadMembers.map((m) => ({
           ign: m.ign.trim().slice(0, 32),
           uid: m.uid.trim(),
         })),
-        utrNumber: cleanUtr,
-        paymentProofId: proofId,
-        paymentStatus: 'pending',
-        adminNote: '',
+        utrNumber: totalEntryFee > 0 ? 'WALLET' : 'FREE',
+        paymentProofId: '',
+        paymentStatus: 'approved',
+        adminNote: note,
         createdAt: serverTimestamp(),
       });
     });
@@ -107,7 +113,7 @@ export async function submitRegistrationTransaction(input: RegisterSlotInput): P
     }
     if (error instanceof Error && error.message.includes('permission-denied')) {
       throw new Error(
-        'Registration blocked. Verify your UTR has not already been used and your payment proof is under 200 KB.',
+        'Unable to reserve slot. Check your wallet points balance and make sure slots are still open.',
       );
     }
     handleFirestoreError(error, OperationType.WRITE, `registrations/${regId}`);
@@ -215,260 +221,5 @@ export async function fetchProofById(proofId: string): Promise<Proof | null> {
   }
 }
 
-export interface SaveTournamentInput {
-  id?: string;
-  title: string;
-  mode: TournamentMode;
-  map: FreeFireMap;
-  entryFee: number;
-  prizePool: number;
-  perKillPrize: number;
-  prizeBreakdown: Record<string, number>;
-  scoringRules: ScoringRules;
-  maxSlots: number;
-  startTime: Date;
-  revealAt: Date;
-  status: TournamentStatus;
-  rules: string;
-  upiId: string;
-  upiQrDataUrl: string;
-}
 
-export async function adminSaveTournament(input: SaveTournamentInput): Promise<string> {
-  if (!db) throw new Error('Firebase is not configured.');
-
-  const isEdit = Boolean(input.id);
-  const tournamentRef = input.id
-    ? doc(db, 'tournaments', input.id)
-    : doc(collection(db, 'tournaments'));
-
-  const basePayload = {
-    title: input.title.trim().slice(0, 100),
-    mode: input.mode,
-    map: input.map,
-    entryFee: Math.max(0, Number(input.entryFee)),
-    prizePool: Math.max(0, Number(input.prizePool)),
-    perKillPrize: Math.max(0, Number(input.perKillPrize)),
-    prizeBreakdown: input.prizeBreakdown,
-    scoringRules: input.scoringRules,
-    maxSlots: Math.max(2, Math.min(100, Math.floor(input.maxSlots))),
-    startTime: Timestamp.fromDate(input.startTime),
-    revealAt: Timestamp.fromDate(input.revealAt),
-    status: input.status,
-    rules: input.rules.trim().slice(0, 4000),
-    upiId: input.upiId.trim().slice(0, 80),
-    upiQrDataUrl: input.upiQrDataUrl,
-  };
-
-  try {
-    if (isEdit) {
-      await updateDoc(tournamentRef, basePayload);
-    } else {
-      await setDoc(tournamentRef, {
-        ...basePayload,
-        filledSlots: 0,
-        createdAt: serverTimestamp(),
-      });
-    }
-    return tournamentRef.id;
-  } catch (error) {
-    handleFirestoreError(
-      error,
-      isEdit ? OperationType.UPDATE : OperationType.CREATE,
-      `tournaments/${tournamentRef.id}`,
-    );
-  }
-}
-
-export async function adminUpdateTournamentStatus(
-  tournamentId: string,
-  status: TournamentStatus,
-): Promise<void> {
-  if (!db) throw new Error('Firebase is not configured.');
-  const ref = doc(db, 'tournaments', tournamentId);
-  try {
-    await updateDoc(ref, { status });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `tournaments/${tournamentId}`);
-  }
-}
-
-export async function adminPublishRoom(
-  tournamentId: string,
-  roomId: string,
-  roomPassword: string,
-  revealAt: Date,
-  isPublished: boolean,
-): Promise<void> {
-  if (!db) throw new Error('Firebase is not configured.');
-  const roomRef = doc(db, 'tournament_rooms', tournamentId);
-  const payload = {
-    roomId: roomId.trim().slice(0, 64),
-    roomPassword: roomPassword.trim().slice(0, 64),
-    isPublished,
-    revealAt: Timestamp.fromDate(revealAt),
-    updatedAt: serverTimestamp(),
-  };
-  try {
-    const existing = await getDoc(roomRef);
-    if (existing.exists()) {
-      await updateDoc(roomRef, payload);
-    } else {
-      await setDoc(roomRef, payload);
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `tournament_rooms/${tournamentId}`);
-  }
-}
-
-export async function adminApproveRegistrationTransaction(
-  tournamentId: string,
-  regId: string,
-  adminNote = 'Verified & approved',
-): Promise<number> {
-  if (!db) throw new Error('Firebase is not configured.');
-  const tourneyRef = doc(db, 'tournaments', tournamentId);
-  const regRef = doc(db, 'registrations', regId);
-
-  try {
-    let assignedSlot = 0;
-    await runTransaction(db, async (tx) => {
-      const [tourneySnap, regSnap] = await Promise.all([tx.get(tourneyRef), tx.get(regRef)]);
-      if (!tourneySnap.exists()) {
-        throw new Error('BUSINESS:Tournament not found.');
-      }
-      if (!regSnap.exists()) {
-        throw new Error('BUSINESS:Registration not found.');
-      }
-
-      const tourney = tourneySnap.data();
-      const reg = regSnap.data();
-
-      if (reg.paymentStatus === 'approved') {
-        throw new Error('BUSINESS:Registration is already approved.');
-      }
-      if (Number(tourney.filledSlots) >= Number(tourney.maxSlots)) {
-        throw new Error('BUSINESS:Cannot approve — tournament slots are full.');
-      }
-
-      assignedSlot = Number(tourney.filledSlots) + 1;
-
-      tx.update(tourneyRef, {
-        filledSlots: assignedSlot,
-      });
-
-      tx.update(regRef, {
-        paymentStatus: 'approved',
-        slotNumber: assignedSlot,
-        adminNote: adminNote.trim().slice(0, 500),
-      });
-    });
-
-    return assignedSlot;
-  } catch (error) {
-    if (error instanceof Error && error.message.startsWith('BUSINESS:')) {
-      throw new Error(error.message.replace('BUSINESS:', ''));
-    }
-    handleFirestoreError(error, OperationType.UPDATE, `registrations/${regId}`);
-  }
-}
-
-export async function adminRejectRegistration(regId: string, reason: string): Promise<void> {
-  if (!db) throw new Error('Firebase is not configured.');
-  const regRef = doc(db, 'registrations', regId);
-  try {
-    await updateDoc(regRef, {
-      paymentStatus: 'rejected',
-      slotNumber: null,
-      adminNote: reason.trim().slice(0, 500) || 'Payment verification failed.',
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `registrations/${regId}`);
-  }
-}
-
-export async function adminVerifyMatchResult(
-  result: MatchResult,
-  tournament: Tournament,
-  confirmedRank: number,
-  confirmedKills: number,
-  status: 'verified' | 'rejected',
-): Promise<void> {
-  if (!db) throw new Error('Firebase is not configured.');
-  const resultRef = doc(db, 'match_results', result.id);
-
-  const safeRank = Math.max(1, Math.min(100, Math.floor(confirmedRank)));
-  const safeKills = Math.max(0, Math.min(99, Math.floor(confirmedKills)));
-
-  const points =
-    status === 'verified'
-      ? calculatePoints(safeRank, safeKills, tournament.scoringRules)
-      : { placementPoints: 0, killPoints: 0, totalPoints: 0 };
-
-  const prizeWon =
-    status === 'verified'
-      ? calculatePrize(safeRank, safeKills, tournament.prizeBreakdown, tournament.perKillPrize)
-      : 0;
-
-  try {
-    await updateDoc(resultRef, {
-      rankPosition: safeRank,
-      kills: safeKills,
-      placementPoints: points.placementPoints,
-      killPoints: points.killPoints,
-      totalPoints: points.totalPoints,
-      prizeWon,
-      verificationStatus: status,
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `match_results/${result.id}`);
-  }
-}
-
-export async function adminMarkPayoutPaid(
-  resultId: string,
-  payoutReference: string,
-): Promise<void> {
-  if (!db) throw new Error('Firebase is not configured.');
-  const resultRef = doc(db, 'match_results', resultId);
-  try {
-    await updateDoc(resultRef, {
-      payoutStatus: 'paid',
-      payoutReference: payoutReference.trim().slice(0, 120),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `match_results/${resultId}`);
-  }
-}
-
-export interface SaveApkConfigInput {
-  apkUrl: string;
-  versionName: string;
-  fileSizeMb: string;
-  releaseNotes: string;
-  requireApkOnAndroid: boolean;
-}
-
-export async function adminSaveApkConfig(input: SaveApkConfigInput): Promise<void> {
-  if (!db) throw new Error('Firebase is not configured.');
-  const configRef = doc(db, 'app_config', 'android_apk');
-  const payload = {
-    apkUrl: input.apkUrl.trim().slice(0, 500),
-    versionName: (input.versionName.trim() || '1.0.0').slice(0, 32),
-    fileSizeMb: input.fileSizeMb.trim().slice(0, 24),
-    releaseNotes: input.releaseNotes.trim().slice(0, 500),
-    requireApkOnAndroid: Boolean(input.requireApkOnAndroid),
-    updatedAt: serverTimestamp(),
-  };
-  try {
-    const existing = await getDoc(configRef);
-    if (existing.exists()) {
-      await updateDoc(configRef, payload);
-    } else {
-      await setDoc(configRef, payload);
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'app_config/android_apk');
-  }
-}
 
