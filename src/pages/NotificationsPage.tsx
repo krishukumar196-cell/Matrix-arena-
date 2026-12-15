@@ -116,19 +116,14 @@ export function NotificationsPage() {
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </Link>
-          <div>
-            <h1 className="font-display text-3xl font-bold tracking-wide text-white flex items-center gap-2">
-              <span>Notifications</span>
-              {unreadCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-[#9BE814] text-[#07080A] text-xs font-mono font-bold">
-                  {unreadCount}
-                </span>
-              )}
-            </h1>
-            <p className="text-xs text-slate-400">
-              Room ID alerts, slot updates, wallet activity &amp; prizes
-            </p>
-          </div>
+          <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white flex items-center gap-2">
+            <span>Notifications</span>
+            {unreadCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-[#9BE814] text-[#07080A] text-xs font-mono font-bold">
+                {unreadCount}
+              </span>
+            )}
+          </h1>
         </div>
 
         {notifications.length > 0 && (
@@ -162,12 +157,12 @@ export function NotificationsPage() {
                 {browserPermission === 'granted'
                   ? browserAlertsEnabled
                     ? fcmSyncStatus === 'synced'
-                      ? 'Active — Room IDs, Wallet updates & Admin broadcasts synced'
-                      : 'Active — Room IDs, Wallet updates & Admin broadcasts enabled'
-                    : 'Paused (in-app alerts remain active)'
+                      ? 'Active'
+                      : 'Enabled'
+                    : 'Paused'
                   : browserPermission === 'denied'
-                    ? 'Notifications are blocked in device settings'
-                    : 'Enable alerts for Room IDs, Wallet updates & Admin broadcasts'}
+                    ? 'Blocked in settings'
+                    : 'Turn on alerts'}
               </div>
             </div>
           </div>
@@ -238,12 +233,9 @@ export function NotificationsPage() {
           <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading notifications" />
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-10 text-center space-y-3">
-          <Bell className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
-          <h2 className="font-display text-2xl font-bold text-white">No Notifications Yet</h2>
-          <p className="text-sm text-slate-400 max-w-md mx-auto">
-            Match confirmations, Room ID unlocks, wallet top-ups, and prize payouts will appear here.
-          </p>
+        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-8 text-center space-y-2">
+          <Bell className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-400">No notifications yet</p>
         </div>
       ) : (
         <div className="space-y-2.5">

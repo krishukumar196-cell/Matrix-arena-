@@ -38,6 +38,11 @@
           "maxLength": 80,
           "pattern": "^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$"
         },
+        "avatarDataUrl": {
+          "type": "string",
+          "maxLength": 150000,
+          "description": "Optional base64 data URL (JPEG/PNG/WebP) for the user's custom profile picture."
+        },
         "role": {
           "type": "string",
           "enum": ["player", "admin"]

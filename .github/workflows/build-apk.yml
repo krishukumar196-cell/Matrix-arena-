@@ -25,37 +25,73 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Validate google-services.json for com.matrixarena.player
+        id: check_fcm
+        run: |
+          HAS_VALID_FCM="false"
+          if [ -f "google-services.json" ]; then
+            if node -e '
+              const cfg = JSON.parse(require("fs").readFileSync("google-services.json", "utf8"));
+              const ok = Array.isArray(cfg.client) && cfg.client.some(c => c?.client_info?.android_client_info?.package_name === "com.matrixarena.player");
+              process.exit(ok ? 0 : 1);
+            '; then
+              HAS_VALID_FCM="true"
+              echo "Valid google-services.json detected for com.matrixarena.player."
+            else
+              echo "::warning::google-services.json exists but does not contain package_name com.matrixarena.player. Native FCM registration will be disabled to prevent crashes."
+            fi
+          else
+            echo "::warning::google-services.json not found in repo root. Native FCM registration will be disabled to prevent crashes."
+          fi
+          echo "enabled=$HAS_VALID_FCM" >> "$GITHUB_OUTPUT"
+
       - name: Install dependencies & build web bundle
+        env:
+          VITE_NATIVE_PUSH_ENABLED: ${{ steps.check_fcm.outputs.enabled }}
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
           rm -rf dist/assets/aistudio
 
-      - name: Initialize & sync Capacitor Android project
+      - name: Initialize Capacitor Android project & wire Firebase google-services.json
+        env:
+          HAS_VALID_FCM: ${{ steps.check_fcm.outputs.enabled }}
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
           fi
+
+          # Copy google-services.json BEFORE cap sync so Gradle & Capacitor see it immediately
+          if [ "$HAS_VALID_FCM" = "true" ]; then
+            cp google-services.json android/app/google-services.json
+          fi
+
           npx cap sync android
 
-      - name: Configure Firebase google-services.json, Push Permissions & Default Channel
-        run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           ROOT_GRADLE="android/build.gradle"
           APP_GRADLE="android/app/build.gradle"
 
-          # 1. Ensure POST_NOTIFICATIONS permission exists for Android 13+ lock-screen alerts
-          if ! grep -q "android.permission.POST_NOTIFICATIONS" "$MANIFEST"; then
-            node -e '
-              const fs = require("fs");
-              let xml = fs.readFileSync("android/app/src/main/AndroidManifest.xml", "utf8");
-              xml = xml.replace(
-                "<uses-permission android:name=\"android.permission.INTERNET\" />",
-                "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\" />"
-              );
-              fs.writeFileSync("android/app/src/main/AndroidManifest.xml", xml);
-            '
-          fi
+          # 1. Ensure POST_NOTIFICATIONS, RECORD_AUDIO, and MODIFY_AUDIO_SETTINGS exist for push & Matrix Assistant voice
+          node -e '
+            const fs = require("fs");
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            const perms = [
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+            ];
+            for (const perm of perms) {
+              if (!xml.includes(perm)) {
+                xml = xml.replace(
+                  "<uses-permission android:name=\"android.permission.INTERNET\" />",
+                  "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"" + perm + "\" />"
+                );
+              }
+            }
+            fs.writeFileSync(manifestPath, xml);
+          '
 
           # 2. Bind Firebase Messaging default notification channel to high-importance "default" channel
           if ! grep -q "default_notification_channel_id" "$MANIFEST"; then
@@ -70,9 +106,8 @@ jobs:
             '
           fi
 
-          # 3. Copy google-services.json & wire com.google.gms.google-services plugin when present
-          if [ -f "google-services.json" ]; then
-            echo "Found google-services.json — wiring Firebase Cloud Messaging plugin..."
+          # 3. Ensure com.google.gms:google-services plugin is wired cleanly when valid google-services.json is present
+          if [ "$HAS_VALID_FCM" = "true" ]; then
             cp google-services.json android/app/google-services.json
 
             if ! grep -q "com.google.gms:google-services" "$ROOT_GRADLE"; then
@@ -90,8 +125,6 @@ jobs:
             if ! grep -q "com.google.gms.google-services" "$APP_GRADLE"; then
               printf "\napply plugin: 'com.google.gms.google-services'\n" >> "$APP_GRADLE"
             fi
-          else
-            echo "Note: google-services.json not found in repo root. APK will still build; add google-services.json in repo root to enable background FCM push delivery."
           fi
 
       - name: Copy Matrix Arena launcher icons
@@ -104,14 +137,24 @@ jobs:
               cp public/pwa-maskable-512x512.png "$dir/ic_launcher_foreground.png"
             done
             mkdir -p android/app/src/main/res/values
-            printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#7F0317</color>\n</resources>\n' > android/app/src/main/res/values/ic_launcher_background.xml
+            printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#000000</color>\n</resources>\n' > android/app/src/main/res/values/ic_launcher_background.xml
           fi
 
       - name: Build Debug Android APK
         working-directory: android
+        env:
+          HAS_VALID_FCM: ${{ steps.check_fcm.outputs.enabled }}
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+          if [ "$HAS_VALID_FCM" = "true" ]; then
+            if [ -f "app/build/generated/res/processDebugGoogleServices/values/values.xml" ]; then
+              echo "Verified: Firebase google-services resources generated cleanly inside APK."
+            else
+              echo "::error::google-services.json was present but processDebugGoogleServices did not generate Firebase resources."
+              exit 1
+            fi
+          fi
 
       - name: Prepare APK output & upload artifact
         run: |

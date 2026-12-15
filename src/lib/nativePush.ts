@@ -62,6 +62,12 @@ export async function initNativeAndroidPush(
     return () => {};
   }
 
+  // Never invoke FirebaseMessaging.getInstance() when the APK was built without a matching google-services.json
+  if (import.meta.env.VITE_NATIVE_PUSH_ENABLED === 'false') {
+    handlers.onStatusChange?.('error');
+    return () => {};
+  }
+
   const listenerHandles: PluginListenerHandle[] = [];
   let disposed = false;
 
@@ -75,15 +81,15 @@ export async function initNativeAndroidPush(
 
   try {
     // Ensure high-importance Android notification channel "default" exists for lock-screen sound + vibration
+    // Use importance: 4 (IMPORTANCE_HIGH) and omit custom sound string so Android uses the system default ringtone
     if (Capacitor.getPlatform() === 'android') {
       try {
         await PushNotifications.createChannel({
           id: 'default',
           name: 'Matrix Arena Alerts',
           description: 'Room IDs, tournament reminders, wallet updates, and admin announcements.',
-          importance: 5,
+          importance: 4,
           visibility: 1,
-          sound: 'default',
           vibration: true,
           lights: true,
         });

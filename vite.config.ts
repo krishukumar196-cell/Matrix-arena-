@@ -16,7 +16,7 @@ export default defineConfig(() => {
         injectRegister: false,
         filename: 'workbox-sw.js',
         includeAssets: [
-          'icon.svg',
+          'matrix-logo.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -28,6 +28,7 @@ export default defineConfig(() => {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2}'],
           globIgnores: ['assets/aistudio/**', 'sw.js', 'firebase-messaging-sw.js'],
           navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -74,6 +75,10 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
+          const distAiStudioAssets = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(distAiStudioAssets)) {
+            fs.rmSync(distAiStudioAssets, {recursive: true, force: true});
+          }
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {

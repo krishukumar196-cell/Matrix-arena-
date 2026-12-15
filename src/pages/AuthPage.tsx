@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, Lock, Mail, User } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { extractFriendlyError } from '../lib/firebase';
+import { isNativeCapacitorApp } from '../lib/nativePush';
 import {
   validateFfUid,
   validateIgn,
@@ -17,7 +18,7 @@ export function AuthPage() {
   const location = useLocation();
   const redirectTo = (location.state as { from?: string } | null)?.from || '/';
 
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'signup' | 'login'>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -30,35 +31,12 @@ export function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isStandaloneApk =
-    typeof navigator !== 'undefined' && /MatrixArenaAPK/i.test(navigator.userAgent || '');
+  const isNativeApk =
+    isNativeCapacitorApp() ||
+    (typeof navigator !== 'undefined' && /MatrixArenaAPK/i.test(navigator.userAgent || ''));
 
   if (user) {
-    return (
-      <div className="max-w-md mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-5">
-        <ArenaEmblem size="lg" className="mx-auto" />
-        <div className="space-y-2">
-          <h1 className="font-display text-3xl font-bold text-white">You are already signed in</h1>
-          <p className="text-sm text-slate-400">
-            Head to the tournament lobby or update your Free Fire profile details.
-          </p>
-        </div>
-        <div className="flex items-center justify-center gap-3 pt-1">
-          <Link
-            to="/"
-            className="min-h-[44px] inline-flex items-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] text-sm font-bold transition-all"
-          >
-            Go to Lobby
-          </Link>
-          <Link
-            to="/profile"
-            className="min-h-[44px] inline-flex items-center px-5 py-2.5 rounded-xl bg-[#1B202B] border border-[#31394A] text-slate-200 text-sm font-medium transition-colors"
-          >
-            My Profile
-          </Link>
-        </div>
-      </div>
-    );
+    return <Navigate to={redirectTo === '/auth' ? '/' : redirectTo} replace />;
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -114,7 +92,7 @@ export function AuthPage() {
           payoutUpi,
         });
       }
-      navigate(redirectTo, { replace: true });
+      navigate(redirectTo === '/auth' ? '/' : redirectTo, { replace: true });
     } catch (err) {
       setError(extractFriendlyError(err, 'Authentication failed. Please try again.'));
     } finally {
@@ -123,11 +101,15 @@ export function AuthPage() {
   };
 
   const handleGoogle = async () => {
+    if (isNativeApk) {
+      setError('Please sign in or register using your Email & Password inside the Android app.');
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
       await signInWithGoogle();
-      navigate(redirectTo, { replace: true });
+      navigate(redirectTo === '/auth' ? '/' : redirectTo, { replace: true });
     } catch (err) {
       setError(extractFriendlyError(err, 'Google Sign-In failed.'));
     } finally {
@@ -136,22 +118,54 @@ export function AuthPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto py-4 sm:py-8">
-      <div className="bg-gradient-to-b from-[#11141B] to-[#0C0E13] border border-[#242A37] rounded-3xl px-6 py-8 sm:px-8 space-y-6 shadow-2xl">
-        {/* Centered Gold Emblem & Brand Header */}
+    <div className="min-h-screen bg-[#07080A] text-slate-100 flex items-center justify-center px-4 py-8">
+      <div className="w-full max-w-md bg-gradient-to-b from-[#11141B] to-[#0C0E13] border border-[#242A37] rounded-3xl px-6 py-7 sm:px-8 space-y-6 shadow-2xl">
+        {/* Brand Header */}
         <div className="text-center space-y-2.5">
-          <ArenaEmblem size="lg" className="mx-auto" />
-          <p className="font-display text-xl font-bold tracking-widest text-[#C6FF2E]">
-            MATRIX ARENA
-          </p>
+          <ArenaEmblem size="xl" className="mx-auto" />
           <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            {mode === 'login' ? 'Welcome back' : 'Create account'}
+            {mode === 'signup' ? 'Register' : 'Log In'}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400">
-            {mode === 'login'
-              ? 'Sign in to join tournaments and track your winnings.'
-              : 'Register your Free Fire profile and UPI ID for payouts.'}
-          </p>
+        </div>
+
+        {/* Register / Log In Segmented Switcher */}
+        <div
+          role="tablist"
+          aria-label="Account access mode"
+          className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0C0E13] border border-[#242A37]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'signup'}
+            onClick={() => {
+              setMode('signup');
+              setError(null);
+            }}
+            className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors ${
+              mode === 'signup'
+                ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A]'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Register
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'login'}
+            onClick={() => {
+              setMode('login');
+              setError(null);
+            }}
+            className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors ${
+              mode === 'login'
+                ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A]'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Log In
+          </button>
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -312,15 +326,15 @@ export function AuthPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full min-h-[48px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors disabled:opacity-60 shadow-lg shadow-blue-950/40"
+            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] font-bold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-60"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
             <span>{mode === 'login' ? 'Log In' : 'Create Account'}</span>
           </button>
         </form>
 
-        {/* Google Quick Sign-In (Web browsers — hidden inside standalone Android APK WebView) */}
-        {!isStandaloneApk && (
+        {/* Google Quick Sign-In (Web browsers only — hidden inside Capacitor Android APK where WebView popups fail) */}
+        {!isNativeApk && (
           <>
             <div className="flex items-center gap-3 text-xs font-semibold text-slate-500">
               <div className="flex-1 h-px bg-[#242A37]" />

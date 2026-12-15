@@ -50,7 +50,7 @@ service cloud.firestore {
           'fullName', 'email', 'ffIgn', 'ffUid', 'phone', 'payoutUpi', 'role', 'createdAt'
         ]) &&
         data.keys().hasOnly([
-          'fullName', 'email', 'ffIgn', 'ffUid', 'phone', 'payoutUpi', 'role', 'createdAt'
+          'fullName', 'email', 'ffIgn', 'ffUid', 'phone', 'payoutUpi', 'avatarDataUrl', 'role', 'createdAt'
         ]) &&
         data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
@@ -58,6 +58,7 @@ service cloud.firestore {
         data.ffUid is string && (data.ffUid == '' || data.ffUid.matches('^[0-9]{8,12}$')) &&
         data.phone is string && (data.phone == '' || data.phone.matches('^[+]?[0-9]{10,15}$')) &&
         data.payoutUpi is string && (data.payoutUpi == '' || (data.payoutUpi.size() <= 80 && data.payoutUpi.matches('^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$'))) &&
+        (!('avatarDataUrl' in data) || (data.avatarDataUrl is string && data.avatarDataUrl.size() <= 150000 && (data.avatarDataUrl == '' || data.avatarDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.+')))) &&
         data.role in ['player', 'admin'] &&
         data.createdAt is timestamp;
     }
@@ -381,7 +382,7 @@ service cloud.firestore {
             request.auth.uid == userId &&
             incoming().role == existing().role &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'fullName', 'email', 'ffIgn', 'ffUid', 'phone', 'payoutUpi'
+              'fullName', 'email', 'ffIgn', 'ffUid', 'phone', 'payoutUpi', 'avatarDataUrl'
             ])
           )
         );

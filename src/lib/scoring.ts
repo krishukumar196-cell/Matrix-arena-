@@ -33,45 +33,45 @@ export const MAP_VISUALS: Record<
   { imageUrl: string | null; accentGradient: string; tagline: string }
 > = {
   Bermuda: {
-    imageUrl: '/src/assets/images/map_bermuda_thumb_1797230610583.jpg',
+    imageUrl: '/src/assets/images/ff_bermuda_squad_1797339897650.jpg',
     accentGradient: 'from-[#1A2029]/80 via-[#101319] to-[#07080A]',
     tagline: 'Clock Tower · Peak · Factory',
   },
   Kalahari: {
-    imageUrl: '/src/assets/images/map_kalahari_thumb_1797230612998.jpg',
+    imageUrl: '/src/assets/images/ff_kalahari_bundle_1797339897675.jpg',
     accentGradient: 'from-[#1C222B]/80 via-[#101319] to-[#07080A]',
     tagline: 'Refinery · Shrine · Council Hall',
   },
   Purgatory: {
-    imageUrl: '/src/assets/images/map_purgatory_thumb_1797230627266.jpg',
+    imageUrl: '/src/assets/images/ff_bundle_banner_1797339890615.jpg',
     accentGradient: 'from-[#1A202A]/75 via-[#101319] to-[#07080A]',
     tagline: 'Brasilia · Marbleworks · Central',
   },
   Alpine: {
-    imageUrl: null,
+    imageUrl: '/src/assets/images/ff_clash_bundle_1797339895290.jpg',
     accentGradient: 'from-[#1A2029]/80 via-[#101319] to-[#07080A]',
     tagline: 'Snowfall · Militia · Dock',
   },
   Nextera: {
-    imageUrl: null,
+    imageUrl: '/src/assets/images/ff_free_bundle_1797339894033.jpg',
     accentGradient: 'from-[#1A2128]/75 via-[#131720] to-[#07080A]',
     tagline: 'Intellect Center · Grav Labs · Museum',
   },
   'Iron Cage': {
-    imageUrl: '/src/assets/images/arena_mode_clash_1797313182515.jpg',
+    imageUrl: '/src/assets/images/ff_clash_bundle_1797339895290.jpg',
     accentGradient: 'from-[#18211B]/80 via-[#101319] to-[#07080A]',
     tagline: 'Close Quarters · 1v1 / 2v2 Duel',
   },
 };
 
-export const HERO_BANNER_IMAGE = '/src/assets/images/hero_arena_banner_1797230611231.jpg';
+export const HERO_BANNER_IMAGE = '/src/assets/images/ff_bermuda_squad_1797339897650.jpg';
 
 export const ARENA_ARTWORK = {
-  promoBanner: '/src/assets/images/arena_promo_banner_1797313179989.jpg',
-  paidCard: '/src/assets/images/arena_paid_card_1797313181787.jpg',
-  freeCard: '/src/assets/images/arena_free_card_1797313180397.jpg',
-  clashMode: '/src/assets/images/arena_mode_clash_1797313182515.jpg',
-  playerAvatar: '/src/assets/images/esports_player_logo_1797315108793.jpg',
+  promoBanner: '/src/assets/images/ff_bundle_banner_1797339890615.jpg',
+  paidCard: '/src/assets/images/ff_paid_bundle_1797339894541.jpg',
+  freeCard: '/src/assets/images/ff_free_bundle_1797339894033.jpg',
+  clashMode: '/src/assets/images/ff_clash_bundle_1797339895290.jpg',
+  playerAvatar: '/matrix-logo.png',
 } as const;
 
 export interface ParsedTournamentRuleMeta {
@@ -128,6 +128,53 @@ export function isLoneWolfMode(mode: TournamentMode, rules?: string | null): boo
 
 export function isCsOrLoneWolfMode(mode: TournamentMode, rules?: string | null): boolean {
   return isClashSquadMode(mode, rules) || isLoneWolfMode(mode, rules);
+}
+
+export type BrowseModeKey =
+  | 'ALL'
+  | 'BR_SOLO'
+  | 'BR_DUO'
+  | 'BR_SQUAD'
+  | 'CLASH_SQUAD'
+  | 'CS_1V1'
+  | 'CS_2V2'
+  | 'CS_SQUAD'
+  | 'LONE_WOLF'
+  | 'LONE_WOLF_1V1'
+  | 'LONE_WOLF_2V2';
+
+export function matchesTournamentModeFilter(
+  mode: TournamentMode,
+  rules: string | null | undefined,
+  filterKey: BrowseModeKey,
+): boolean {
+  if (filterKey === 'ALL') return true;
+  if (filterKey === 'CLASH_SQUAD') return isClashSquadMode(mode, rules);
+  if (filterKey === 'LONE_WOLF') return isLoneWolfMode(mode, rules);
+
+  const label = formatModeLabel(mode, rules);
+  switch (filterKey) {
+    case 'BR_SOLO':
+      return mode === 'BR_SOLO' && !isCsOrLoneWolfMode(mode, rules);
+    case 'BR_DUO':
+      return mode === 'BR_DUO' && !isCsOrLoneWolfMode(mode, rules);
+    case 'BR_SQUAD':
+      return mode === 'BR_SQUAD' && !isCsOrLoneWolfMode(mode, rules);
+    case 'CS_1V1':
+      return mode === 'CS_1V1' || (isClashSquadMode(mode, rules) && /1\s*v\s*1/i.test(label));
+    case 'CS_2V2':
+      return mode === 'CS_2V2' || (isClashSquadMode(mode, rules) && /2\s*v\s*2/i.test(label));
+    case 'CS_SQUAD':
+      return (
+        mode === 'CS_SQUAD' || (isClashSquadMode(mode, rules) && /(4\s*v\s*4|squad)/i.test(label))
+      );
+    case 'LONE_WOLF_1V1':
+      return mode === 'LONE_WOLF_1V1' || (isLoneWolfMode(mode, rules) && /1\s*v\s*1/i.test(label));
+    case 'LONE_WOLF_2V2':
+      return mode === 'LONE_WOLF_2V2' || (isLoneWolfMode(mode, rules) && /2\s*v\s*2/i.test(label));
+    default:
+      return true;
+  }
 }
 
 export function getRequiredSquadSize(mode: TournamentMode): number {

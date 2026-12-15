@@ -2,6 +2,7 @@ import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
 import {
   getFirestore,
+  initializeFirestore,
   doc,
   getDocFromServer,
   type Firestore,
@@ -101,9 +102,22 @@ if (resolvedFirebaseConfig) {
       });
 
   authInstance = getAuth(appInstance);
-  dbInstance = resolvedFirebaseConfig.firestoreDatabaseId
-    ? getFirestore(appInstance, resolvedFirebaseConfig.firestoreDatabaseId)
-    : getFirestore(appInstance);
+  const databaseId = resolvedFirebaseConfig.firestoreDatabaseId;
+  if (typeof window !== 'undefined') {
+    try {
+      dbInstance = databaseId
+        ? initializeFirestore(appInstance, { experimentalForceLongPolling: true }, databaseId)
+        : initializeFirestore(appInstance, { experimentalForceLongPolling: true });
+    } catch {
+      dbInstance = databaseId
+        ? getFirestore(appInstance, databaseId)
+        : getFirestore(appInstance);
+    }
+  } else {
+    dbInstance = databaseId
+      ? getFirestore(appInstance, databaseId)
+      : getFirestore(appInstance);
+  }
 }
 
 export const app = appInstance;
@@ -199,12 +213,16 @@ export function extractFriendlyError(error: unknown, fallback = 'Something went 
   return raw || fallback;
 }
 
-async function testConnection(): Promise<void> {
+async function testConnection(attempt = 1): Promise<void> {
   if (!db) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return testConnection(attempt + 1);
+      }
       console.error('Please check your Firebase configuration: Firestore client is offline.');
     }
   }

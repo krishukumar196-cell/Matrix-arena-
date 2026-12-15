@@ -5,13 +5,11 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  Award,
   Check,
   CheckCircle2,
   Clock,
   Coins,
   Copy,
-  History,
   IndianRupee,
   Loader2,
   Plus,
@@ -387,16 +385,10 @@ export function WalletPage() {
           aria-label="Withdraw points to UPI"
           className="bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-7 space-y-6"
         >
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#202632] pb-5">
-            <div>
-              <h1 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-wide">
-                Withdraw / Payout
-              </h1>
-              <p className="text-sm text-slate-400 mt-1">
-                Enter your UPI ID and points to withdraw. Your request goes directly to the admin
-                payout queue.
-              </p>
-            </div>
+          <div className="flex items-center justify-between gap-3 border-b border-[#202632] pb-4">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-wide">
+              Withdraw
+            </h1>
             <div className="text-xs text-slate-400 font-mono tabular-nums shrink-0">
               <span>Min {formatPoints(minWithdrawPoints)} Pts</span>
             </div>
@@ -611,19 +603,14 @@ export function WalletPage() {
           aria-label="Select deposit amount"
           className="bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-7 space-y-6"
         >
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#202632] pb-5">
-            <div>
-              <h1 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-wide">
-                Add Points
-              </h1>
-              <p className="text-sm text-slate-400 mt-1">
-                Select or enter your deposit amount before proceeding to UPI payment.
-              </p>
-            </div>
+          <div className="flex items-center justify-between gap-3 border-b border-[#202632] pb-4">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-wide">
+              Add Points
+            </h1>
             {settings && (
               <div className="text-xs text-slate-400 font-mono tabular-nums shrink-0">
                 <span>
-                  Min ₹{settings.minDeposit} · Max ₹{settings.maxDeposit}
+                  ₹{settings.minDeposit} – ₹{settings.maxDeposit}
                 </span>
               </div>
             )}
@@ -747,20 +734,6 @@ export function WalletPage() {
                 </div>
               </div>
 
-              {/* Payment Method Card */}
-              <div className="rounded-2xl bg-[#0C0E13] border border-amber-500/35 px-4 py-3.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="w-10 h-10 rounded-xl bg-[#C6FF2E]/10 border border-[#C6FF2E]/30 flex items-center justify-center shrink-0">
-                    <QrCode className="w-5 h-5 text-[#C6FF2E]" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <div className="text-sm font-semibold text-white">UPI QR &amp; UTR Verify</div>
-                    <div className="text-xs text-slate-400">Pay with PhonePe, GPay, or Paytm</div>
-                  </div>
-                </div>
-                <CheckCircle2 className="w-5 h-5 text-[#C6FF2E] shrink-0" aria-hidden="true" />
-              </div>
-
               {formError && (
                 <div
                   role="alert"
@@ -845,14 +818,9 @@ export function WalletPage() {
             aria-label="UPI payment details"
             className="lg:col-span-5 bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-6 space-y-5"
           >
-            <div>
-              <h1 className="font-display text-2xl font-bold text-white">
-                Scan &amp; Pay ₹{numericAmount}
-              </h1>
-              <p className="text-xs text-slate-400 mt-1">
-                Scan the QR code or copy the official UPI ID in PhonePe, GPay, or Paytm.
-              </p>
-            </div>
+            <h1 className="font-display text-2xl font-bold text-white">
+              Scan &amp; Pay ₹{numericAmount}
+            </h1>
 
             {settings.upiQrDataUrl ? (
               <div className="flex flex-col items-center gap-2.5">
@@ -923,21 +891,17 @@ export function WalletPage() {
             className="lg:col-span-7 bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-6"
           >
             <h2 className="font-display text-2xl font-bold text-white">
-              Verify Your 12-Digit UTR
+              Enter 12-Digit UTR
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              After completing your ₹{numericAmount} UPI payment, paste or type the exact 12-digit
-              UTR / Transaction Ref No. below.
-            </p>
 
-            <form onSubmit={handleSubmitTopup} noValidate className="mt-5 space-y-5">
+            <form onSubmit={handleSubmitTopup} noValidate className="mt-4 space-y-5">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="wallet-utr"
                     className="block text-sm font-medium text-slate-200"
                   >
-                    12-Digit UTR / Transaction Reference Number
+                    UTR / Ref No.
                   </label>
                   <span
                     className={`text-xs font-mono tabular-nums ${
@@ -958,12 +922,9 @@ export function WalletPage() {
                     setUtrInput(e.target.value.replace(/\D/g, '').slice(0, 12));
                     setFormError(null);
                   }}
-                  placeholder="Enter exact 12-digit UTR (e.g. 412345678901)"
+                  placeholder="12-digit UTR number"
                   className="w-full h-12 px-4 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-base font-mono tracking-widest tabular-nums text-white disabled:opacity-50"
                 />
-                <p className="text-xs text-slate-400">
-                  Duplicate or fake UTR numbers will be rejected during admin verification.
-                </p>
               </div>
 
               {formError && (
@@ -1000,15 +961,15 @@ export function WalletPage() {
    * ========================================================================= */
   return (
     <div className="max-w-5xl mx-auto space-y-6">
-      {/* Main Gold-Bordered Wallet Hero Card */}
+      {/* Wallet Hero Card */}
       <section
         aria-label="Wallet balance overview"
-        className="bg-gradient-to-br from-[#1C1638] via-[#15112B] to-[#0C0E13] border border-amber-500/35 rounded-3xl p-6 sm:p-7 space-y-6 shadow-xl"
+        className="bg-gradient-to-br from-[#141821] via-[#10131A] to-[#0B0D12] border border-[#2A3242] rounded-3xl p-5 sm:p-7 space-y-5 shadow-xl"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-          <div className="space-y-1.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="space-y-1">
             <p className="text-xs font-semibold tracking-wider text-[#C6FF2E] uppercase">
-              Total Wallet Balance
+              Wallet Balance
             </p>
             <h1
               data-testid="wallet-balance-value"
@@ -1016,7 +977,6 @@ export function WalletPage() {
             >
               {balanceLoading ? '...' : `${formatPoints(balance)} Pts`}
             </h1>
-            <p className="text-sm text-slate-400">Available wallet balance</p>
           </div>
 
           <div className="grid grid-cols-2 sm:flex items-center gap-3 shrink-0">
@@ -1024,7 +984,7 @@ export function WalletPage() {
               type="button"
               onClick={handleOpenAddPoints}
               disabled={settingsLoading || (settings !== null && !settings.isEnabled)}
-              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Points
@@ -1033,7 +993,7 @@ export function WalletPage() {
             <button
               type="button"
               onClick={handleOpenWithdraw}
-              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-[#1F2532] hover:bg-[#2E384B] border border-[#394358] text-white text-sm font-semibold transition-colors whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-xl bg-[#1F2532] hover:bg-[#2E384B] border border-[#394358] text-white text-sm font-semibold transition-colors whitespace-nowrap"
             >
               <ArrowUpRight className="w-4 h-4 text-emerald-400" aria-hidden="true" />
               Withdraw
@@ -1041,9 +1001,9 @@ export function WalletPage() {
           </div>
         </div>
 
-        {/* Clean Summary Strip */}
-        <div className="pt-4 border-t border-[#262E3E] flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-slate-400">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+        {/* Compact Summary Strip */}
+        <div className="pt-3.5 border-t border-[#202632] flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>
               Pending Top-Ups:{' '}
               <strong className="text-amber-400 font-mono tabular-nums">{pendingTopupCount}</strong>
@@ -1061,66 +1021,9 @@ export function WalletPage() {
             to="/payouts"
             className="text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
           >
-            Tournament Match Prizes →
+            Match Prizes →
           </Link>
         </div>
-      </section>
-
-      {/* Quick Actions 4-Tile Strip */}
-      <section aria-label="Wallet quick actions" className="grid grid-cols-4 gap-2.5 sm:gap-4">
-        <button
-          type="button"
-          onClick={handleOpenAddPoints}
-          disabled={settingsLoading || (settings !== null && !settings.isEnabled)}
-          className="bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors disabled:opacity-50"
-        >
-          <span className="w-10 h-10 rounded-xl bg-[#C6FF2E]/10 border border-[#C6FF2E]/30 flex items-center justify-center text-[#C6FF2E]">
-            <Plus className="w-5 h-5" aria-hidden="true" />
-          </span>
-          <span className="text-[11px] sm:text-xs font-semibold text-slate-200 whitespace-nowrap">
-            Add Points
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={handleOpenWithdraw}
-          className="bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
-        >
-          <span className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-            <ArrowUpRight className="w-5 h-5" aria-hidden="true" />
-          </span>
-          <span className="text-[11px] sm:text-xs font-semibold text-slate-200 whitespace-nowrap">
-            Withdraw
-          </span>
-        </button>
-
-        <Link
-          to="/payouts"
-          className="bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
-        >
-          <span className="w-10 h-10 rounded-xl bg-[#C6FF2E]/10 border border-[#C6FF2E]/30 flex items-center justify-center text-[#C6FF2E]">
-            <Award className="w-5 h-5" aria-hidden="true" />
-          </span>
-          <span className="text-[11px] sm:text-xs font-semibold text-slate-200 whitespace-nowrap">
-            Prizes
-          </span>
-        </Link>
-
-        <button
-          type="button"
-          onClick={() => {
-            document.getElementById('wallet-activity')?.scrollIntoView({ behavior: 'smooth' });
-          }}
-          className="bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] rounded-2xl py-3.5 px-2 flex flex-col items-center gap-2 transition-colors"
-        >
-          <span className="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300">
-            <History className="w-5 h-5" aria-hidden="true" />
-          </span>
-          <span className="text-[11px] sm:text-xs font-semibold text-slate-200 whitespace-nowrap">
-            History
-          </span>
-        </button>
       </section>
 
       {/* Paused Deposits Notice */}
@@ -1210,11 +1113,8 @@ export function WalletPage() {
               {topupsError}
             </div>
           ) : topups.length === 0 ? (
-            <div className="rounded-xl bg-[#0C0E13] border border-[#202632] py-10 px-4 text-center space-y-1.5">
-              <p className="text-sm font-medium text-slate-300">No top-up requests yet</p>
-              <p className="text-xs text-slate-500">
-                Tap Add Points above to deposit via UPI and track live verification status here.
-              </p>
+            <div className="rounded-xl bg-[#0C0E13] border border-[#202632] py-8 px-4 text-center">
+              <p className="text-sm font-medium text-slate-400">No top-up requests yet</p>
             </div>
           ) : (
             <div className="divide-y divide-[#1E232E] border-t border-[#1E232E]">
@@ -1259,11 +1159,8 @@ export function WalletPage() {
             {withdrawalsError}
           </div>
         ) : withdrawals.length === 0 ? (
-          <div className="rounded-xl bg-[#0C0E13] border border-[#202632] py-10 px-4 text-center space-y-1.5">
-            <p className="text-sm font-medium text-slate-300">No withdrawal requests yet</p>
-            <p className="text-xs text-slate-500">
-              Tap Withdraw above, enter your UPI ID and points, and track live admin payouts here.
-            </p>
+          <div className="rounded-xl bg-[#0C0E13] border border-[#202632] py-8 px-4 text-center">
+            <p className="text-sm font-medium text-slate-400">No withdrawal requests yet</p>
           </div>
         ) : (
           <div className="divide-y divide-[#1E232E] border-t border-[#1E232E]">

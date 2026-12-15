@@ -310,7 +310,7 @@ export function TournamentDetailPage() {
                 src={visual.imageUrl}
                 alt={`${mapLabel} map`}
                 referrerPolicy="no-referrer"
-                className="absolute inset-0 w-full h-full object-cover opacity-35"
+                className="absolute inset-0 w-full h-full object-cover object-top opacity-60"
               />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-[#11141B] via-[#11141B]/85 to-[#07080A]/40" />

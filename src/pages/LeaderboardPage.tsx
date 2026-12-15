@@ -160,18 +160,10 @@ export function LeaderboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold text-[#C6FF2E] uppercase tracking-wider">
-            Global Rankings
-          </p>
-          <h1 className="font-display text-3xl md:text-4xl font-bold tracking-wide text-white mt-0.5">
-            Top Players &amp; Points
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Live admin-verified player points earned, kills, and tournament standings.
-          </p>
-        </div>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white">
+          Ranks
+        </h1>
 
         {/* View Switcher: Overall Points vs By Tournament */}
         <div
@@ -303,18 +295,12 @@ export function LeaderboardPage() {
           )}
 
           <div className="bg-[#11141B] border border-[#242A37] rounded-3xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#202632] flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="font-display text-2xl font-bold tracking-wide text-white">
-                  Overall Player Points
-                </h2>
-                <div className="text-xs text-slate-400">
-                  Total points earned across all admin-verified matches
-                </div>
-              </div>
+            <div className="px-5 py-3.5 border-b border-[#202632] flex items-center justify-between gap-3">
+              <h2 className="font-display text-xl font-bold tracking-wide text-white">
+                Overall Points
+              </h2>
               <span className="text-xs font-mono tabular-nums text-[#C6FF2E] font-semibold">
-                {overallRankings.length}{' '}
-                {overallRankings.length === 1 ? 'Ranked Player' : 'Ranked Players'}
+                {overallRankings.length} Players
               </span>
             </div>
 
@@ -326,17 +312,10 @@ export function LeaderboardPage() {
                 />
               </div>
             ) : visibleOverall.length === 0 ? (
-              <div className="p-10 text-center space-y-2">
-                <Award className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
-                <h3 className="font-display text-xl font-bold text-white">
-                  {overallRankings.length === 0
-                    ? 'No Verified Player Points Yet'
-                    : 'No Matching Players'}
-                </h3>
-                <p className="text-sm text-slate-400 max-w-md mx-auto">
-                  {overallRankings.length === 0
-                    ? 'Player rankings update automatically as soon as admins verify submitted match results.'
-                    : 'Try another player IGN or team name in your search.'}
+              <div className="p-8 text-center space-y-2">
+                <Award className="w-8 h-8 text-slate-500 mx-auto" aria-hidden="true" />
+                <p className="text-sm font-medium text-slate-400">
+                  {overallRankings.length === 0 ? 'No verified points yet' : 'No matching players'}
                 </p>
               </div>
             ) : (
@@ -470,13 +449,9 @@ export function LeaderboardPage() {
               />
             </div>
           ) : tournaments.length === 0 ? (
-            <div className="rounded-3xl bg-[#11141B] border border-[#242A37] p-10 text-center space-y-3">
-              <Trophy className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
-              <h2 className="font-display text-2xl font-bold text-white">No Tournaments Yet</h2>
-              <p className="text-sm text-slate-400">
-                Verified leaderboards will appear here once tournaments conclude and admins verify
-                match results.
-              </p>
+            <div className="rounded-3xl bg-[#11141B] border border-[#242A37] p-8 text-center space-y-2">
+              <Trophy className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
+              <p className="text-sm font-medium text-slate-400">No tournaments yet</p>
             </div>
           ) : (
             <div className="bg-[#11141B] border border-[#242A37] rounded-3xl overflow-hidden">
@@ -511,17 +486,12 @@ export function LeaderboardPage() {
                   />
                 </div>
               ) : visibleTournamentResults.length === 0 ? (
-                <div className="p-10 text-center space-y-2">
-                  <Award className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
-                  <h3 className="font-display text-xl font-bold text-white">
+                <div className="p-8 text-center space-y-2">
+                  <Award className="w-8 h-8 text-slate-500 mx-auto" aria-hidden="true" />
+                  <p className="text-sm font-medium text-slate-400">
                     {tournamentResults.length === 0
-                      ? 'No Verified Standings Yet'
-                      : 'No Matching Players'}
-                  </h3>
-                  <p className="text-sm text-slate-400 max-w-md mx-auto">
-                    {tournamentResults.length === 0
-                      ? 'Results appear here immediately after the organizer verifies submitted match screenshots.'
-                      : 'Try another team name or Free Fire IGN in your search.'}
+                      ? 'No verified standings yet'
+                      : 'No matching players'}
                   </p>
                 </div>
               ) : (

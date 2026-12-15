@@ -52,6 +52,7 @@ interface AuthContextValue {
   ) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   updateUserProfile: (updates: SignUpProfileInput) => Promise<void>;
+  updateUserAvatar: (avatarDataUrl: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -123,6 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             ffUid: String(data.ffUid ?? ''),
             phone: String(data.phone ?? ''),
             payoutUpi: String(data.payoutUpi ?? ''),
+            avatarDataUrl: typeof data.avatarDataUrl === 'string' ? data.avatarDataUrl : '',
             role: data.role === 'admin' ? 'admin' : 'player',
             createdAt: data.createdAt ?? null,
           });
@@ -196,6 +198,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [user, profile?.email],
   );
 
+  const updateUserAvatar = useCallback(
+    async (avatarDataUrl: string) => {
+      if (!db || !user) throw new Error('You must be signed in to update your profile photo.');
+      const userRef = doc(db, 'users', user.uid);
+      const cleaned = avatarDataUrl.trim();
+      try {
+        const snap = await getDoc(userRef);
+        if (!snap.exists()) {
+          const displayName = (user.displayName || 'Player').trim().slice(0, 80);
+          await setDoc(userRef, {
+            fullName: displayName.length >= 2 ? displayName : 'Player',
+            email: (user.email || '').trim().slice(0, 160),
+            ffIgn: '',
+            ffUid: '',
+            phone: '',
+            payoutUpi: '',
+            avatarDataUrl: cleaned,
+            role: 'player',
+            createdAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(userRef, { avatarDataUrl: cleaned });
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}`);
+      }
+    },
+    [user],
+  );
+
   const logout = useCallback(async () => {
     if (!auth) return;
     await signOut(auth);
@@ -221,6 +253,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signUpWithEmail,
         signInWithGoogle,
         updateUserProfile,
+        updateUserAvatar,
         logout,
       }}
     >

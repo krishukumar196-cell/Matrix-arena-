@@ -10,6 +10,7 @@ export interface UserProfile {
   ffUid: string;
   phone: string;
   payoutUpi: string;
+  avatarDataUrl?: string;
   role: UserRole;
   createdAt: Timestamp | null;
 }

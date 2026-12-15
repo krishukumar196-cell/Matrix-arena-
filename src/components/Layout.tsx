@@ -16,7 +16,6 @@ import { useAuth } from '../hooks/useAuth';
 import { useWalletBalance } from '../hooks/useWallet';
 import { useNotifications } from '../hooks/useNotifications';
 import { formatPoints } from '../lib/wallet';
-import { ARENA_ARTWORK } from '../lib/scoring';
 import { ArenaEmblem } from './ArenaEmblem';
 import { OfflineIndicator } from './OfflineIndicator';
 import { NotificationDrawer } from './NotificationDrawer';
@@ -66,7 +65,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   const displayName = profile?.ffIgn || profile?.fullName || 'Matrix Arena';
+  const userAvatarSrc = profile?.avatarDataUrl || user?.photoURL || '';
+  const userInitial = (profile?.ffIgn || profile?.fullName || user?.email || 'P')
+    .trim()
+    .charAt(0)
+    .toUpperCase();
+  const [headerAvatarFailed, setHeaderAvatarFailed] = useState(false);
   const isAssistantMobileShell = location.pathname === '/assistant';
+
+  useEffect(() => {
+    setHeaderAvatarFailed(false);
+  }, [userAvatarSrc]);
 
   return (
     <div className="min-h-screen bg-[#07080A] text-slate-100 flex flex-col">
@@ -145,12 +154,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   to="/profile"
                   className="inline-flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-xl bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] text-sm font-medium text-slate-100 whitespace-nowrap shrink-0 transition-colors"
                 >
-                  <img
-                    src={ARENA_ARTWORK.playerAvatar}
-                    alt=""
-                    aria-hidden="true"
-                    className="w-6 h-6 rounded-full border border-[#C6FF2E] object-cover shrink-0"
-                  />
+                  {userAvatarSrc && !headerAvatarFailed ? (
+                    <img
+                      src={userAvatarSrc}
+                      alt=""
+                      aria-hidden="true"
+                      onError={() => setHeaderAvatarFailed(true)}
+                      className="w-6 h-6 rounded-full border border-[#C6FF2E] object-cover shrink-0"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="w-6 h-6 rounded-full bg-[#0E1117] border border-[#C6FF2E] text-[11px] font-display font-bold text-[#C6FF2E] flex items-center justify-center shrink-0"
+                    >
+                      {userInitial}
+                    </span>
+                  )}
                   <span className="max-w-[140px] truncate">{displayName}</span>
                 </Link>
               </>
@@ -171,13 +190,23 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <header className="md:hidden sticky top-0 z-40 h-[54px] bg-[#07080A]/95 backdrop-blur-md border-b border-[#1E232E] px-3.5 flex items-center justify-between gap-2">
         <Link to={user ? '/profile' : '/'} className="flex items-center gap-2.5 min-w-0">
           {user ? (
-            <div className="w-9 h-9 rounded-full bg-[#0E1117] border-2 border-[#C6FF2E] shadow-[0_0_14px_rgba(198,255,46,0.28)] overflow-hidden shrink-0">
-              <img
-                src={ARENA_ARTWORK.playerAvatar}
-                alt=""
-                aria-hidden="true"
-                className="w-full h-full object-cover"
-              />
+            <div className="w-9 h-9 rounded-full bg-[#0E1117] border-2 border-[#C6FF2E] shadow-[0_0_14px_rgba(198,255,46,0.28)] overflow-hidden flex items-center justify-center shrink-0">
+              {userAvatarSrc && !headerAvatarFailed ? (
+                <img
+                  src={userAvatarSrc}
+                  alt=""
+                  aria-hidden="true"
+                  onError={() => setHeaderAvatarFailed(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span
+                  aria-hidden="true"
+                  className="font-display text-sm font-bold text-[#C6FF2E]"
+                >
+                  {userInitial}
+                </span>
+              )}
             </div>
           ) : (
             <ArenaEmblem size="sm" />
@@ -260,17 +289,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Minimal Desktop Footer */}
       <footer className="hidden md:block border-t border-[#1E232E] bg-[#07080A]">
-        <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between text-xs text-slate-400">
-          <span>Matrix Arena · Free Fire Competitive Tournaments</span>
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between text-xs text-slate-500">
+          <span>Matrix Arena</span>
           <div className="flex items-center gap-6">
+            <Link to="/leaderboard" className="hover:text-slate-200 transition-colors">
+              Ranks
+            </Link>
             <Link to="/assistant" className="hover:text-slate-200 transition-colors">
               Assistant
-            </Link>
-            <Link to="/leaderboard" className="hover:text-slate-200 transition-colors">
-              Official Standings
-            </Link>
-            <Link to="/setup" className="hover:text-slate-200 transition-colors">
-              Firebase Setup Guide
             </Link>
           </div>
         </div>

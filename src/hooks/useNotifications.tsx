@@ -562,7 +562,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         setActiveToast(null);
       }, 6500);
 
-      if (browserAlertsEnabled && browserPermission === 'granted') {
+      if (!isNativeApp && browserAlertsEnabled && browserPermission === 'granted') {
         newlyArrivedList.slice(0, 3).forEach((item) => {
           void showOuterSystemNotification({
             title: item.title,
@@ -573,7 +573,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         });
       }
     }
-  }, [user, loading, notifications, readIds, browserAlertsEnabled, browserPermission]);
+  }, [user, loading, notifications, readIds, browserAlertsEnabled, browserPermission, isNativeApp]);
 
   useEffect(() => {
     return () => {
@@ -614,6 +614,9 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   }, [user, notifications]);
 
   const requestBrowserAlerts = useCallback(async (): Promise<BrowserPermissionState> => {
+    if (isNativeApp) {
+      return browserPermission;
+    }
     if (typeof window === 'undefined' || !('Notification' in window)) {
       setBrowserPermission('unsupported');
       return 'unsupported';
@@ -664,7 +667,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       setBrowserPermission(current);
       return current;
     }
-  }, [user]);
+  }, [user, isNativeApp, browserPermission]);
 
   const toggleBrowserAlerts = useCallback(
     (enabled: boolean) => {

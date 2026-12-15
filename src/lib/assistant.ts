@@ -441,3 +441,76 @@ export function generateAssistantReply(
     ? 'I can only read and answer questions about your own Wallet Balance, Last 5 Transactions, Upcoming Matches, Withdraw Status, Prizes & Winnings, Pending Top-ups, or How Matrix Arena works. Try tapping one of the quick buttons above!'
     : 'Main sirf aapka Wallet Balance, Last 5 Transactions, Upcoming Matches, Withdraw Status, Prizes & Winnings, Pending Add Money aur App guide bata sakta hu. Upar diye quick buttons par tap karein ya apna sawal clearly likhein!';
 }
+
+export function buildAssistantContextSummary(snapshot: AssistantDataSnapshot): string {
+  const appGuide = [
+    'Matrix Arena App Guide:',
+    '- Add Points: Wallet -> Add Points -> choose amount -> pay via UPI QR -> submit 12-digit UTR for admin approval.',
+    '- Join Match: Home -> Paid or Free Matches -> pick mode folder -> select tournament -> pick slot and book with Wallet Points.',
+    '- Room ID & Password: Opens automatically inside My Matches -> Booked/Upcoming 15 minutes before match start time.',
+    '- Withdraw: Wallet -> Withdraw -> enter points and UPI ID (minimum withdraw depends on settings).',
+    '- Profile Pic: Users can upload their own custom photo from Profile page.',
+  ];
+
+  if (!snapshot.isSignedIn) {
+    return [
+      'User status: Not signed in.',
+      ...appGuide,
+    ].join('\n');
+  }
+
+  const combinedTx = buildCombinedTransactions(snapshot.topups, snapshot.withdrawals).slice(0, 5);
+  const pendingTopups = snapshot.topups.filter((t) => t.status === 'pending');
+  const pendingWithdrawals = snapshot.withdrawals.filter(
+    (w) => w.status === 'pending' || w.status === 'approved',
+  );
+  const activeRegs = snapshot.registrations.filter((reg) => {
+    if (reg.paymentStatus === 'rejected') return false;
+    const t = snapshot.tournamentsById[reg.tournamentId];
+    return !t || t.status === 'upcoming' || t.status === 'live';
+  });
+  const verifiedResults = snapshot.matchResults.filter((r) => r.verificationStatus === 'verified');
+  const totalPrize = verifiedResults.reduce((sum, r) => sum + Number(r.prizeWon || 0), 0);
+  const totalKills = verifiedResults.reduce((sum, r) => sum + Number(r.kills || 0), 0);
+
+  const lines: string[] = [
+    `Signed-in Player: ${snapshot.playerName}${snapshot.ffIgn ? ` (Free Fire IGN: ${snapshot.ffIgn})` : ''}`,
+    `Wallet Balance: ${formatPoints(snapshot.balance)} Pts (Minimum Withdraw: ${formatPoints(snapshot.minWithdrawPoints)} Pts)`,
+    `Pending Add Points Requests: ${pendingTopups.length}${
+      pendingTopups.length > 0
+        ? ` (${pendingTopups.map((t) => `+${formatPoints(t.points)} Pts / UTR ${t.utrNumber}`).join('; ')})`
+        : ''
+    }`,
+    `In-progress Withdrawals: ${pendingWithdrawals.length}${
+      pendingWithdrawals.length > 0
+        ? ` (${pendingWithdrawals.map((w) => `${formatPoints(w.points)} Pts to ${w.upiId} [${w.status}]`).join('; ')})`
+        : ''
+    }`,
+    `Last ${combinedTx.length} Wallet Transactions: ${
+      combinedTx.length === 0
+        ? 'None'
+        : combinedTx
+            .map(
+              (tx) =>
+                `${tx.kind === 'topup' ? 'Add +' : 'Withdraw -'}${formatPoints(tx.points)} Pts (${formatInr(tx.amountInr)}, ${tx.status}, ${tx.reference})`,
+            )
+            .join(' | ')
+    }`,
+    `Booked/Upcoming/Live Matches (${activeRegs.length}): ${
+      activeRegs.length === 0
+        ? 'None'
+        : activeRegs
+            .slice(0, 5)
+            .map((r) => {
+              const t = snapshot.tournamentsById[r.tournamentId];
+              const title = t ? `${t.title} (${formatModeLabel(t.mode)} · ${t.map})` : r.tournamentId;
+              return `${title}, Slot #${r.slotNumber ?? '-'}, ${r.paymentStatus}`;
+            })
+            .join(' | ')
+    }`,
+    `Verified Match Results: ${verifiedResults.length} matches, ${totalKills} total kills, ${formatInr(totalPrize)} total prize won.`,
+    ...appGuide,
+  ];
+
+  return lines.join('\n');
+}

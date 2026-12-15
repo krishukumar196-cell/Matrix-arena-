@@ -100,27 +100,24 @@ export function PayoutsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl md:text-4xl font-bold tracking-wide text-white">
-            My Winnings &amp; Payouts
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white">
+            Payouts
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Payout UPI:{' '}
-            <span className="font-mono text-slate-200">
-              {profile?.payoutUpi || 'Not configured yet'}
-            </span>{' '}
+          <p className="text-xs text-slate-400 mt-0.5 truncate">
+            UPI: <span className="font-mono text-slate-200">{profile?.payoutUpi || 'Not set'}</span>{' '}
             ·{' '}
             <Link to="/profile" className="text-[#C6FF2E] hover:underline">
-              Edit UPI
+              Edit
             </Link>
           </p>
         </div>
         <Link
           to="/wallet"
-          className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl bg-[#11141B] hover:bg-[#1F2532] border border-[#242A37] text-slate-200 text-sm font-semibold transition-colors shrink-0 whitespace-nowrap"
+          className="inline-flex items-center justify-center min-h-[40px] px-4 rounded-xl bg-[#11141B] hover:bg-[#1F2532] border border-[#242A37] text-slate-200 text-xs font-semibold transition-colors shrink-0 whitespace-nowrap"
         >
-          Open Wallet
+          Wallet
         </Link>
       </div>
 
@@ -152,13 +149,9 @@ export function PayoutsPage() {
           <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading payouts" />
         </div>
       ) : results.length === 0 ? (
-        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-10 text-center space-y-3">
-          <Wallet className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
-          <h2 className="font-display text-2xl font-bold text-white">No Verified Winnings Yet</h2>
-          <p className="text-sm text-slate-400 max-w-md mx-auto">
-            Once an admin verifies your match screenshot and awards placement or per-kill prizes,
-            your payout tracker will appear here.
-          </p>
+        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-8 text-center space-y-2">
+          <Wallet className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-400">No winnings yet</p>
         </div>
       ) : (
         <div className="bg-[#11141B] border border-[#242A37] rounded-2xl divide-y divide-[#1E232E]">

@@ -126,3 +126,73 @@ export async function compressImageFile(
     format: attempt.format,
   };
 }
+
+export const MAX_AVATAR_BYTES = 90 * 1024; // Strictly under 90 KB (< 125 KB base64) for user doc avatarDataUrl
+
+/**
+ * Center-crops and compresses a user profile photo to a square 256x256 JPEG/WebP data URL.
+ */
+export async function compressAvatarImage(file: File): Promise<CompressedImageResult> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Please choose a valid photo (JPG, PNG, or WebP).');
+  }
+
+  const img = await loadImageFromFile(file);
+  const naturalWidth = img.naturalWidth || img.width;
+  const naturalHeight = img.naturalHeight || img.height;
+  const cropSide = Math.min(naturalWidth, naturalHeight);
+  const sx = Math.max(0, Math.floor((naturalWidth - cropSide) / 2));
+  const sy = Math.max(0, Math.floor((naturalHeight - cropSide) / 2));
+
+  const renderSquare = (
+    size: number,
+    quality: number,
+  ): { dataUrl: string; format: 'image/webp' | 'image/jpeg' } => {
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Image processing is unavailable in this browser.');
+    }
+    ctx.fillStyle = '#07080A';
+    ctx.fillRect(0, 0, size, size);
+    ctx.drawImage(img, sx, sy, cropSide, cropSide, 0, 0, size, size);
+
+    const webpUrl = canvas.toDataURL('image/webp', quality);
+    const jpegUrl = canvas.toDataURL('image/jpeg', quality);
+    if (webpUrl.startsWith('data:image/webp') && webpUrl.length <= jpegUrl.length) {
+      return { dataUrl: webpUrl, format: 'image/webp' };
+    }
+    return { dataUrl: jpegUrl, format: 'image/jpeg' };
+  };
+
+  let size = 256;
+  let quality = 0.82;
+  let attempt = renderSquare(size, quality);
+  let byteSize = estimateDataUrlBytes(attempt.dataUrl);
+
+  let steps = 0;
+  while ((byteSize >= MAX_AVATAR_BYTES || attempt.dataUrl.length >= 145000) && steps < 8) {
+    steps += 1;
+    if (quality > 0.45) {
+      quality = Math.max(0.45, Number((quality - 0.1).toFixed(2)));
+    } else {
+      size = Math.max(128, Math.round(size * 0.8));
+    }
+    attempt = renderSquare(size, quality);
+    byteSize = estimateDataUrlBytes(attempt.dataUrl);
+  }
+
+  if (byteSize >= MAX_AVATAR_BYTES || attempt.dataUrl.length >= 145000) {
+    throw new Error('Selected photo is too large. Please pick a smaller image.');
+  }
+
+  return {
+    dataUrl: attempt.dataUrl,
+    byteSize,
+    width: size,
+    height: size,
+    format: attempt.format,
+  };
+}

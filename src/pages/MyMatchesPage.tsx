@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowLeft,
+  BookmarkCheck,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -52,7 +53,7 @@ import type {
   TournamentRoom,
 } from '../types/models';
 
-type MatchFilterTab = 'all' | 'active' | 'completed';
+type MatchFolderKey = 'booked' | 'upcoming' | 'complete';
 
 function getTournamentTiming(tournament?: Tournament) {
   const now = Date.now();
@@ -327,7 +328,7 @@ export function MyMatchesPage() {
   const [resultsByTourney, setResultsByTourney] = useState<Record<string, MatchResult>>({});
   const [tournamentsById, setTournamentsById] = useState<Record<string, Tournament>>({});
   const [loading, setLoading] = useState(true);
-  const [filterTab, setFilterTab] = useState<MatchFilterTab>('all');
+  const [activeFolder, setActiveFolder] = useState<MatchFolderKey | null>(null);
   const [selectedRegId, setSelectedRegId] = useState<string | null>(null);
 
   // Result modal state
@@ -415,27 +416,61 @@ export function MyMatchesPage() {
   }, [authReady, user]);
 
   const counts = useMemo(() => {
-    let active = 0;
-    let completed = 0;
+    let upcoming = 0;
+    let complete = 0;
     registrations.forEach((reg) => {
       const tourney = tournamentsById[reg.tournamentId];
       if (tourney?.status === 'completed' || tourney?.status === 'cancelled') {
-        completed += 1;
+        complete += 1;
       } else {
-        active += 1;
+        upcoming += 1;
       }
     });
-    return { all: registrations.length, active, completed };
+    return { booked: registrations.length, upcoming, complete };
   }, [registrations, tournamentsById]);
 
   const visibleRegistrations = useMemo(() => {
-    if (filterTab === 'all') return registrations;
+    if (!activeFolder) return [];
+    if (activeFolder === 'booked') return registrations;
     return registrations.filter((reg) => {
       const tourney = tournamentsById[reg.tournamentId];
       const isDone = tourney?.status === 'completed' || tourney?.status === 'cancelled';
-      return filterTab === 'completed' ? isDone : !isDone;
+      return activeFolder === 'complete' ? isDone : !isDone;
     });
-  }, [registrations, tournamentsById, filterTab]);
+  }, [registrations, tournamentsById, activeFolder]);
+
+  const folderMeta: Record<
+    MatchFolderKey,
+    {
+      title: string;
+      count: number;
+      accentClass: string;
+      badgeClass: string;
+      icon: React.ComponentType<{ className?: string }>;
+    }
+  > = {
+    booked: {
+      title: 'Booked',
+      count: counts.booked,
+      accentClass: 'bg-[#C6FF2E]/12 border-[#C6FF2E]/40 text-[#C6FF2E]',
+      badgeClass: 'bg-[#C6FF2E] text-[#07080A]',
+      icon: BookmarkCheck,
+    },
+    upcoming: {
+      title: 'Upcoming',
+      count: counts.upcoming,
+      accentClass: 'bg-emerald-500/12 border-emerald-500/35 text-emerald-400',
+      badgeClass: 'bg-emerald-400 text-[#07080A]',
+      icon: CalendarClock,
+    },
+    complete: {
+      title: 'Complete',
+      count: counts.complete,
+      accentClass: 'bg-amber-500/12 border-amber-500/35 text-amber-300',
+      badgeClass: 'bg-[#2B3344] text-slate-100',
+      icon: CheckCircle2,
+    },
+  };
 
   const selectedRegistration = useMemo(
     () => registrations.find((r) => r.id === selectedRegId) ?? null,
@@ -512,80 +547,105 @@ export function MyMatchesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl md:text-4xl font-bold tracking-wide text-white">
-            My Matches ({registrations.length})
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Tap any booked match to view Room ID &amp; Password, countdown timer, and squad details.
-          </p>
-        </div>
-
-        {registrations.length > 0 && (
-          <div
-            role="tablist"
-            aria-label="Filter booked matches"
-            className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#11141B] border border-[#242A37] self-start sm:self-auto"
+    <div className="space-y-5">
+      {/* Header: Folder Root OR Opened Folder */}
+      {activeFolder ? (
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setActiveFolder(null)}
+            aria-label="Back to My Matches folders"
+            className="w-10 h-10 rounded-xl bg-[#11141B] hover:bg-[#181C25] border border-[#242A37] flex items-center justify-center text-slate-200 shrink-0 transition-colors"
           >
-            {(
-              [
-                { id: 'all', label: `All (${counts.all})` },
-                { id: 'active', label: `Upcoming / Live (${counts.active})` },
-                { id: 'completed', label: `Past (${counts.completed})` },
-              ] as { id: MatchFilterTab; label: string }[]
-            ).map((tab) => {
-              const active = filterTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setFilterTab(tab.id)}
-                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-                    active
-                      ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
-                      : 'text-slate-400 hover:text-slate-100'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white truncate">
+              {folderMeta[activeFolder].title}
+            </h1>
+            <span
+              className={`px-2 py-0.5 rounded-md font-mono text-xs font-bold ${folderMeta[activeFolder].badgeClass}`}
+            >
+              {folderMeta[activeFolder].count}
+            </span>
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white">
+          My Matches
+        </h1>
+      )}
 
       {loading ? (
         <div className="py-16 flex justify-center">
           <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading matches" />
         </div>
-      ) : registrations.length === 0 ? (
-        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-10 text-center space-y-4">
-          <Swords className="w-10 h-10 text-slate-500 mx-auto" aria-hidden="true" />
-          <h2 className="font-display text-2xl font-bold text-white">No Registered Matches Yet</h2>
-          <p className="text-sm text-slate-400 max-w-md mx-auto">
-            Browse the tournament lobby to reserve your Solo, Duo, or Squad slot.
-          </p>
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors"
-          >
-            Browse Lobby
-          </Link>
+      ) : !activeFolder ? (
+        /* 3 Organized Folders: Booked, Upcoming, Complete */
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {(['booked', 'upcoming', 'complete'] as MatchFolderKey[]).map((folderKey) => {
+            const meta = folderMeta[folderKey];
+            const FolderIcon = meta.icon;
+            return (
+              <button
+                key={folderKey}
+                type="button"
+                onClick={() => setActiveFolder(folderKey)}
+                className="group relative text-left bg-[#11141B] hover:bg-[#181C25] border border-[#242A37] hover:border-[#C6FF2E]/70 rounded-2xl p-4 sm:p-5 transition-all flex sm:flex-col items-center sm:items-start justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6FF2E]"
+              >
+                <div className="flex sm:w-full items-center sm:justify-between gap-3.5 min-w-0">
+                  <div
+                    className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${meta.accentClass}`}
+                  >
+                    <FolderIcon className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="sm:hidden font-display text-xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+                    {meta.title}
+                  </div>
+                  <span
+                    className={`hidden sm:inline-flex min-w-[28px] h-7 px-2.5 rounded-lg font-mono text-xs font-bold items-center justify-center ${meta.badgeClass}`}
+                  >
+                    {meta.count}
+                  </span>
+                </div>
+
+                <div className="hidden sm:flex w-full items-center justify-between gap-2 pt-2">
+                  <span className="font-display text-2xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+                    {meta.title}
+                  </span>
+                  <ChevronRight
+                    className="w-5 h-5 text-slate-400 group-hover:text-[#C6FF2E] shrink-0 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </div>
+
+                <div className="flex sm:hidden items-center gap-2 shrink-0">
+                  <span
+                    className={`min-w-[28px] h-7 px-2 rounded-lg font-mono text-xs font-bold inline-flex items-center justify-center ${meta.badgeClass}`}
+                  >
+                    {meta.count}
+                  </span>
+                  <ChevronRight
+                    className="w-4 h-4 text-slate-400 group-hover:text-[#C6FF2E] transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </div>
+              </button>
+            );
+          })}
         </div>
       ) : visibleRegistrations.length === 0 ? (
         <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-8 text-center space-y-3">
-          <p className="text-sm text-slate-300">No matches in this filter.</p>
-          <button
-            type="button"
-            onClick={() => setFilterTab('all')}
-            className="px-4 py-2 rounded-xl bg-[#1F2532] text-xs font-semibold text-white hover:bg-[#2E384B]"
+          <Swords className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
+          <p className="text-sm font-medium text-slate-400">
+            No {folderMeta[activeFolder].title.toLowerCase()} matches
+          </p>
+          <Link
+            to="/"
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold transition-colors"
           >
-            Show All Booked Matches ({counts.all})
-          </button>
+            Browse Matches
+          </Link>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -637,7 +697,7 @@ export function MyMatchesPage() {
                   className={`relative w-full overflow-hidden ${
                     posterUrl
                       ? 'aspect-video bg-[#0C0E13]'
-                      : `h-20 bg-gradient-to-br ${visual.accentGradient}`
+                      : `h-28 bg-gradient-to-br ${visual.accentGradient}`
                   }`}
                 >
                   {(posterUrl || visual.imageUrl) && (
@@ -645,8 +705,8 @@ export function MyMatchesPage() {
                       src={posterUrl || visual.imageUrl || ''}
                       alt={tourney ? `${tourney.title} banner` : 'Tournament banner'}
                       referrerPolicy="no-referrer"
-                      className={`w-full h-full object-cover ${
-                        posterUrl ? 'opacity-90' : 'opacity-50'
+                      className={`w-full h-full object-cover object-top ${
+                        posterUrl ? 'opacity-95' : 'opacity-75'
                       } group-hover:scale-[1.03] transition-transform duration-300`}
                     />
                   )}

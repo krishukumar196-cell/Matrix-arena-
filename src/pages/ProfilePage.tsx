@@ -1,12 +1,26 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bell, Bot, CheckCircle2, ChevronRight, Coins, Loader2, LogOut, Mic, Plus, Save, UserRound } from 'lucide-react';
+import {
+  Bell,
+  Bot,
+  Camera,
+  CheckCircle2,
+  ChevronRight,
+  Coins,
+  Loader2,
+  LogOut,
+  Mic,
+  Plus,
+  Save,
+  Trash2,
+  UserRound,
+} from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useWalletBalance } from '../hooks/useWallet';
 import { useNotifications } from '../hooks/useNotifications';
 import { extractFriendlyError } from '../lib/firebase';
+import { compressAvatarImage } from '../lib/imageCompress';
 import { formatPoints } from '../lib/wallet';
-import { ARENA_ARTWORK } from '../lib/scoring';
 import {
   validateFfUid,
   validateIgn,
@@ -15,7 +29,8 @@ import {
 } from '../lib/validation';
 
 export function ProfilePage() {
-  const { user, profile, loading, profileComplete, updateUserProfile, logout } = useAuth();
+  const { user, profile, loading, profileComplete, updateUserProfile, updateUserAvatar, logout } =
+    useAuth();
   const { balance, loading: balanceLoading } = useWalletBalance();
   const { unreadCount } = useNotifications();
   const navigate = useNavigate();
@@ -27,9 +42,22 @@ export function ProfilePage() {
   const [payoutUpi, setPayoutUpi] = useState('');
 
   const [saving, setSaving] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarNotice, setAvatarNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [avatarImgFailed, setAvatarImgFailed] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  const activeAvatarSrc = profile?.avatarDataUrl || user?.photoURL || '';
+  const playerInitial = (profile?.ffIgn || profile?.fullName || user?.email || 'P')
+    .trim()
+    .charAt(0)
+    .toUpperCase();
+
+  useEffect(() => {
+    setAvatarImgFailed(false);
+  }, [activeAvatarSrc]);
 
   useEffect(() => {
     if (profile) {
@@ -54,17 +82,12 @@ export function ProfilePage() {
   if (!user) {
     return (
       <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
-        <div className="w-20 h-20 mx-auto rounded-full bg-[#0E1117] border-2 border-[#C6FF2E] shadow-[0_0_24px_rgba(198,255,46,0.3)] flex items-center justify-center overflow-hidden">
-          {!avatarImgFailed ? (
-            <img
-              src={ARENA_ARTWORK.playerAvatar}
-              alt="Matrix Arena Esports Avatar"
-              onError={() => setAvatarImgFailed(true)}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <UserRound className="w-9 h-9 text-[#C6FF2E]" aria-hidden="true" />
-          )}
+        <div className="w-20 h-20 mx-auto rounded-full bg-black border-2 border-[#C6FF2E] shadow-[0_0_24px_rgba(198,255,46,0.3)] flex items-center justify-center overflow-hidden p-0.5">
+          <img
+            src="/matrix-logo.png"
+            alt="Matrix Arena"
+            className="w-full h-full object-contain rounded-full"
+          />
         </div>
         <h1 className="font-display text-3xl font-bold text-white">Sign In Required</h1>
         <p className="text-sm text-slate-400">
@@ -120,6 +143,40 @@ export function ProfilePage() {
     }
   };
 
+  const handleAvatarSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setError(null);
+    setAvatarNotice(null);
+    setAvatarBusy(true);
+    try {
+      const compressed = await compressAvatarImage(file);
+      await updateUserAvatar(compressed.dataUrl);
+      setAvatarImgFailed(false);
+      setAvatarNotice('Profile photo updated.');
+    } catch (err) {
+      setError(extractFriendlyError(err, 'Could not update profile photo.'));
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setError(null);
+    setAvatarNotice(null);
+    setAvatarBusy(true);
+    try {
+      await updateUserAvatar('');
+      setAvatarNotice('Custom profile photo removed.');
+    } catch (err) {
+      setError(extractFriendlyError(err, 'Could not remove profile photo.'));
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
   const handleLogout = async () => {
     await logout();
     navigate('/');
@@ -129,25 +186,84 @@ export function ProfilePage() {
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
-          <div className="w-16 h-16 rounded-full bg-[#0E1117] border-2 border-[#C6FF2E] shadow-[0_0_22px_rgba(198,255,46,0.3)] flex items-center justify-center overflow-hidden shrink-0">
-            {!avatarImgFailed ? (
-              <img
-                src={ARENA_ARTWORK.playerAvatar}
-                alt={profile?.ffIgn || profile?.fullName || 'Competitor Esports Logo'}
-                onError={() => setAvatarImgFailed(true)}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <UserRound className="w-8 h-8 text-[#C6FF2E]" aria-hidden="true" />
-            )}
+          <div className="relative shrink-0">
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleAvatarSelected}
+              className="hidden"
+              aria-label="Upload custom profile picture"
+            />
+            <button
+              type="button"
+              disabled={avatarBusy}
+              onClick={() => avatarInputRef.current?.click()}
+              aria-label="Change profile picture"
+              className="group relative w-18 h-18 rounded-full bg-[#0E1117] border-2 border-[#C6FF2E] shadow-[0_0_22px_rgba(198,255,46,0.28)] flex items-center justify-center overflow-hidden disabled:opacity-60"
+            >
+              {activeAvatarSrc && !avatarImgFailed ? (
+                <img
+                  src={activeAvatarSrc}
+                  alt={profile?.ffIgn || profile?.fullName || 'Player profile picture'}
+                  onError={() => setAvatarImgFailed(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : playerInitial ? (
+                <span className="font-display text-2xl font-bold text-[#C6FF2E]">
+                  {playerInitial}
+                </span>
+              ) : (
+                <UserRound className="w-8 h-8 text-[#C6FF2E]" aria-hidden="true" />
+              )}
+              <span className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                <Camera className="w-5 h-5 text-[#C6FF2E]" aria-hidden="true" />
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={avatarBusy}
+              onClick={() => avatarInputRef.current?.click()}
+              aria-label="Pick profile photo from gallery"
+              className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#C6FF2E] hover:brightness-110 text-[#07080A] border-2 border-[#11141B] flex items-center justify-center shadow-md transition-transform active:scale-95 disabled:opacity-60"
+            >
+              {avatarBusy ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+            </button>
           </div>
           <div className="min-w-0">
             <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white truncate">
-              {profile?.ffIgn || profile?.fullName || 'Competitor Profile'}
+              {profile?.ffIgn || profile?.fullName || 'Player'}
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400 mt-0.5 truncate">
-              {user.email} · Competitor
-            </p>
+            <p className="text-xs text-slate-400 mt-0.5 truncate">{user.email}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={avatarBusy}
+                onClick={() => avatarInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C6FF2E] hover:text-[#D9FF6E] transition-colors disabled:opacity-60"
+              >
+                <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                {profile?.avatarDataUrl ? 'Change Photo' : 'Add Your Photo'}
+              </button>
+              {profile?.avatarDataUrl && (
+                <button
+                  type="button"
+                  disabled={avatarBusy}
+                  onClick={handleRemoveAvatar}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-rose-300 transition-colors disabled:opacity-60"
+                >
+                  <Trash2 className="w-3 h-3" aria-hidden="true" />
+                  Remove
+                </button>
+              )}
+            </div>
+            {avatarNotice && (
+              <p className="mt-1 text-[11px] font-medium text-emerald-300">{avatarNotice}</p>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -163,28 +279,28 @@ export function ProfilePage() {
       </div>
 
       {/* Live Wallet Points Banner */}
-      <div className="bg-[#11141B] border border-amber-500/30 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center shrink-0">
+      <div className="bg-[#11141B] border border-[#242A37] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#C6FF2E]/10 border border-[#C6FF2E]/30 flex items-center justify-center shrink-0">
             <Coins className="w-5 h-5 text-[#C6FF2E]" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-xs font-medium text-slate-400">Wallet Points Balance</p>
+            <p className="text-xs text-slate-400">Wallet</p>
             <p className="font-display text-2xl font-bold text-white tabular-nums leading-tight">
               {balanceLoading ? '...' : `${formatPoints(balance)} Pts`}
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
             to="/payouts"
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#0C0E13] hover:bg-slate-800 border border-[#2E3646] text-slate-200 text-sm font-semibold transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#0C0E13] hover:bg-slate-800 border border-[#2E3646] text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap"
           >
-            My Payouts
+            Payouts
           </Link>
           <Link
             to="/wallet"
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold transition-colors whitespace-nowrap"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Add Points
@@ -193,9 +309,8 @@ export function ProfilePage() {
       </div>
 
       {!profileComplete && (
-        <div className="rounded-xl bg-amber-950/40 border border-amber-800/60 px-4 py-3.5 text-sm text-amber-200">
-          Complete your Free Fire IGN, 8–12 digit UID, phone number, and payout UPI ID below to
-          book tournament slots and receive prize money.
+        <div className="rounded-xl bg-amber-950/40 border border-amber-800/60 px-4 py-3 text-xs text-amber-200">
+          Complete IGN, UID, phone &amp; UPI ID to join matches.
         </div>
       )}
 
@@ -292,7 +407,7 @@ export function ProfilePage() {
         {savedNotice && (
           <div className="rounded-xl bg-emerald-950/50 border border-emerald-800/60 px-4 py-3 text-xs text-emerald-200 flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-            Profile saved successfully. You are ready to compete.
+            Profile saved.
           </div>
         )}
 
@@ -300,14 +415,14 @@ export function ProfilePage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 min-h-[46px] px-6 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors disabled:opacity-60"
           >
             {saving ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             ) : (
               <Save className="w-4 h-4" aria-hidden="true" />
             )}
-            Save Profile
+            Save
           </button>
         </div>
       </form>
@@ -315,33 +430,28 @@ export function ProfilePage() {
       {/* Compact Notifications Shortcut */}
       <Link
         to="/notifications"
-        className="bg-[#11141B] border border-[#242A37] hover:border-[#C6FF2E]/50 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition-colors group"
+        className="bg-[#11141B] border border-[#242A37] hover:border-[#C6FF2E]/50 rounded-2xl px-4 py-3 flex items-center justify-between gap-2.5 transition-colors group"
       >
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-full bg-[#1F2532] border border-[#3B465B] flex items-center justify-center text-[#C6FF2E] shrink-0">
             <Bell className="w-4 h-4" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
-              Notifications
-            </div>
-            <div className="text-[11px] text-slate-400 truncate">
-              Room ID alerts, wallet updates &amp; prizes
-            </div>
-          </div>
+          <span className="text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+            Notifications
+          </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {unreadCount > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-[#9BE814] text-[#07080A] text-[11px] font-mono font-bold">
-              {unreadCount} new
+              {unreadCount}
             </span>
           )}
           <ChevronRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
         </div>
       </Link>
 
-      {/* Compact Matrix Assistant Bar with Voice Mic */}
-      <div className="bg-[#11141B] border border-[#352C66] hover:border-[#C6FF2E]/50 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 transition-colors">
+      {/* Compact Matrix Assistant Shortcut */}
+      <div className="bg-[#11141B] border border-[#242A37] hover:border-[#C6FF2E]/50 rounded-2xl px-4 py-3 flex items-center justify-between gap-2.5 transition-colors">
         <Link
           to="/assistant"
           state={{ from: '/profile' }}
@@ -350,14 +460,9 @@ export function ProfilePage() {
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] flex items-center justify-center text-[#07080A] font-bold shadow-[0_4px_12px_rgba(198,255,46,0.28)] shrink-0">
             <Bot className="w-4 h-4" aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
-              Matrix Assistant
-            </div>
-            <div className="text-[11px] text-slate-400 truncate">
-              Ask balance, matches &amp; payouts
-            </div>
-          </div>
+          <span className="text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+            Matrix Assistant
+          </span>
         </Link>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -365,7 +470,7 @@ export function ProfilePage() {
             to="/assistant?voice=1"
             state={{ from: '/profile' }}
             aria-label="Open Matrix Assistant with Voice Mic"
-            className="w-9 h-9 rounded-full bg-[#1F2532] hover:bg-[#31275A] border border-[#3B465B] flex items-center justify-center text-[#C6FF2E] transition-colors"
+            className="w-9 h-9 rounded-full bg-[#1F2532] hover:bg-[#262E3E] border border-[#3B465B] flex items-center justify-center text-[#C6FF2E] transition-colors"
           >
             <Mic className="w-4 h-4" aria-hidden="true" />
           </Link>
