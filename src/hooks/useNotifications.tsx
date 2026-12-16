@@ -31,6 +31,7 @@ import {
   isNativeCapacitorApp,
   requestNativePushPermissionOnLaunch,
 } from '../lib/nativePush';
+import { showNativeAndroidNotification } from '../lib/matrixVoice';
 import { useAuth } from './useAuth';
 import type {
   MatchResult,
@@ -221,7 +222,9 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     hydratedAtRef.current = Date.now() + 2500;
     setActiveToast(null);
     const perm = getBrowserPermission();
-    setBrowserPermission(perm);
+    if (!isNativeApp) {
+      setBrowserPermission(perm);
+    }
     setFcmSyncStatus('idle');
 
     if (!user) {
@@ -235,10 +238,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     try {
       const savedPref = window.localStorage.getItem(browserPrefStorageKey(user.uid));
       // Default to enabled automatically when permission is already granted unless explicitly paused ('0')
-      enabled = perm === 'granted' && savedPref !== '0';
+      enabled = (isNativeApp ? true : perm === 'granted') && savedPref !== '0';
       setBrowserAlertsEnabled(enabled);
     } catch {
-      enabled = perm === 'granted';
+      enabled = isNativeApp ? true : perm === 'granted';
       setBrowserAlertsEnabled(enabled);
     }
 
@@ -585,7 +588,18 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         setActiveToast(null);
       }, 6500);
 
-      if (!isNativeApp && browserAlertsEnabled && browserPermission === 'granted') {
+      if (isNativeApp) {
+        if (browserAlertsEnabled && browserPermission !== 'denied') {
+          newlyArrivedList.slice(0, 3).forEach((item) => {
+            void showNativeAndroidNotification({
+              title: item.title,
+              body: item.message,
+              link: item.link,
+              id: item.id,
+            });
+          });
+        }
+      } else if (browserAlertsEnabled && browserPermission === 'granted') {
         newlyArrivedList.slice(0, 3).forEach((item) => {
           void showOuterSystemNotification({
             title: item.title,
@@ -642,7 +656,23 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       const mapped: BrowserPermissionState =
         nativeResult === 'granted' ? 'granted' : nativeResult === 'denied' ? 'denied' : 'default';
       setBrowserPermission(mapped);
-      setBrowserAlertsEnabled(mapped === 'granted');
+      const granted = mapped === 'granted';
+      setBrowserAlertsEnabled(granted);
+      if (user) {
+        try {
+          window.localStorage.setItem(browserPrefStorageKey(user.uid), granted ? '1' : '0');
+        } catch {
+          // Ignore
+        }
+      }
+      if (granted) {
+        void showNativeAndroidNotification({
+          title: 'Matrix Arena Notifications Enabled',
+          body: 'Ab Room ID, Wallet updates aur Admin alerts seedhe phone notification tray me milenge.',
+          link: '/notifications',
+          id: 'matrix-arena-welcome',
+        });
+      }
       return mapped;
     }
     if (typeof window === 'undefined' || !('Notification' in window)) {

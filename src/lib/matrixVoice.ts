@@ -2,6 +2,12 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export interface MatrixVoicePlugin {
   requestNotificationPermission(): Promise<{ granted: boolean }>;
+  showLocalNotification(options: {
+    title: string;
+    body: string;
+    link?: string;
+    id?: string;
+  }): Promise<{ shown: boolean }>;
   startVoiceRecognition(options: {
     lang: string;
     prompt?: string;
@@ -25,6 +31,26 @@ export async function requestNativeAndroidNotificationPermission(): Promise<bool
   try {
     const res = await MatrixVoice.requestNotificationPermission();
     return Boolean(res?.granted);
+  } catch {
+    return false;
+  }
+}
+
+export async function showNativeAndroidNotification(options: {
+  title: string;
+  body: string;
+  link?: string;
+  id?: string;
+}): Promise<boolean> {
+  if (!isNativeAndroid()) return false;
+  try {
+    const res = await MatrixVoice.showLocalNotification({
+      title: options.title,
+      body: options.body,
+      link: options.link ?? '/notifications',
+      id: options.id ?? `matrix-${Date.now()}`,
+    });
+    return Boolean(res?.shown);
   } catch {
     return false;
   }
