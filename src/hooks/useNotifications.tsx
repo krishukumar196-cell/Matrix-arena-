@@ -26,7 +26,11 @@ import {
   syncFcmPushToken,
   type FcmSyncStatus,
 } from '../lib/pushNotifications';
-import { initNativeAndroidPush, isNativeCapacitorApp } from '../lib/nativePush';
+import {
+  initNativeAndroidPush,
+  isNativeCapacitorApp,
+  requestNativePushPermissionOnLaunch,
+} from '../lib/nativePush';
 import { useAuth } from './useAuth';
 import type {
   MatchResult,
@@ -133,11 +137,30 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const knownIdsRef = useRef<Set<string>>(new Set());
   const toastTimerRef = useRef<number | null>(null);
 
-  // Register main PWA service worker (/sw.js) early on web/PWA platforms
+  // Register PWA service worker on web, OR request native Android notification permission immediately on app open
   useEffect(() => {
     if (!isNativeApp) {
       void registerAppServiceWorker();
+      return;
     }
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void requestNativePushPermissionOnLaunch().then((result) => {
+        if (cancelled) return;
+        if (result === 'granted') {
+          setBrowserPermission('granted');
+          setBrowserAlertsEnabled(true);
+        } else if (result === 'denied') {
+          setBrowserPermission('denied');
+        }
+      });
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [isNativeApp]);
 
   // Register native Capacitor Android push notifications on login (guarded via Capacitor.isNativePlatform())
@@ -615,7 +638,12 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   const requestBrowserAlerts = useCallback(async (): Promise<BrowserPermissionState> => {
     if (isNativeApp) {
-      return browserPermission;
+      const nativeResult = await requestNativePushPermissionOnLaunch();
+      const mapped: BrowserPermissionState =
+        nativeResult === 'granted' ? 'granted' : nativeResult === 'denied' ? 'denied' : 'default';
+      setBrowserPermission(mapped);
+      setBrowserAlertsEnabled(mapped === 'granted');
+      return mapped;
     }
     if (typeof window === 'undefined' || !('Notification' in window)) {
       setBrowserPermission('unsupported');

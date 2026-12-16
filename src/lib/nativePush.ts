@@ -7,6 +7,7 @@ import {
 } from '@capacitor/push-notifications';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
+import { requestNativeAndroidNotificationPermission } from './matrixVoice';
 
 export interface NativePushAlert {
   id: string;
@@ -27,6 +28,47 @@ export function isNativeCapacitorApp(): boolean {
   } catch {
     return false;
   }
+}
+
+export async function requestNativePushPermissionOnLaunch(): Promise<'granted' | 'denied' | 'default'> {
+  if (!isNativeCapacitorApp()) {
+    return 'default';
+  }
+
+  // Ensure default high-importance Android notification channel exists right away
+  if (Capacitor.getPlatform() === 'android') {
+    try {
+      await PushNotifications.createChannel({
+        id: 'default',
+        name: 'Matrix Arena Alerts',
+        description: 'Room IDs, tournament reminders, wallet updates, and admin announcements.',
+        importance: 4,
+        visibility: 1,
+        vibration: true,
+        lights: true,
+      });
+    } catch {
+      // Non-fatal if channel already exists
+    }
+  }
+
+  // First try Capacitor PushNotifications permission prompt
+  try {
+    let permStatus = await PushNotifications.checkPermissions();
+    if (permStatus.receive === 'granted') {
+      return 'granted';
+    }
+    permStatus = await PushNotifications.requestPermissions();
+    if (permStatus.receive === 'granted') {
+      return 'granted';
+    }
+  } catch {
+    // Fall through to direct Android 13+ runtime permission bridge
+  }
+
+  // Backup direct Android 13+ POST_NOTIFICATIONS runtime request via MatrixVoice plugin
+  const grantedViaNative = await requestNativeAndroidNotificationPermission();
+  return grantedViaNative ? 'granted' : 'denied';
 }
 
 function resolveNotificationLink(data?: Record<string, unknown>): string {

@@ -285,14 +285,14 @@ export function TournamentDetailPage() {
     <div className="space-y-6">
       <Link
         to="/"
-        className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors"
+        className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-[#10131A] transition-colors"
       >
         <ArrowLeft className="w-4 h-4" aria-hidden="true" />
         Back to Lobby
       </Link>
 
       {/* Banner Header */}
-      <section className="relative overflow-hidden rounded-2xl border border-[#242A37] bg-[#11141B]">
+      <section className="relative overflow-hidden rounded-2xl border border-[#222938] bg-[#10131A]">
         {posterUrl ? (
           <div className="relative aspect-video w-full max-h-[420px] overflow-hidden bg-[#0C0E13] border-b border-[#242A37]">
             <img
@@ -317,21 +317,21 @@ export function TournamentDetailPage() {
           </>
         )}
 
-        <div className="relative z-10 p-6 sm:p-8 space-y-5">
-          <div className="text-xs font-medium text-slate-300 flex flex-wrap items-center gap-2">
+        <div className="relative z-10 p-5 sm:p-8 space-y-5">
+          <div className="text-xs font-mono font-semibold text-slate-300 flex flex-wrap items-center gap-2">
             <span>{mapLabel}</span>
             <span aria-hidden="true">·</span>
             <span>{modeLabel}</span>
             <span aria-hidden="true">·</span>
-            <span className="capitalize text-[#C6FF2E]">{tournament.status}</span>
+            <span className="uppercase text-[#C6FF2E]">{tournament.status}</span>
           </div>
 
-          <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-wide text-white">
+          <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-wide text-white leading-none">
             {tournament.title}
           </h1>
 
           <div
-            className={`grid grid-cols-2 ${isArenaDuel ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} gap-4 pt-3 border-t border-[#242A37]/90`}
+            className={`grid grid-cols-2 ${isArenaDuel ? 'sm:grid-cols-3' : 'sm:grid-cols-4'} gap-4 pt-4 border-t border-[#222938]`}
           >
             {isArenaDuel ? (
               <>
@@ -386,11 +386,11 @@ export function TournamentDetailPage() {
         <div className="lg:col-span-7 space-y-6">
           {/* Prize Breakdown & Scoring (BR shows full breakdown + kill/placement points; CS & Lone Wolf show Winning Team Prize only) */}
           {isArenaDuel ? (
-            <section className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5 space-y-3">
+            <section className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 space-y-3">
               <h2 className="font-display text-xl font-bold tracking-wide text-white">
                 Match Prize
               </h2>
-              <div className="divide-y divide-[#1E232E]/80 text-sm">
+              <div className="divide-y divide-[#1D222F] text-sm">
                 <div className="py-2.5 flex items-center justify-between">
                   <span className="text-slate-300">Winning Team Prize</span>
                   <span className="font-mono tabular-nums font-semibold text-[#C6FF2E]">
@@ -411,11 +411,11 @@ export function TournamentDetailPage() {
             </section>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <section className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5 space-y-3">
+              <section className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 space-y-3">
                 <h2 className="font-display text-xl font-bold tracking-wide text-white">
                   Prize Breakdown
                 </h2>
-                <div className="divide-y divide-[#1E232E]/80 text-sm">
+                <div className="divide-y divide-[#1D222F] text-sm">
                   {sortedPrizes.map(([rank, amount]) => (
                     <div key={rank} className="py-2.5 flex items-center justify-between">
                       <span className="text-slate-300">{rank} Place</span>
@@ -433,11 +433,11 @@ export function TournamentDetailPage() {
                 </div>
               </section>
 
-              <section className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5 space-y-3">
+              <section className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 space-y-3">
                 <h2 className="font-display text-xl font-bold tracking-wide text-white">
                   Scoring Table
                 </h2>
-                <div className="divide-y divide-[#1E232E]/80 text-sm">
+                <div className="divide-y divide-[#1D222F] text-sm">
                   <div className="py-2 flex items-center justify-between">
                     <span className="text-slate-300">Each Elimination</span>
                     <span className="font-mono tabular-nums font-semibold text-white">
@@ -458,11 +458,11 @@ export function TournamentDetailPage() {
           )}
 
           {/* Match Schedule & Rules */}
-          <section className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5 space-y-3">
+          <section className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 space-y-3">
             <h2 className="font-display text-xl font-bold tracking-wide text-white">
               Schedule &amp; Rules
             </h2>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300 pb-3 border-b border-[#242A37]/80">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300 pb-3 border-b border-[#1D222F]">
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
                 Start:{' '}
@@ -484,7 +484,7 @@ export function TournamentDetailPage() {
           </section>
 
           {/* Approved Slots Roster */}
-          <section className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5 space-y-4">
+          <section className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-xl font-bold tracking-wide text-white flex items-center gap-2">
                 <Users className="w-5 h-5 text-[#C6FF2E]" aria-hidden="true" />
@@ -500,7 +500,7 @@ export function TournamentDetailPage() {
                 No approved squads yet. Be the first to claim Slot #1.
               </p>
             ) : (
-              <div className="divide-y divide-[#1E232E]/80">
+              <div className="divide-y divide-[#1D222F]">
                 {approvedRegs.map((reg) => (
                   <div
                     key={reg.id}
@@ -523,7 +523,7 @@ export function TournamentDetailPage() {
         </div>
 
         {/* Right Column: Wallet Points Slot Booking */}
-        <aside className="lg:col-span-5 bg-[#11141B] border border-[#242A37] rounded-2xl p-6 space-y-5 lg:sticky lg:top-20">
+        <aside className="lg:col-span-5 bg-[#10131A] border border-[#222938] rounded-2xl p-6 space-y-5 lg:sticky lg:top-20">
           <div className="space-y-1">
             <h2 className="font-display text-2xl font-bold tracking-wide text-white">
               Book Your Slot

@@ -555,16 +555,16 @@ export function MyMatchesPage() {
             type="button"
             onClick={() => setActiveFolder(null)}
             aria-label="Back to My Matches folders"
-            className="w-10 h-10 rounded-xl bg-[#11141B] hover:bg-[#181C25] border border-[#242A37] flex items-center justify-center text-slate-200 shrink-0 transition-colors"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] flex items-center justify-center text-slate-200 shrink-0 transition-colors"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </button>
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white truncate">
               {folderMeta[activeFolder].title}
             </h1>
             <span
-              className={`px-2 py-0.5 rounded-md font-mono text-xs font-bold ${folderMeta[activeFolder].badgeClass}`}
+              className={`px-2 py-0.5 rounded-md font-mono tabular-nums text-xs font-bold ${folderMeta[activeFolder].badgeClass}`}
             >
               {folderMeta[activeFolder].count}
             </span>
@@ -582,7 +582,7 @@ export function MyMatchesPage() {
         </div>
       ) : !activeFolder ? (
         /* 3 Organized Folders: Booked, Upcoming, Complete */
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           {(['booked', 'upcoming', 'complete'] as MatchFolderKey[]).map((folderKey) => {
             const meta = folderMeta[folderKey];
             const FolderIcon = meta.icon;
@@ -591,11 +591,11 @@ export function MyMatchesPage() {
                 key={folderKey}
                 type="button"
                 onClick={() => setActiveFolder(folderKey)}
-                className="group relative text-left bg-[#11141B] hover:bg-[#181C25] border border-[#242A37] hover:border-[#C6FF2E]/70 rounded-2xl p-4 sm:p-5 transition-all flex sm:flex-col items-center sm:items-start justify-between gap-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6FF2E]"
+                className="group relative text-left bg-[#10131A] hover:bg-[#161B25] border border-[#222938] hover:border-[#C6FF2E]/70 rounded-2xl p-4 sm:p-5 transition-colors flex sm:flex-col items-center sm:items-start justify-between gap-4"
               >
                 <div className="flex sm:w-full items-center sm:justify-between gap-3.5 min-w-0">
                   <div
-                    className={`w-11 h-11 rounded-2xl border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${meta.accentClass}`}
+                    className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${meta.accentClass}`}
                   >
                     <FolderIcon className="w-5 h-5" aria-hidden="true" />
                   </div>
@@ -603,7 +603,7 @@ export function MyMatchesPage() {
                     {meta.title}
                   </div>
                   <span
-                    className={`hidden sm:inline-flex min-w-[28px] h-7 px-2.5 rounded-lg font-mono text-xs font-bold items-center justify-center ${meta.badgeClass}`}
+                    className={`hidden sm:inline-flex min-w-[28px] h-7 px-2.5 rounded-lg font-mono tabular-nums text-xs font-bold items-center justify-center ${meta.badgeClass}`}
                   >
                     {meta.count}
                   </span>
@@ -621,7 +621,7 @@ export function MyMatchesPage() {
 
                 <div className="flex sm:hidden items-center gap-2 shrink-0">
                   <span
-                    className={`min-w-[28px] h-7 px-2 rounded-lg font-mono text-xs font-bold inline-flex items-center justify-center ${meta.badgeClass}`}
+                    className={`min-w-[28px] h-7 px-2 rounded-lg font-mono tabular-nums text-xs font-bold inline-flex items-center justify-center ${meta.badgeClass}`}
                   >
                     {meta.count}
                   </span>
@@ -690,14 +690,14 @@ export function MyMatchesPage() {
                 key={reg.id}
                 type="button"
                 onClick={() => setSelectedRegId(reg.id)}
-                className="group w-full text-left bg-[#11141B] hover:bg-[#181C25] border border-[#242A37] hover:border-[#C6FF2E]/70 rounded-2xl overflow-hidden transition-all flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6FF2E]"
+                className="group w-full text-left bg-[#10131A] hover:bg-[#161B25] border border-[#222938] hover:border-[#C6FF2E]/70 rounded-2xl overflow-hidden transition-colors flex flex-col"
               >
                 {/* Compact Header Strip */}
                 <div
                   className={`relative w-full overflow-hidden ${
                     posterUrl
-                      ? 'aspect-video bg-[#0C0E13]'
-                      : `h-28 bg-gradient-to-br ${visual.accentGradient}`
+                      ? 'aspect-video bg-[#0A0C10]'
+                      : `h-32 bg-gradient-to-br ${visual.accentGradient}`
                   }`}
                 >
                   {(posterUrl || visual.imageUrl) && (
@@ -710,7 +710,7 @@ export function MyMatchesPage() {
                       } group-hover:scale-[1.03] transition-transform duration-300`}
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#11141B] via-[#11141B]/45 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#10131A] via-[#10131A]/45 to-transparent" />
                   <div className="absolute inset-x-4 bottom-2.5 flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-slate-100 truncate drop-shadow">
                       {tourney ? `${mapLabel} · ${modeLabel}` : reg.tournamentId} ·{' '}
@@ -741,7 +741,7 @@ export function MyMatchesPage() {
                   </div>
 
                   {/* Match Time & Room Status Row */}
-                  <div className="rounded-xl bg-[#0C0E13] border border-[#1E232E] px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div className="border-t border-[#1D222F] pt-2.5 flex items-center justify-between gap-2 text-xs">
                     {tourney ? (
                       <>
                         <div className="flex items-center gap-1.5 text-slate-300 min-w-0">
@@ -799,13 +799,13 @@ export function MyMatchesPage() {
           aria-labelledby="match-detail-title"
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full sm:max-w-2xl bg-[#11141B] border border-[#242A37] rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto">
+          <div className="w-full sm:max-w-2xl bg-[#10131A] border border-[#222938] rounded-t-2xl sm:rounded-2xl max-h-[92vh] overflow-y-auto">
             {/* Sticky Modal Header */}
-            <div className="sticky top-0 z-10 bg-[#11141B]/95 backdrop-blur border-b border-[#1E232E] px-5 py-4 flex items-center justify-between gap-3">
+            <div className="sticky top-0 z-10 bg-[#10131A]/95 backdrop-blur border-b border-[#1D222F] px-5 py-3.5 flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setSelectedRegId(null)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white"
+                className="inline-flex items-center gap-1.5 min-h-[38px] text-xs font-semibold text-slate-300 hover:text-white"
               >
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back to Matches

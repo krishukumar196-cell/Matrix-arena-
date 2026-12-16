@@ -24,7 +24,6 @@ interface NavItem {
   to: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  matchPrefix?: boolean;
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -50,21 +49,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }, [pendingNavigationPath, navigate, clearPendingNavigation]);
 
   const desktopLinks: NavItem[] = [
-    { to: '/', label: 'Home', icon: Home },
+    { to: '/', label: 'Lobby', icon: Home },
     { to: '/matches', label: 'My Matches', icon: Swords },
-    { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
+    { to: '/leaderboard', label: 'Ranks', icon: Trophy },
     { to: '/wallet', label: 'Wallet', icon: Coins },
     { to: '/payouts', label: 'Payouts', icon: Wallet },
   ];
 
   const isActive = (to: string) => {
     if (to === '/') {
-      return location.pathname === '/' || location.pathname.startsWith('/tournaments/');
+      return (
+        location.pathname === '/' ||
+        location.pathname.startsWith('/browse') ||
+        location.pathname.startsWith('/tournaments/')
+      );
     }
     return location.pathname === to;
   };
 
-  const displayName = profile?.ffIgn || profile?.fullName || 'Matrix Arena';
+  const displayName = profile?.ffIgn || profile?.fullName || 'Player';
   const userAvatarSrc = profile?.avatarDataUrl || user?.photoURL || '';
   const userInitial = (profile?.ffIgn || profile?.fullName || user?.email || 'P')
     .trim()
@@ -80,40 +83,40 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[#07080A] text-slate-100 flex flex-col">
       {/* Desktop Top Navigation Bar — 3-Zone Contract */}
-      <header className="hidden md:block sticky top-0 z-40 bg-[#07080A]/92 backdrop-blur-md border-b border-[#242A37]">
+      <header className="hidden md:block sticky top-0 z-40 bg-[#07080A]/94 backdrop-blur-md border-b border-[#222938]">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
           {/* Zone 1: Brand Wordmark */}
           <Link
             to="/"
-            className="font-display text-2xl font-bold tracking-wide text-white whitespace-nowrap shrink-0 flex items-center gap-2.5"
+            className="font-display text-2xl font-bold tracking-[0.06em] text-white whitespace-nowrap shrink-0 flex items-center gap-2.5"
           >
             <ArenaEmblem size="sm" />
             <span>MATRIX ARENA</span>
           </Link>
 
           {/* Zone 2: Concise single-line navigation links */}
-          <nav aria-label="Primary navigation" className="flex items-center gap-6">
+          <nav aria-label="Primary navigation" className="flex items-center gap-7">
             {desktopLinks.map((item) => {
               const active = isActive(item.to);
               return (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`relative py-5 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
-                    active ? 'text-white' : 'text-slate-400 hover:text-slate-200'
+                  className={`relative py-5 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                    active ? 'text-white' : 'text-slate-400 hover:text-slate-100'
                   }`}
                 >
                   {item.label}
                   {active && (
-                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-[#C6FF2E] to-[#C6FF2E] rounded-full" />
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#C6FF2E]" />
                   )}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Zone 3: Live Wallet Points & Profile / Sign In */}
-          <div className="shrink-0 flex items-center gap-2.5">
+          {/* Zone 3: Account & Wallet Utility Cluster */}
+          <div className="shrink-0 flex items-center gap-2">
             {user ? (
               <>
                 <button
@@ -126,13 +129,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   }
                   className={`relative w-10 h-10 rounded-xl border flex items-center justify-center transition-colors shrink-0 ${
                     notifDrawerOpen || location.pathname === '/notifications'
-                      ? 'bg-[#222938] border-[#C6FF2E]/60 text-[#C6FF2E]'
-                      : 'bg-[#11141B] hover:bg-[#1B202B] border-[#242A37] text-slate-300'
+                      ? 'bg-[#1A202C] border-[#C6FF2E]/70 text-[#C6FF2E]'
+                      : 'bg-[#10131A] hover:bg-[#171C26] border-[#222938] text-slate-300'
                   }`}
                 >
                   <Bell className="w-4 h-4" aria-hidden="true" />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#9BE814] text-[#07080A] text-[10px] font-mono font-bold flex items-center justify-center ring-2 ring-[#07080A]">
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-md bg-[#C6FF2E] text-[#07080A] text-[10px] font-mono font-bold flex items-center justify-center ring-2 ring-[#07080A]">
                       {unreadCount > 9 ? '9+' : unreadCount}
                     </span>
                   )}
@@ -140,10 +143,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <Link
                   to="/wallet"
                   aria-label={`Wallet balance ${formatPoints(balance)} points — Open Wallet`}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold font-mono tabular-nums whitespace-nowrap shrink-0 transition-colors ${
+                  className={`inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border text-xs font-semibold font-mono tabular-nums whitespace-nowrap shrink-0 transition-colors ${
                     location.pathname === '/wallet'
-                      ? 'bg-[#C6FF2E]/15 border-[#C6FF2E]/60 text-[#C6FF2E]'
-                      : 'bg-[#11141B] hover:bg-[#1B202B] border-[#343D50] text-[#C6FF2E]'
+                      ? 'bg-[#C6FF2E]/15 border-[#C6FF2E]/70 text-[#C6FF2E]'
+                      : 'bg-[#10131A] hover:bg-[#171C26] border-[#2C3446] text-[#C6FF2E]'
                   }`}
                 >
                   <Coins className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -152,7 +155,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </Link>
                 <Link
                   to="/profile"
-                  className="inline-flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-xl bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] text-sm font-medium text-slate-100 whitespace-nowrap shrink-0 transition-colors"
+                  className={`inline-flex items-center gap-2 h-10 pl-2 pr-3.5 rounded-xl border text-sm font-medium text-slate-100 whitespace-nowrap shrink-0 transition-colors ${
+                    location.pathname === '/profile'
+                      ? 'bg-[#171C26] border-[#C6FF2E]/60'
+                      : 'bg-[#10131A] hover:bg-[#171C26] border-[#222938]'
+                  }`}
                 >
                   {userAvatarSrc && !headerAvatarFailed ? (
                     <img
@@ -160,23 +167,23 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       alt=""
                       aria-hidden="true"
                       onError={() => setHeaderAvatarFailed(true)}
-                      className="w-6 h-6 rounded-full border border-[#C6FF2E] object-cover shrink-0"
+                      className="w-6 h-6 rounded-lg border border-[#C6FF2E] object-cover shrink-0"
                     />
                   ) : (
                     <span
                       aria-hidden="true"
-                      className="w-6 h-6 rounded-full bg-[#0E1117] border border-[#C6FF2E] text-[11px] font-display font-bold text-[#C6FF2E] flex items-center justify-center shrink-0"
+                      className="w-6 h-6 rounded-lg bg-[#090B0F] border border-[#C6FF2E] text-[11px] font-display font-bold text-[#C6FF2E] flex items-center justify-center shrink-0"
                     >
                       {userInitial}
                     </span>
                   )}
-                  <span className="max-w-[140px] truncate">{displayName}</span>
+                  <span className="max-w-[130px] truncate">{displayName}</span>
                 </Link>
               </>
             ) : (
               <Link
                 to="/auth"
-                className="inline-flex items-center justify-center px-5 py-2 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] text-sm font-bold whitespace-nowrap shrink-0 transition-all"
+                className="inline-flex items-center justify-center h-10 px-5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold whitespace-nowrap shrink-0 transition-all"
               >
                 Sign In
               </Link>
@@ -187,93 +194,93 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Compact Top App Bar (54px) */}
       {!isAssistantMobileShell && (
-        <header className="md:hidden sticky top-0 z-40 h-[54px] bg-[#07080A]/95 backdrop-blur-md border-b border-[#1E232E] px-3.5 flex items-center justify-between gap-2">
-        <Link to={user ? '/profile' : '/'} className="flex items-center gap-2.5 min-w-0">
-          {user ? (
-            <div className="w-9 h-9 rounded-full bg-[#0E1117] border-2 border-[#C6FF2E] shadow-[0_0_14px_rgba(198,255,46,0.28)] overflow-hidden flex items-center justify-center shrink-0">
-              {userAvatarSrc && !headerAvatarFailed ? (
-                <img
-                  src={userAvatarSrc}
-                  alt=""
-                  aria-hidden="true"
-                  onError={() => setHeaderAvatarFailed(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="font-display text-sm font-bold text-[#C6FF2E]"
-                >
-                  {userInitial}
-                </span>
-              )}
-            </div>
-          ) : (
-            <ArenaEmblem size="sm" />
-          )}
-          <div className="min-w-0 leading-tight">
-            <span className="block text-sm font-bold text-white truncate max-w-[110px]">
-              {user ? displayName : 'Matrix Arena'}
-            </span>
-            <span className="block text-[10px] font-semibold tracking-wider text-[#C6FF2E] uppercase">
-              {user ? 'Matrix Arena' : 'Esports Lobby'}
-            </span>
-          </div>
-        </Link>
-
-        <div className="flex items-center gap-1 shrink-0">
-          {user ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setNotifDrawerOpen(true)}
-                aria-label={
-                  unreadCount > 0 ? `Open Notifications (${unreadCount} unread)` : 'Open Notifications'
-                }
-                className={`relative min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center transition-colors ${
-                  notifDrawerOpen || location.pathname === '/notifications'
-                    ? 'bg-[#222938] text-[#C6FF2E]'
-                    : 'text-slate-300 hover:bg-[#11141B]'
-                }`}
-              >
-                <Bell className="w-4 h-4" aria-hidden="true" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#9BE814] text-[#07080A] text-[9px] font-mono font-bold flex items-center justify-center ring-2 ring-[#07080A]">
-                    {unreadCount > 9 ? '9+' : unreadCount}
+        <header className="md:hidden sticky top-0 z-40 h-[54px] bg-[#07080A]/95 backdrop-blur-md border-b border-[#222938] px-3 flex items-center justify-between gap-2">
+          <Link to={user ? '/profile' : '/'} className="flex items-center gap-2.5 min-w-0">
+            {user ? (
+              <div className="w-9 h-9 rounded-xl bg-[#0C0E13] border border-[#C6FF2E] overflow-hidden flex items-center justify-center shrink-0">
+                {userAvatarSrc && !headerAvatarFailed ? (
+                  <img
+                    src={userAvatarSrc}
+                    alt=""
+                    aria-hidden="true"
+                    onError={() => setHeaderAvatarFailed(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="font-display text-sm font-bold text-[#C6FF2E]"
+                  >
+                    {userInitial}
                   </span>
                 )}
-              </button>
+              </div>
+            ) : (
+              <ArenaEmblem size="sm" />
+            )}
+            <div className="min-w-0 leading-tight">
+              <span className="block text-sm font-bold text-white truncate max-w-[116px]">
+                {user ? displayName : 'Matrix Arena'}
+              </span>
+              <span className="block text-[10px] font-semibold tracking-[0.08em] text-[#C6FF2E] uppercase">
+                {user ? 'Matrix Arena' : 'Tournament Hub'}
+              </span>
+            </div>
+          </Link>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {user ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setNotifDrawerOpen(true)}
+                  aria-label={
+                    unreadCount > 0 ? `Open Notifications (${unreadCount} unread)` : 'Open Notifications'
+                  }
+                  className={`relative min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-colors ${
+                    notifDrawerOpen || location.pathname === '/notifications'
+                      ? 'bg-[#1B2230] text-[#C6FF2E]'
+                      : 'text-slate-300 hover:bg-[#10131A]'
+                  }`}
+                >
+                  <Bell className="w-4 h-4" aria-hidden="true" />
+                  {unreadCount > 0 && (
+                    <span className="absolute top-1.5 right-1.5 min-w-[16px] h-[16px] px-1 rounded bg-[#C6FF2E] text-[#07080A] text-[9px] font-mono font-bold flex items-center justify-center ring-2 ring-[#07080A]">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+                <Link
+                  to="/payouts"
+                  aria-label="My Winnings and Payouts"
+                  className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-colors ${
+                    location.pathname === '/payouts'
+                      ? 'bg-[#1B2230] text-[#C6FF2E]'
+                      : 'text-slate-300 hover:bg-[#10131A]'
+                  }`}
+                >
+                  <Award className="w-4 h-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  to="/wallet"
+                  aria-label={`Wallet balance ${formatPoints(balance)} points — Open Wallet`}
+                  className="inline-flex items-center gap-1 min-h-[38px] px-2.5 rounded-xl bg-[#10131A] border border-[#2C3446] text-xs font-semibold font-mono tabular-nums text-[#C6FF2E] whitespace-nowrap shrink-0"
+                >
+                  <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{formatPoints(balance)}</span>
+                  <Plus className="w-3 h-3 text-[#D9FF6E]" aria-hidden="true" />
+                </Link>
+              </>
+            ) : (
               <Link
-                to="/payouts"
-                aria-label="My Winnings and Payouts"
-                className={`min-w-[38px] min-h-[38px] rounded-xl flex items-center justify-center transition-colors ${
-                  location.pathname === '/payouts'
-                    ? 'bg-[#222938] text-[#C6FF2E]'
-                    : 'text-slate-300 hover:bg-[#11141B]'
-                }`}
+                to="/auth"
+                className="inline-flex items-center justify-center min-h-[40px] px-4 rounded-xl bg-[#C6FF2E] text-[#07080A] text-xs font-bold whitespace-nowrap shrink-0"
               >
-                <Award className="w-4 h-4" aria-hidden="true" />
+                Sign In
               </Link>
-              <Link
-                to="/wallet"
-                aria-label={`Wallet balance ${formatPoints(balance)} points — Open Wallet`}
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#11141B] border border-[#343D50] text-xs font-semibold font-mono tabular-nums text-[#C6FF2E] whitespace-nowrap shrink-0"
-              >
-                <Coins className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>{formatPoints(balance)} Pts</span>
-                <Plus className="w-3 h-3 text-[#D9FF6E]" aria-hidden="true" />
-              </Link>
-            </>
-          ) : (
-            <Link
-              to="/auth"
-              className="inline-flex items-center justify-center min-h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] text-xs font-bold whitespace-nowrap shrink-0"
-            >
-              Sign In
-            </Link>
-          )}
-        </div>
-      </header>
+            )}
+          </div>
+        </header>
       )}
 
       {/* Main Content Canvas */}
@@ -288,9 +295,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </main>
 
       {/* Minimal Desktop Footer */}
-      <footer className="hidden md:block border-t border-[#1E232E] bg-[#07080A]">
+      <footer className="hidden md:block border-t border-[#1D222F] bg-[#07080A]">
         <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between text-xs text-slate-500">
-          <span>Matrix Arena</span>
+          <span className="font-display text-sm tracking-wider text-slate-400">MATRIX ARENA</span>
           <div className="flex items-center gap-6">
             <Link to="/leaderboard" className="hover:text-slate-200 transition-colors">
               Ranks
@@ -306,76 +313,76 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {!isAssistantMobileShell && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-[#0B0D11]/96 backdrop-blur-md border-t border-[#242A37] grid grid-cols-5 items-center px-1"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-[#0B0D12]/96 backdrop-blur-md border-t border-[#222938] grid grid-cols-5 items-center px-1"
         >
-        <Link
-          to="/leaderboard"
-          className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            isActive('/leaderboard') ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <Trophy className="w-5 h-5" aria-hidden="true" />
-          <span className="text-[11px] font-medium leading-none whitespace-nowrap">Ranks</span>
-        </Link>
-
-        <Link
-          to="/wallet"
-          className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            isActive('/wallet') ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <Wallet className="w-5 h-5" aria-hidden="true" />
-          <span className="text-[11px] font-medium leading-none whitespace-nowrap">Wallet</span>
-        </Link>
-
-        {/* Center Raised Home Button */}
-        <Link
-          to="/"
-          aria-label="Home Lobby"
-          className="flex flex-col items-center justify-end pb-1.5 -mt-5"
-        >
-          <span
-            className={`w-12 h-12 rounded-full flex items-center justify-center ring-4 ring-[#07080A] transition-transform active:scale-95 ${
-              isActive('/')
-                ? 'bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold shadow-[0_6px_20px_rgba(198,255,46,0.4)]'
-                : 'bg-gradient-to-br from-[#262E3E] to-[#181C25] border border-[#C6FF2E]/50 text-[#C6FF2E]'
+          <Link
+            to="/leaderboard"
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
+              isActive('/leaderboard') ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Home className="w-5 h-5" aria-hidden="true" />
-          </span>
-          <span
-            className={`text-[11px] font-semibold leading-none mt-1 whitespace-nowrap ${
-              isActive('/') ? 'text-[#C6FF2E]' : 'text-slate-300'
+            <Trophy className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[11px] font-medium leading-none whitespace-nowrap">Ranks</span>
+          </Link>
+
+          <Link
+            to="/wallet"
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
+              isActive('/wallet') ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            Home
-          </span>
-        </Link>
+            <Wallet className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[11px] font-medium leading-none whitespace-nowrap">Wallet</span>
+          </Link>
 
-        <Link
-          to="/matches"
-          className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            isActive('/matches') ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <Swords className="w-5 h-5" aria-hidden="true" />
-          <span className="text-[11px] font-medium leading-none whitespace-nowrap">Matches</span>
-        </Link>
+          {/* Center Raised Lobby Button */}
+          <Link
+            to="/"
+            aria-label="Home Lobby"
+            className="flex flex-col items-center justify-end pb-1.5 -mt-5"
+          >
+            <span
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center ring-4 ring-[#07080A] transition-transform active:scale-95 ${
+                isActive('/')
+                  ? 'bg-[#C6FF2E] text-[#07080A] font-bold shadow-[0_6px_20px_rgba(198,255,46,0.35)]'
+                  : 'bg-[#171C26] border border-[#C6FF2E]/50 text-[#C6FF2E]'
+              }`}
+            >
+              <Home className="w-5 h-5" aria-hidden="true" />
+            </span>
+            <span
+              className={`text-[11px] font-semibold leading-none mt-1 whitespace-nowrap ${
+                isActive('/') ? 'text-[#C6FF2E]' : 'text-slate-300'
+              }`}
+            >
+              Lobby
+            </span>
+          </Link>
 
-        <Link
-          to={user ? '/profile' : '/auth'}
-          className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            isActive('/profile') || isActive('/auth')
-              ? 'text-[#C6FF2E]'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <UserCircle2 className="w-5 h-5" aria-hidden="true" />
-          <span className="text-[11px] font-medium leading-none whitespace-nowrap">
-            {user ? 'Profile' : 'Sign In'}
-          </span>
-        </Link>
-      </nav>
+          <Link
+            to="/matches"
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
+              isActive('/matches') ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Swords className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[11px] font-medium leading-none whitespace-nowrap">Matches</span>
+          </Link>
+
+          <Link
+            to={user ? '/profile' : '/auth'}
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
+              isActive('/profile') || isActive('/auth')
+                ? 'text-[#C6FF2E]'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <UserCircle2 className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[11px] font-medium leading-none whitespace-nowrap">
+              {user ? 'Profile' : 'Sign In'}
+            </span>
+          </Link>
+        </nav>
       )}
 
       {/* Live In-App Notification Toast */}
@@ -383,7 +390,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-16 md:top-20 right-3.5 left-3.5 md:left-auto md:w-96 z-50 rounded-2xl bg-[#181C25]/96 backdrop-blur-md border border-[#C6FF2E]/70 shadow-[0_12px_32px_rgba(0,0,0,0.55)] p-3.5 flex items-start gap-3"
+          className="fixed top-16 md:top-20 right-3.5 left-3.5 md:left-auto md:w-96 z-50 rounded-2xl bg-[#141821]/96 backdrop-blur-md border border-[#C6FF2E]/70 shadow-[0_12px_32px_rgba(0,0,0,0.6)] p-3.5 flex items-start gap-3"
         >
           <span className="w-9 h-9 rounded-xl bg-[#C6FF2E]/15 border border-[#C6FF2E]/40 flex items-center justify-center text-[#C6FF2E] shrink-0">
             <Bell className="w-4 h-4" aria-hidden="true" />
@@ -404,7 +411,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             type="button"
             aria-label="Dismiss alert"
             onClick={dismissToast}
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-[#242A37] shrink-0"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-[#222938] shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>

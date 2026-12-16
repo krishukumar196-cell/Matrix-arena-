@@ -5,6 +5,7 @@ import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestor
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   MAP_VISUALS,
+  decodeCustomFolderParam,
   formatInr,
   formatMapLabel,
   formatModeLabel,
@@ -109,9 +110,12 @@ export function TournamentListPage() {
   }, []);
 
   const normalizedCategory = category === 'paid' || category === 'free' ? category : 'all';
-  const normalizedMode = (
-    mode && mode in MODE_LABELS ? mode : 'ALL'
-  ) as BrowseModeKey;
+  const customFolderLabel = decodeCustomFolderParam(mode);
+  const normalizedMode: BrowseModeKey | string = customFolderLabel
+    ? mode!
+    : mode && mode in MODE_LABELS
+      ? mode
+      : 'ALL';
 
   const baseMatches = useMemo(() => {
     return tournaments.filter((t) => {
@@ -157,10 +161,10 @@ export function TournamentListPage() {
       : activeTab === 'completed'
         ? 'COMPLETED MATCHES'
         : 'UPCOMING MATCHES'
-    : MODE_LABELS[normalizedMode] || 'MATCHES';
+    : customFolderLabel || MODE_LABELS[normalizedMode] || 'MATCHES';
 
   const breadcrumb = isContestStatusRoute
-    ? 'MY CONTESTS'
+    ? 'TOURNAMENTS'
     : normalizedCategory === 'paid'
       ? 'PAID MATCHES'
       : normalizedCategory === 'free'
@@ -168,7 +172,7 @@ export function TournamentListPage() {
         : 'ALL MATCHES';
 
   const handleBack = () => {
-    if (isContestStatusRoute || normalizedCategory === 'all') {
+    if (isContestStatusRoute) {
       navigate('/');
     } else {
       navigate(`/browse/${normalizedCategory}`);
@@ -176,26 +180,24 @@ export function TournamentListPage() {
   };
 
   return (
-    <div className="space-y-4">
-      {/* Compact Folder Header */}
+    <div className="space-y-5">
+      {/* Header */}
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={handleBack}
           aria-label="Go back"
-          className="w-10 h-10 rounded-full bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] flex items-center justify-center text-white shrink-0 transition-colors"
+          className="min-w-[44px] min-h-[44px] rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] flex items-center justify-center text-white shrink-0 transition-colors"
         >
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
         <div className="min-w-0">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <h1 className="font-display text-2xl font-bold tracking-wide text-white truncate">
-              {pageTitle}
-            </h1>
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0">
-              {breadcrumb}
-            </span>
+          <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#C6FF2E]">
+            {breadcrumb}
           </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-wide text-white truncate leading-tight">
+            {pageTitle}
+          </h1>
         </div>
       </div>
 
@@ -203,7 +205,7 @@ export function TournamentListPage() {
       <div
         role="tablist"
         aria-label="Match status"
-        className="grid grid-cols-3 border-b border-[#242A37]"
+        className="grid grid-cols-3 border-b border-[#222938]"
       >
         {STATUS_TABS.map((tab) => {
           const active = activeTab === tab.value;
@@ -215,29 +217,27 @@ export function TournamentListPage() {
               role="tab"
               aria-selected={active}
               onClick={() => setActiveTab(tab.value)}
-              className={`relative py-3 text-xs font-bold tracking-wider transition-colors flex items-center justify-center gap-1.5 ${
+              className={`relative min-h-[44px] py-2.5 text-xs font-bold tracking-wider transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 active ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <span>{tab.label}</span>
               <span className="font-mono tabular-nums text-[11px] opacity-80">({count})</span>
-              {active && (
-                <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-[#C6FF2E]" />
-              )}
+              {active && <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#C6FF2E]" />}
             </button>
           );
         })}
       </div>
 
-      {/* Tournament Cards */}
+      {/* Tournament Fixture Cards */}
       {loading ? (
         <div className="py-16 flex justify-center">
           <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading matches" />
         </div>
       ) : visibleTournaments.length === 0 ? (
-        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-8 text-center space-y-2">
+        <div className="rounded-2xl bg-[#10131A] border border-[#222938] p-10 text-center space-y-2">
           <Trophy className="w-8 h-8 text-slate-500 mx-auto" aria-hidden="true" />
-          <p className="text-sm font-medium text-slate-400">No matches available</p>
+          <p className="text-sm font-medium text-slate-400">No matches in this stage</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -255,14 +255,14 @@ export function TournamentListPage() {
               <Link
                 key={tournament.id}
                 to={`/tournaments/${tournament.id}`}
-                className="group flex flex-col rounded-2xl bg-[#11141B] border border-[#242A37] hover:border-[#C6FF2E]/60 overflow-hidden transition-colors"
+                className="group flex flex-col rounded-2xl bg-[#10131A] border border-[#222938] hover:border-[#C6FF2E]/70 overflow-hidden transition-colors"
               >
-                {/* Compact 16:9 Banner / Poster */}
+                {/* Banner / Map Header */}
                 <div
                   className={`relative w-full overflow-hidden ${
                     posterUrl
-                      ? 'aspect-video bg-[#0C0E13]'
-                      : `h-36 bg-gradient-to-br ${visual.accentGradient}`
+                      ? 'aspect-video bg-[#0A0C10]'
+                      : `h-40 bg-gradient-to-br ${visual.accentGradient}`
                   }`}
                 >
                   {(posterUrl || visual.imageUrl) && (
@@ -273,76 +273,82 @@ export function TournamentListPage() {
                       className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
                     />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#11141B] via-[#11141B]/25 to-transparent" />
-                  <div className="absolute top-2.5 right-3">
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#10131A] via-[#10131A]/30 to-[#07080A]/25" />
+
+                  <div className="absolute top-3 right-3">
                     {tournament.status === 'upcoming' ? (
-                      <span className="px-2 py-0.5 rounded bg-[#07080A]/80 border border-[#2E3646] text-[11px] font-mono tabular-nums text-[#C6FF2E]">
+                      <span className="px-2.5 py-1 rounded-lg bg-[#07080A]/85 border border-[#2A3242] text-[11px] font-mono tabular-nums text-[#C6FF2E]">
                         <CountdownTimer targetMs={startMs} pastLabel="Starting" />
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded bg-[#07080A]/80 border border-[#2E3646] text-[11px] font-bold uppercase text-emerald-400">
+                      <span className="px-2.5 py-1 rounded-lg bg-[#07080A]/85 border border-[#2A3242] text-[11px] font-mono font-bold uppercase text-emerald-400">
                         {tournament.status}
                       </span>
                     )}
                   </div>
+
+                  <div className="absolute inset-x-4 bottom-2.5 flex items-center justify-between gap-2 text-[11px] font-mono text-slate-200">
+                    <span className="font-semibold text-[#C6FF2E] truncate">{modeLabel}</span>
+                    <span className="truncate">{mapLabel}</span>
+                  </div>
                 </div>
 
-                {/* Card Body */}
+                {/* Fixture Details */}
                 <div className="p-4 space-y-3.5">
-                  <div>
-                    <h2 className="font-display text-xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors line-clamp-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors line-clamp-1">
                       {tournament.title}
                     </h2>
-                    <div className="text-xs text-slate-400 mt-0.5">
+                    <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0 mt-1">
                       {new Date(startMs).toLocaleString('en-IN', {
                         day: 'numeric',
                         month: 'short',
                         hour: '2-digit',
                         minute: '2-digit',
                       })}
-                    </div>
+                    </span>
                   </div>
 
-                  {/* Metrics Grid */}
+                  {/* Structured 3-Column Hairline Stat Strip */}
                   {isArenaDuel ? (
-                    <div className="grid grid-cols-3 gap-2 py-2.5 border-y border-[#1E232E] text-center">
-                      <div>
-                        <div className="text-[10px] text-slate-400 uppercase">Prize</div>
+                    <div className="grid grid-cols-3 divide-x divide-[#1D222F] py-2.5 border-y border-[#1D222F] text-center">
+                      <div className="px-2">
+                        <div className="text-[10px] font-mono text-slate-400 uppercase">Win Prize</div>
                         <div className="font-mono tabular-nums text-sm font-bold text-[#C6FF2E] mt-0.5">
                           {formatPoints(tournament.prizePool)} Pts
                         </div>
                       </div>
-                      <div>
-                        <div className="text-[10px] text-slate-400 uppercase">Entry</div>
+                      <div className="px-2">
+                        <div className="text-[10px] font-mono text-slate-400 uppercase">Entry</div>
                         <div className="font-mono tabular-nums text-sm font-bold text-white mt-0.5">
                           {tournament.entryFee === 0
                             ? 'FREE'
                             : `${formatPoints(tournament.entryFee)} Pts`}
                         </div>
                       </div>
-                      <div>
-                        <div className="text-[10px] text-slate-400 uppercase">Map</div>
+                      <div className="px-2">
+                        <div className="text-[10px] font-mono text-slate-400 uppercase">Map</div>
                         <div className="text-xs font-semibold text-slate-200 mt-1 truncate">
                           {mapLabel}
                         </div>
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-3 gap-2 py-2.5 border-y border-[#1E232E] text-center">
-                      <div>
-                        <div className="text-[10px] text-slate-400 uppercase">Prize Pool</div>
+                    <div className="grid grid-cols-3 divide-x divide-[#1D222F] py-2.5 border-y border-[#1D222F] text-center">
+                      <div className="px-2">
+                        <div className="text-[10px] font-mono text-slate-400 uppercase">Prize Pool</div>
                         <div className="font-mono tabular-nums text-sm font-bold text-[#C6FF2E] mt-0.5">
                           {formatInr(tournament.prizePool)}
                         </div>
                       </div>
-                      <div>
-                        <div className="text-[10px] text-slate-400 uppercase">Per Kill</div>
+                      <div className="px-2">
+                        <div className="text-[10px] font-mono text-slate-400 uppercase">Per Kill</div>
                         <div className="font-mono tabular-nums text-sm font-bold text-white mt-0.5">
                           {formatInr(tournament.perKillPrize)}
                         </div>
                       </div>
-                      <div>
-                        <div className="text-[10px] text-slate-400 uppercase">Entry</div>
+                      <div className="px-2">
+                        <div className="text-[10px] font-mono text-slate-400 uppercase">Entry</div>
                         <div className="font-mono tabular-nums text-sm font-bold text-white mt-0.5">
                           {tournament.entryFee === 0
                             ? 'FREE'
@@ -352,21 +358,13 @@ export function TournamentListPage() {
                     </div>
                   )}
 
-                  {/* Mode / Map Meta */}
-                  <div className="flex items-center justify-between text-[11px] text-slate-400">
-                    <span className="font-semibold text-slate-300">{modeLabel}</span>
-                    <span>{mapLabel}</span>
-                  </div>
-
-                  {/* Slots Progress + JOIN CTA */}
+                  {/* Slot Progress + Join CTA */}
                   <div className="flex items-center gap-3 pt-0.5">
                     <div className="flex-1 space-y-1.5 min-w-0">
-                      <div className="h-1.5 w-full rounded-full bg-[#1E232E] overflow-hidden">
+                      <div className="h-1.5 w-full rounded-sm bg-[#1A1F2B] overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all ${
-                            slots.isFull
-                              ? 'bg-rose-500'
-                              : 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814]'
+                          className={`h-full rounded-sm transition-all ${
+                            slots.isFull ? 'bg-rose-500' : 'bg-[#C6FF2E]'
                           }`}
                           style={{ width: `${slots.percentage}%` }}
                         />
@@ -382,10 +380,10 @@ export function TournamentListPage() {
                     </div>
 
                     <span
-                      className={`shrink-0 min-w-[76px] h-9 px-4 rounded-xl text-xs font-bold flex items-center justify-center ${
+                      className={`shrink-0 min-w-[84px] min-h-[40px] px-4 rounded-xl text-xs font-bold tracking-wide flex items-center justify-center whitespace-nowrap ${
                         tournament.status === 'upcoming' && !slots.isFull
-                          ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A]'
-                          : 'bg-[#1D2330] text-slate-200 border border-[#31394A]'
+                          ? 'bg-[#C6FF2E] text-[#07080A]'
+                          : 'bg-[#171C26] text-slate-200 border border-[#2C3446]'
                       }`}
                     >
                       {tournament.status === 'completed'

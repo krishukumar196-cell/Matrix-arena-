@@ -111,15 +111,15 @@ export function NotificationsPage() {
         <div className="flex items-center gap-3">
           <Link
             to="/"
-            aria-label="Back to Home"
-            className="w-10 h-10 rounded-full bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] flex items-center justify-center text-slate-200 transition-colors shrink-0"
+            aria-label="Back to Lobby"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] flex items-center justify-center text-slate-200 transition-colors shrink-0"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           </Link>
           <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white flex items-center gap-2">
             <span>Notifications</span>
             {unreadCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-[#9BE814] text-[#07080A] text-xs font-mono font-bold">
+              <span className="px-2 py-0.5 rounded-md bg-[#C6FF2E] text-[#07080A] text-xs font-mono font-bold">
                 {unreadCount}
               </span>
             )}

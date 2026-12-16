@@ -1,0 +1,65 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
+
+export interface MatrixVoicePlugin {
+  requestNotificationPermission(): Promise<{ granted: boolean }>;
+  startVoiceRecognition(options: {
+    lang: string;
+    prompt?: string;
+  }): Promise<{ transcript: string; cancelled?: boolean }>;
+  speak(options: { text: string; lang: string }): Promise<void>;
+  stopSpeaking(): Promise<void>;
+}
+
+const MatrixVoice = registerPlugin<MatrixVoicePlugin>('MatrixVoice');
+
+export function isNativeAndroid(): boolean {
+  try {
+    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  } catch {
+    return false;
+  }
+}
+
+export async function requestNativeAndroidNotificationPermission(): Promise<boolean> {
+  if (!isNativeAndroid()) return false;
+  try {
+    const res = await MatrixVoice.requestNotificationPermission();
+    return Boolean(res?.granted);
+  } catch {
+    return false;
+  }
+}
+
+export async function startNativeAndroidVoiceRecognition(
+  lang: 'hi' | 'en',
+): Promise<{ transcript: string; cancelled?: boolean } | null> {
+  if (!isNativeAndroid()) return null;
+  const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
+  const prompt =
+    lang === 'hi'
+      ? 'Matrix Assistant sun raha hai... boliye'
+      : 'Matrix Assistant is listening... speak now';
+  return MatrixVoice.startVoiceRecognition({ lang: locale, prompt });
+}
+
+export async function speakNativeAndroid(text: string, lang: 'hi' | 'en'): Promise<boolean> {
+  if (!isNativeAndroid()) return false;
+  try {
+    await MatrixVoice.speak({
+      text,
+      lang: lang === 'hi' ? 'hi-IN' : 'en-IN',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function stopNativeAndroidSpeaking(): Promise<void> {
+  if (!isNativeAndroid()) return;
+  try {
+    await MatrixVoice.stopSpeaking();
+  } catch {
+    // Ignore when plugin not present
+  }
+}

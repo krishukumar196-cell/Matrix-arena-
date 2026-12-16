@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   ARENA_ARTWORK,
   HERO_BANNER_IMAGE,
   MAP_VISUALS,
+  encodeCustomFolderParam,
+  extractCustomFolderLabel,
+  formatMapLabel,
+  getTournamentPosterUrl,
   matchesTournamentModeFilter,
   type BrowseModeKey,
 } from '../lib/scoring';
@@ -16,6 +20,15 @@ interface ModeFolderItem {
   key: BrowseModeKey;
   label: string;
   image: string;
+}
+
+interface RenderFolderCard {
+  id: string;
+  param: string;
+  label: string;
+  image: string;
+  count: number;
+  isCustom?: boolean;
 }
 
 const MODE_FOLDERS: ModeFolderItem[] = [
@@ -92,14 +105,57 @@ export function BrowseCategoryPage() {
     });
   }, [tournaments, normalizedCategory]);
 
-  const folderCounts = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const folder of MODE_FOLDERS) {
-      map[folder.key] = categoryMatches.filter((t) =>
+  const folderCards = useMemo<RenderFolderCard[]>(() => {
+    const standardCards: RenderFolderCard[] = MODE_FOLDERS.map((folder) => ({
+      id: folder.key,
+      param: folder.key,
+      label: folder.label,
+      image: folder.image,
+      count: categoryMatches.filter((t) =>
         matchesTournamentModeFilter(t.mode, t.rules, folder.key),
-      ).length;
+      ).length,
+    }));
+
+    // Auto-build custom folders for special Admin Panel tags like [FOLDER: UMP Headshot] or [FORMAT: UMP Headshot]
+    const customMap = new Map<string, { label: string; image: string; count: number }>();
+    for (const t of categoryMatches) {
+      const customLabel = extractCustomFolderLabel(t.rules);
+      if (!customLabel) continue;
+      const key = customLabel.toLowerCase();
+      const existing = customMap.get(key);
+      const poster = getTournamentPosterUrl(t);
+      const mapLabel = formatMapLabel(t.map, t.rules);
+      const fallbackImg =
+        poster ||
+        MAP_VISUALS[mapLabel]?.imageUrl ||
+        MAP_VISUALS[t.map]?.imageUrl ||
+        ARENA_ARTWORK.clashMode;
+
+      if (!existing) {
+        customMap.set(key, {
+          label: customLabel.toUpperCase(),
+          image: fallbackImg,
+          count: 1,
+        });
+      } else {
+        existing.count += 1;
+        if (poster) {
+          existing.image = poster;
+        }
+      }
     }
-    return map;
+
+    const customCards: RenderFolderCard[] = Array.from(customMap.entries()).map(([key, item]) => ({
+      id: `custom:${key}`,
+      param: encodeCustomFolderParam(item.label),
+      label: item.label,
+      image: item.image,
+      count: item.count,
+      isCustom: true,
+    }));
+
+    const [allCard, ...restStandard] = standardCards;
+    return [allCard, ...customCards, ...restStandard];
   }, [categoryMatches]);
 
   const heading =
@@ -111,14 +167,14 @@ export function BrowseCategoryPage() {
 
   return (
     <div className="space-y-5">
-      {/* Compact Folder Top Bar */}
+      {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => navigate('/')}
-            aria-label="Back to Home"
-            className="w-10 h-10 rounded-full bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] flex items-center justify-center text-white shrink-0 transition-colors"
+            aria-label="Back to Lobby"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] flex items-center justify-center text-white shrink-0 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -127,52 +183,60 @@ export function BrowseCategoryPage() {
               {heading}
             </h1>
             <p className="text-xs text-slate-400 font-mono tabular-nums">
-              {categoryMatches.length} {categoryMatches.length === 1 ? 'Lobby' : 'Lobbies'}
+              {categoryMatches.length} {categoryMatches.length === 1 ? 'Lobby' : 'Lobbies'} · Select
+              Mode Folder
             </p>
           </div>
         </div>
       </div>
 
-      {/* 3-Column Visual Mode Folder Grid */}
+      {/* Mode Folders Grid */}
       {loading ? (
         <div className="py-16 flex justify-center">
           <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading folders" />
         </div>
       ) : (
-        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 sm:gap-4">
-          {MODE_FOLDERS.map((folder) => {
-            const count = folderCounts[folder.key] ?? 0;
-            return (
-              <Link
-                key={folder.key}
-                to={`/browse/${normalizedCategory}/${folder.key}`}
-                className="group flex flex-col items-center gap-2 rounded-2xl bg-[#11141B] hover:bg-[#181C25] border border-[#242A37] hover:border-[#C6FF2E]/70 p-3 transition-all"
-              >
-                <div className="relative w-20 h-20 sm:w-24 sm:h-24">
-                  <div className="w-full h-full rounded-full overflow-hidden border-2 border-[#2E3646] group-hover:border-[#C6FF2E] transition-colors bg-[#0C0E13]">
-                    <img
-                      src={folder.image}
-                      alt={folder.label}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
-                    />
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+          {folderCards.map((folder) => (
+            <Link
+              key={folder.id}
+              to={`/browse/${normalizedCategory}/${folder.param}`}
+              className={`group flex flex-col rounded-xl overflow-hidden border transition-colors bg-[#10131A] hover:bg-[#161B25] ${
+                folder.isCustom
+                  ? 'border-[#C6FF2E]/45 hover:border-[#C6FF2E]'
+                  : 'border-[#222938] hover:border-[#C6FF2E]/70'
+              }`}
+            >
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0A0C10]">
+                <img
+                  src={folder.image}
+                  alt={folder.label}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#10131A] via-[#10131A]/20 to-transparent" />
+              </div>
+
+              <div className="p-3 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-display text-base sm:text-lg font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+                    {folder.label}
                   </div>
-                  <span
-                    className={`absolute -top-1 -right-1 min-w-[24px] h-6 px-1.5 rounded-full font-mono tabular-nums text-[11px] font-bold flex items-center justify-center border ${
-                      count > 0
-                        ? 'bg-[#C6FF2E] text-[#07080A] border-[#07080A]'
-                        : 'bg-[#1A1F29] text-slate-400 border-[#2E3646]'
+                  <div
+                    className={`font-mono tabular-nums text-[11px] font-semibold ${
+                      folder.count > 0 ? 'text-[#C6FF2E]' : 'text-slate-500'
                     }`}
                   >
-                    {count}
-                  </span>
+                    {folder.count} {folder.count === 1 ? 'Lobby' : 'Lobbies'}
+                  </div>
                 </div>
-                <span className="font-display text-sm sm:text-base font-bold tracking-wide text-white text-center leading-tight group-hover:text-[#C6FF2E] transition-colors">
-                  {folder.label}
-                </span>
-              </Link>
-            );
-          })}
+                <ChevronRight
+                  className="w-4 h-4 text-slate-500 group-hover:text-[#C6FF2E] shrink-0 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </div>
+            </Link>
+          ))}
         </div>
       )}
     </div>

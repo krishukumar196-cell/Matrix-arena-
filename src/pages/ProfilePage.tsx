@@ -183,8 +183,8 @@ export function ProfilePage() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <div className="bg-[#11141B] border border-[#242A37] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-2xl mx-auto space-y-5">
+      <div className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
           <div className="relative shrink-0">
             <input
@@ -200,7 +200,7 @@ export function ProfilePage() {
               disabled={avatarBusy}
               onClick={() => avatarInputRef.current?.click()}
               aria-label="Change profile picture"
-              className="group relative w-18 h-18 rounded-full bg-[#0E1117] border-2 border-[#C6FF2E] shadow-[0_0_22px_rgba(198,255,46,0.28)] flex items-center justify-center overflow-hidden disabled:opacity-60"
+              className="group relative w-18 h-18 rounded-2xl bg-[#0C0E13] border-2 border-[#C6FF2E] shadow-[0_0_20px_rgba(198,255,46,0.22)] flex items-center justify-center overflow-hidden disabled:opacity-60"
             >
               {activeAvatarSrc && !avatarImgFailed ? (
                 <img
@@ -225,7 +225,7 @@ export function ProfilePage() {
               disabled={avatarBusy}
               onClick={() => avatarInputRef.current?.click()}
               aria-label="Pick profile photo from gallery"
-              className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#C6FF2E] hover:brightness-110 text-[#07080A] border-2 border-[#11141B] flex items-center justify-center shadow-md transition-transform active:scale-95 disabled:opacity-60"
+              className="absolute -bottom-1 -right-1 w-7 h-7 rounded-lg bg-[#C6FF2E] hover:brightness-110 text-[#07080A] border-2 border-[#10131A] flex items-center justify-center shadow-md transition-transform active:scale-95 disabled:opacity-60"
             >
               {avatarBusy ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -239,7 +239,7 @@ export function ProfilePage() {
               {profile?.ffIgn || profile?.fullName || 'Player'}
             </h1>
             <p className="text-xs text-slate-400 mt-0.5 truncate">{user.email}</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 disabled={avatarBusy}
@@ -270,7 +270,7 @@ export function ProfilePage() {
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-[#0C0E13] hover:bg-rose-950/60 border border-[#2E3646] hover:border-rose-800/70 text-sm font-medium text-slate-300 hover:text-[#E3FF8A] transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#0A0C10] hover:bg-rose-950/60 border border-[#2A3242] hover:border-rose-800/70 text-sm font-medium text-slate-300 hover:text-[#E3FF8A] transition-colors"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
             Sign Out
@@ -279,7 +279,7 @@ export function ProfilePage() {
       </div>
 
       {/* Live Wallet Points Banner */}
-      <div className="bg-[#11141B] border border-[#242A37] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#10131A] border border-[#222938] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#C6FF2E]/10 border border-[#C6FF2E]/30 flex items-center justify-center shrink-0">
             <Coins className="w-5 h-5 text-[#C6FF2E]" aria-hidden="true" />
@@ -317,7 +317,7 @@ export function ProfilePage() {
       <form
         onSubmit={handleSave}
         noValidate
-        className="bg-[#11141B] border border-[#242A37] rounded-2xl p-6 space-y-5"
+        className="bg-[#10131A] border border-[#222938] rounded-2xl p-6 space-y-5"
       >
         <div className="space-y-1.5">
           <label htmlFor="profile-fullname" className="block text-sm font-medium text-slate-200">
@@ -430,10 +430,10 @@ export function ProfilePage() {
       {/* Compact Notifications Shortcut */}
       <Link
         to="/notifications"
-        className="bg-[#11141B] border border-[#242A37] hover:border-[#C6FF2E]/50 rounded-2xl px-4 py-3 flex items-center justify-between gap-2.5 transition-colors group"
+        className="bg-[#10131A] border border-[#222938] hover:border-[#C6FF2E]/50 rounded-2xl px-4 py-3.5 flex items-center justify-between gap-2.5 transition-colors group"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-full bg-[#1F2532] border border-[#3B465B] flex items-center justify-center text-[#C6FF2E] shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#171C26] border border-[#2C3446] flex items-center justify-center text-[#C6FF2E] shrink-0">
             <Bell className="w-4 h-4" aria-hidden="true" />
           </div>
           <span className="text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
@@ -442,7 +442,7 @@ export function ProfilePage() {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {unreadCount > 0 && (
-            <span className="px-2 py-0.5 rounded-full bg-[#9BE814] text-[#07080A] text-[11px] font-mono font-bold">
+            <span className="px-2 py-0.5 rounded-md bg-[#C6FF2E] text-[#07080A] text-[11px] font-mono font-bold">
               {unreadCount}
             </span>
           )}
@@ -451,13 +451,13 @@ export function ProfilePage() {
       </Link>
 
       {/* Compact Matrix Assistant Shortcut */}
-      <div className="bg-[#11141B] border border-[#242A37] hover:border-[#C6FF2E]/50 rounded-2xl px-4 py-3 flex items-center justify-between gap-2.5 transition-colors">
+      <div className="bg-[#10131A] border border-[#222938] hover:border-[#C6FF2E]/50 rounded-2xl px-4 py-3.5 flex items-center justify-between gap-2.5 transition-colors">
         <Link
           to="/assistant"
           state={{ from: '/profile' }}
           className="flex-1 min-w-0 flex items-center gap-3 py-0.5 group"
         >
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] flex items-center justify-center text-[#07080A] font-bold shadow-[0_4px_12px_rgba(198,255,46,0.28)] shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#C6FF2E] flex items-center justify-center text-[#07080A] font-bold shrink-0">
             <Bot className="w-4 h-4" aria-hidden="true" />
           </div>
           <span className="text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
@@ -470,7 +470,7 @@ export function ProfilePage() {
             to="/assistant?voice=1"
             state={{ from: '/profile' }}
             aria-label="Open Matrix Assistant with Voice Mic"
-            className="w-9 h-9 rounded-full bg-[#1F2532] hover:bg-[#262E3E] border border-[#3B465B] flex items-center justify-center text-[#C6FF2E] transition-colors"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#171C26] hover:bg-[#212836] border border-[#2C3446] flex items-center justify-center text-[#C6FF2E] transition-colors"
           >
             <Mic className="w-4 h-4" aria-hidden="true" />
           </Link>
@@ -478,7 +478,7 @@ export function ProfilePage() {
             to="/assistant"
             state={{ from: '/profile' }}
             aria-label="Open Matrix Assistant"
-            className="w-8 h-9 rounded-full flex items-center justify-center text-slate-400 hover:text-white transition-colors"
+            className="min-w-[40px] min-h-[44px] rounded-xl flex items-center justify-center text-slate-400 hover:text-white transition-colors"
           >
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </Link>

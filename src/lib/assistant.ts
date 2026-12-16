@@ -133,9 +133,23 @@ function buildCombinedTransactions(
   });
 }
 
-function detectIntent(
-  rawQuery: string,
-): QuickPromptId | 'how_to_app' | 'unknown' {
+type AssistantIntent =
+  | QuickPromptId
+  | 'how_to_app'
+  | 'greeting'
+  | 'how_are_you'
+  | 'identity'
+  | 'thanks'
+  | 'goodbye'
+  | 'profile_info'
+  | 'room_id'
+  | 'add_money_guide'
+  | 'ff_tips'
+  | 'notifications_help'
+  | 'support'
+  | 'unknown';
+
+function detectIntent(rawQuery: string): AssistantIntent {
   const q = rawQuery.toLowerCase().trim();
   if (!q) return 'unknown';
 
@@ -144,7 +158,7 @@ function detectIntent(
     q.includes('pending topup') ||
     q.includes('pending deposit') ||
     q.includes('topup pending') ||
-    q.includes('add point') && q.includes('pending') ||
+    (q.includes('add point') && q.includes('pending')) ||
     q.includes('deposit status') ||
     q.includes('utr pending')
   ) {
@@ -156,7 +170,8 @@ function detectIntent(
     q.includes('history') ||
     q.includes('last 5') ||
     q.includes('passbook') ||
-    q.includes('ledger')
+    q.includes('ledger') ||
+    q.includes('statement')
   ) {
     return 'transactions';
   }
@@ -166,18 +181,29 @@ function detectIntent(
     q.includes('payout status') ||
     q.includes('nikal') ||
     q.includes('cashout') ||
-    q.includes('paisa aaya')
+    q.includes('paisa aaya') ||
+    q.includes('paise nikal')
   ) {
     return 'withdraw_status';
   }
 
   if (
     q.includes('balance') ||
-    q.includes('kitna') && (q.includes('point') || q.includes('coin') || q.includes('paisa') || q.includes('bal')) ||
+    (q.includes('kitna') &&
+      (q.includes('point') || q.includes('coin') || q.includes('paisa') || q.includes('paise') || q.includes('bal'))) ||
     q.includes('my points') ||
-    q.includes('wallet bal')
+    q.includes('wallet bal') ||
+    q.includes('mere paas kitne') ||
+    q.includes('wallet me kitna')
   ) {
     return 'balance';
+  }
+
+  if (
+    (q.includes('room') && (q.includes('id') || q.includes('pass') || q.includes('password') || q.includes('kahan') || q.includes('kab'))) ||
+    q.includes('custom room')
+  ) {
+    return 'room_id';
   }
 
   if (
@@ -198,7 +224,9 @@ function detectIntent(
     q.includes('jeeta') ||
     q.includes('kill') ||
     q.includes('rank') ||
-    q.includes('earned')
+    q.includes('earned') ||
+    q.includes('booyah') ||
+    q.includes('leaderboard')
   ) {
     return 'winnings';
   }
@@ -211,6 +239,69 @@ function detectIntent(
   }
 
   if (
+    q.includes('add money') ||
+    q.includes('add point') ||
+    q.includes('paise kaise dale') ||
+    q.includes('paisa kaise') ||
+    q.includes('deposit kaise') ||
+    q.includes('recharge') ||
+    q.includes('qr code')
+  ) {
+    return 'add_money_guide';
+  }
+
+  if (
+    q.includes('headshot') ||
+    q.includes('sensitivity') ||
+    q.includes('one tap') ||
+    q.includes('onetap') ||
+    q.includes('dpi') ||
+    q.includes('gloo wall') ||
+    q.includes('best gun') ||
+    q.includes('gun combo') ||
+    q.includes('character skill') ||
+    q.includes('lag') ||
+    q.includes('ping') ||
+    q.includes('free fire tip') ||
+    q.includes('pro player') ||
+    q.includes('tips')
+  ) {
+    return 'ff_tips';
+  }
+
+  if (
+    q.includes('notification') ||
+    q.includes('alert') ||
+    q.includes('lock screen')
+  ) {
+    return 'notifications_help';
+  }
+
+  if (
+    q.includes('mera naam') ||
+    q.includes('my name') ||
+    q.includes('profile') ||
+    q.includes('photo') ||
+    q.includes('avatar') ||
+    q.includes('ign') ||
+    q.includes('meri id')
+  ) {
+    return 'profile_info';
+  }
+
+  if (
+    q.includes('problem') ||
+    q.includes('issue') ||
+    q.includes('complaint') ||
+    q.includes('refund') ||
+    q.includes('admin') ||
+    q.includes('support') ||
+    q.includes('contact')
+  ) {
+    return 'support';
+  }
+
+  if (
     q.includes('how') ||
     q.includes('kaise') ||
     q.includes('help') ||
@@ -219,7 +310,54 @@ function detectIntent(
     q.includes('app') ||
     q.includes('join')
   ) {
+    if (
+      q.includes('kaise ho') ||
+      q.includes('how are you') ||
+      q.includes('kya haal') ||
+      q.includes('kya hal') ||
+      q.includes('sab badhiya')
+    ) {
+      return 'how_are_you';
+    }
     return 'how_to_app';
+  }
+
+  if (
+    q.includes('kaun ho') ||
+    q.includes('kon ho') ||
+    q.includes('who are you') ||
+    q.includes('tumhara naam') ||
+    q.includes('your name') ||
+    q.includes('what can you do') ||
+    q.includes('kya kar sakte')
+  ) {
+    return 'identity';
+  }
+
+  if (
+    q.includes('thank') ||
+    q.includes('shukriya') ||
+    q.includes('dhanyawad') ||
+    q.includes('thx')
+  ) {
+    return 'thanks';
+  }
+
+  if (
+    q.includes('bye') ||
+    q.includes('good night') ||
+    q.includes('alvida') ||
+    q.includes('baad me')
+  ) {
+    return 'goodbye';
+  }
+
+  if (
+    /^(hi|hii+|hey|hello|helo|namaste|namaskar|salam|yo|bhai|bro|good morning|good afternoon|good evening|hlo|ok|okay|accha|acha|nice|mast|haan|ha)\b/.test(
+      q,
+    )
+  ) {
+    return 'greeting';
   }
 
   return 'unknown';
@@ -231,6 +369,67 @@ export function generateAssistantReply(
   lang: AssistantLanguage,
 ): string {
   const intent = detectIntent(rawQuery);
+  const name = snapshot.playerName?.trim() || 'Player';
+
+  if (intent === 'greeting') {
+    return lang === 'en'
+      ? `Hey ${name}! I am ready to help. Ask me about your wallet balance, booked matches, room IDs, withdrawals, or Free Fire MAX tips!`
+      : `Namaste ${name}! Bataiye main aapki kya madad kar sakta hu? Apna balance, booked matches, Room ID, withdraw ya Free Fire tips kuch bhi poochiye!`;
+  }
+
+  if (intent === 'how_are_you') {
+    return lang === 'en'
+      ? `I am doing great, ${name}! Always ready for your next Booyah. How can I help you today?`
+      : `Main ekdam badhiya hu ${name}! Aap batao, aaj kaunsa match khelna hai ya kya check karna hai?`;
+  }
+
+  if (intent === 'identity') {
+    return lang === 'en'
+      ? `I am Matrix Assistant, your personal Matrix Arena voice & chat guide. I can check your live wallet balance, transactions, booked matches, room ID unlock time, withdrawals, prizes, and share Free Fire MAX tips.`
+      : `Main Matrix Assistant hu — aapka Matrix Arena voice aur chat assistant! Main aapka live wallet balance, transactions, booked matches, Room ID timing, withdraw status, prizes aur Free Fire tips bata sakta hu.`;
+  }
+
+  if (intent === 'thanks') {
+    return lang === 'en'
+      ? `You're welcome, ${name}! Good luck in your matches — go get that Booyah!`
+      : `Welcome ${name}! Best of luck matches ke liye — Booyah maarke aao!`;
+  }
+
+  if (intent === 'goodbye') {
+    return lang === 'en'
+      ? `Bye ${name}! Tap the Mic anytime whenever you need me.`
+      : `Bye ${name}! Jab bhi zaroorat ho, Mic par tap karke bula lena.`;
+  }
+
+  if (intent === 'add_money_guide') {
+    return lang === 'en'
+      ? 'To add points: open Wallet → Add Points → choose amount → pay via UPI QR → enter your 12-digit UTR number and submit. Points are credited right after admin verification.'
+      : 'Points add karne ke liye Wallet → Add Points kholein → amount select karein → UPI QR scan karke payment karein → apna 12-digit UTR number dal kar submit kar dein. Admin verify karte hi points wallet me aa jayenge.';
+  }
+
+  if (intent === 'room_id') {
+    return lang === 'en'
+      ? 'Room ID and Password unlock automatically inside My Matches → Booked or Upcoming 15 minutes before match start time. Make sure your slot is booked before the match starts!'
+      : 'Room ID aur Password match start hone se 15 minute pehle My Matches → Booked ya Upcoming folder me automatically dikh jata hai. Bas match join karke ready rahiye!';
+  }
+
+  if (intent === 'ff_tips') {
+    return lang === 'en'
+      ? 'Free Fire MAX Pro Tips: Keep General sensitivity at 95–100 and Red Dot at 85–90 for smooth one-tap headshots. In Clash Squad, pair M1887 or MP40 with Orion/Tatsuya + Kelly + Hayato, place fast crouch gloo walls, and play with Squad voice comms!'
+      : 'Free Fire MAX Pro Tips: Smooth headshot ke liye General sensitivity 95–100 aur Red Dot 85–90 rakhein. Clash Squad me M1887 ya MP40 ke saath Tatsuya/Orion + Kelly + Hayato skill combo best rehta hai, aur fast crouch gloo wall practice karein!';
+  }
+
+  if (intent === 'notifications_help') {
+    return lang === 'en'
+      ? 'Open the Bell icon on the top bar to see all Room ID alerts, wallet updates, and admin announcements. Keep Notification permission Allowed in phone settings so lock-screen alerts arrive on time.'
+      : 'Upar Bell icon par tap karke saare Room ID, wallet aur admin alerts dekh sakte hain. Phone settings me Matrix Arena ki Notification permission Allow rakhein taaki lock screen par bhi alert aaye.';
+  }
+
+  if (intent === 'support') {
+    return lang === 'en'
+      ? 'If you have a payment, UTR, withdrawal, or match result issue, double-check your UTR/screenshot in Wallet or My Matches, and check Notifications for any admin note on your request.'
+      : 'Agar payment, UTR, withdraw ya match result me koi dikkat hai, to Wallet ya My Matches me apna status aur admin note check karein. Pending requests admin panel se turant verify hoti hain.';
+  }
 
   if (intent === 'how_to_app') {
     if (lang === 'en') {
@@ -255,6 +454,12 @@ export function generateAssistantReply(
     return lang === 'en'
       ? 'Please sign in first so I can read your wallet balance, transactions, matches, and withdrawal status.'
       : 'Apna balance, transactions, matches aur withdraw status dekhne ke liye pehle Sign In karein.';
+  }
+
+  if (intent === 'profile_info') {
+    return lang === 'en'
+      ? `You are signed in as ${name}${snapshot.ffIgn ? ` (Free Fire IGN: ${snapshot.ffIgn})` : ''}. You can update your custom profile photo, IGN, UID, and payout UPI anytime from the Profile tab.`
+      : `Aap ${name}${snapshot.ffIgn ? ` (IGN: ${snapshot.ffIgn})` : ''} ke naam se logged in hain. Profile page se aap apni marzi ki profile photo, IGN, UID aur UPI kabhi bhi update kar sakte hain.`;
   }
 
   if (intent === 'balance') {
@@ -437,9 +642,10 @@ export function generateAssistantReply(
     return [header, ...lines].join('\n');
   }
 
+  const activeCount = snapshot.registrations.filter((r) => r.paymentStatus !== 'rejected').length;
   return lang === 'en'
-    ? 'I can only read and answer questions about your own Wallet Balance, Last 5 Transactions, Upcoming Matches, Withdraw Status, Prizes & Winnings, Pending Top-ups, or How Matrix Arena works. Try tapping one of the quick buttons above!'
-    : 'Main sirf aapka Wallet Balance, Last 5 Transactions, Upcoming Matches, Withdraw Status, Prizes & Winnings, Pending Add Money aur App guide bata sakta hu. Upar diye quick buttons par tap karein ya apna sawal clearly likhein!';
+    ? `I heard "${rawQuery}". Right now your Wallet has ${formatPoints(snapshot.balance)} Pts and ${activeCount} booked match(es). Ask me about your balance, transactions, upcoming matches, room ID, withdraw status, prizes, or Free Fire MAX tips!`
+    : `Maine suna: "${rawQuery}". Abhi aapke wallet me ${formatPoints(snapshot.balance)} Pts aur ${activeCount} booked match hain. Aap mujhse balance, transactions, upcoming matches, Room ID, withdraw status, prizes ya Free Fire MAX tips kuch bhi pooch sakte hain!`;
 }
 
 export function buildAssistantContextSummary(snapshot: AssistantDataSnapshot): string {

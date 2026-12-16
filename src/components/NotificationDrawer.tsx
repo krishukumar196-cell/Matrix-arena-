@@ -98,7 +98,7 @@ export function NotificationDrawer({ open, onClose }: NotificationDrawerProps) {
               <div className="font-display text-xl font-bold text-white flex items-center gap-2">
                 <span>Notifications</span>
                 {unreadCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-[#9BE814] text-[#07080A] text-[10px] font-mono font-bold">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[#C6FF2E] text-[#07080A] text-[10px] font-mono font-bold">
                     {unreadCount}
                   </span>
                 )}

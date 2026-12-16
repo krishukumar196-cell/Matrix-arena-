@@ -169,7 +169,7 @@ export function LeaderboardPage() {
         <div
           role="tablist"
           aria-label="Ranking view"
-          className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#11141B] border border-[#242A37] w-full sm:w-auto"
+          className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#10131A] border border-[#222938] w-full sm:w-auto"
         >
           <button
             type="button"
@@ -178,7 +178,7 @@ export function LeaderboardPage() {
             onClick={() => setView('overall')}
             className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               view === 'overall'
-                ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
+                ? 'bg-[#C6FF2E] text-[#07080A] font-bold'
                 : 'text-slate-400 hover:text-slate-100'
             }`}
           >
@@ -191,7 +191,7 @@ export function LeaderboardPage() {
             onClick={() => setView('tournament')}
             className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               view === 'tournament'
-                ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
+                ? 'bg-[#C6FF2E] text-[#07080A] font-bold'
                 : 'text-slate-400 hover:text-slate-100'
             }`}
           >
@@ -216,7 +216,7 @@ export function LeaderboardPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search player IGN or team..."
-            className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#11141B] border border-[#242A37] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500"
+            className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#10131A] border border-[#222938] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500"
           />
         </div>
 
@@ -229,7 +229,7 @@ export function LeaderboardPage() {
               id="leaderboard-tournament"
               value={selectedId}
               onChange={(e) => setSelectedId(e.target.value)}
-              className="w-full h-11 px-3.5 rounded-xl bg-[#11141B] border border-[#242A37] focus:border-[#C6FF2E] focus:outline-none text-sm text-white"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#10131A] border border-[#222938] focus:border-[#C6FF2E] focus:outline-none text-sm text-white"
             >
               {tournaments.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -245,22 +245,24 @@ export function LeaderboardPage() {
       {view === 'overall' ? (
         <>
           {!loadingOverall && overallTopThree.length >= 3 && !searchQuery.trim() && (
-            <div className="grid grid-cols-3 gap-3 sm:gap-4">
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-4 items-end pt-2">
               {overallTopThree.map((entry, idx) => {
                 const rank = idx + 1;
                 const isMe = Boolean(user && entry.userId === user.uid);
+                const podiumOrder =
+                  rank === 1 ? 'order-2 sm:-mt-2' : rank === 2 ? 'order-1' : 'order-3';
                 const ringStyle =
                   rank === 1
-                    ? 'border-[#C6FF2E] bg-gradient-to-b from-[#1B2213] to-[#11141B]'
+                    ? 'border-[#C6FF2E] bg-gradient-to-b from-[#1A2112] to-[#10131A]'
                     : rank === 2
-                      ? 'border-slate-400/50 bg-[#11141B]'
-                      : 'border-amber-500/45 bg-[#11141B]';
+                      ? 'border-slate-400/50 bg-[#10131A]'
+                      : 'border-amber-500/45 bg-[#10131A]';
                 return (
                   <div
                     key={entry.key}
-                    className={`rounded-2xl border p-3.5 sm:p-5 text-center space-y-2 ${ringStyle}`}
+                    className={`rounded-2xl border p-3 sm:p-5 text-center space-y-2 ${podiumOrder} ${ringStyle}`}
                   >
-                    <div className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#0C0E13] border border-[#2E3646] mx-auto">
+                    <div className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#0A0C10] border border-[#2A3242] mx-auto">
                       <Crown
                         className={`w-4 h-4 ${
                           rank === 1
@@ -294,7 +296,7 @@ export function LeaderboardPage() {
             </div>
           )}
 
-          <div className="bg-[#11141B] border border-[#242A37] rounded-3xl overflow-hidden">
+          <div className="bg-[#10131A] border border-[#222938] rounded-2xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[#202632] flex items-center justify-between gap-3">
               <h2 className="font-display text-xl font-bold tracking-wide text-white">
                 Overall Points
@@ -401,21 +403,23 @@ export function LeaderboardPage() {
             !loadingTournamentResults &&
             tournamentTopThree.length >= 3 &&
             !searchQuery.trim() && (
-              <div className="grid grid-cols-3 gap-3 sm:gap-4">
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-4 items-end pt-2">
                 {tournamentTopThree.map((entry, idx) => {
                   const rank = idx + 1;
+                  const podiumOrder =
+                    rank === 1 ? 'order-2 sm:-mt-2' : rank === 2 ? 'order-1' : 'order-3';
                   const ringStyle =
                     rank === 1
-                      ? 'border-[#C6FF2E] bg-gradient-to-b from-[#1B2213] to-[#11141B]'
+                      ? 'border-[#C6FF2E] bg-gradient-to-b from-[#1A2112] to-[#10131A]'
                       : rank === 2
-                        ? 'border-slate-400/50 bg-[#11141B]'
-                        : 'border-amber-500/45 bg-[#11141B]';
+                        ? 'border-slate-400/50 bg-[#10131A]'
+                        : 'border-amber-500/45 bg-[#10131A]';
                   return (
                     <div
                       key={entry.id}
-                      className={`rounded-2xl border p-3.5 sm:p-5 text-center space-y-2 ${ringStyle}`}
+                      className={`rounded-2xl border p-3 sm:p-5 text-center space-y-2 ${podiumOrder} ${ringStyle}`}
                     >
-                      <div className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#0C0E13] border border-[#2E3646] mx-auto">
+                      <div className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#0A0C10] border border-[#2A3242] mx-auto">
                         <Crown
                           className={`w-4 h-4 ${
                             rank === 1
@@ -449,12 +453,12 @@ export function LeaderboardPage() {
               />
             </div>
           ) : tournaments.length === 0 ? (
-            <div className="rounded-3xl bg-[#11141B] border border-[#242A37] p-8 text-center space-y-2">
+            <div className="rounded-2xl bg-[#10131A] border border-[#222938] p-8 text-center space-y-2">
               <Trophy className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
               <p className="text-sm font-medium text-slate-400">No tournaments yet</p>
             </div>
           ) : (
-            <div className="bg-[#11141B] border border-[#242A37] rounded-3xl overflow-hidden">
+            <div className="bg-[#10131A] border border-[#222938] rounded-2xl overflow-hidden">
               {selectedTournament && (
                 <div className="px-5 py-4 border-b border-[#202632] flex flex-wrap items-center justify-between gap-3">
                   <div>

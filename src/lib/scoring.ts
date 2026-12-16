@@ -77,25 +77,80 @@ export const ARENA_ARTWORK = {
 export interface ParsedTournamentRuleMeta {
   formatLabel: string | null;
   mapLabel: string | null;
+  folderLabel: string | null;
   cleanRules: string;
 }
 
 const RULE_META_REGEX = /^\s*\[FORMAT:\s*([^|\]]+?)(?:\s*\|\s*MAP:\s*([^\]]+?))?\]\s*/i;
+const FOLDER_TAG_REGEX = /\[FOLDER:\s*([^\]]+?)\]/i;
+
+const STANDARD_FORMAT_LABELS = new Set([
+  'br solo',
+  'br duo',
+  'br squad',
+  'cs 1v1',
+  'cs 2v2',
+  'cs squad',
+  'cs squad (4v4)',
+  'clash squad',
+  'clash squad 1v1',
+  'clash squad 2v2',
+  'clash squad 4v4',
+  'lone wolf',
+  'lone wolf 1v1',
+  'lone wolf 2v2',
+  'lw 1v1',
+  'lw 2v2',
+]);
 
 export function parseTournamentRuleMeta(rules?: string | null): ParsedTournamentRuleMeta {
   const raw = String(rules ?? '');
-  const match = raw.match(RULE_META_REGEX);
+  const folderMatch = raw.match(FOLDER_TAG_REGEX);
+  const explicitFolder = folderMatch?.[1]?.trim() || null;
+  const withoutFolder = folderMatch ? raw.replace(FOLDER_TAG_REGEX, '').trim() : raw;
+
+  const match = withoutFolder.match(RULE_META_REGEX);
   if (!match) {
     return {
       formatLabel: null,
       mapLabel: null,
-      cleanRules: raw.trim(),
+      folderLabel: explicitFolder,
+      cleanRules: withoutFolder.trim(),
     };
   }
   const formatLabel = match[1]?.trim() || null;
   const mapLabel = match[2]?.trim() || null;
-  const cleanRules = raw.slice(match[0].length).trim();
-  return { formatLabel, mapLabel, cleanRules };
+  const cleanRules = withoutFolder.slice(match[0].length).trim();
+  const formatAsFolder =
+    formatLabel && !STANDARD_FORMAT_LABELS.has(formatLabel.toLowerCase()) ? formatLabel : null;
+
+  return {
+    formatLabel,
+    mapLabel,
+    folderLabel: explicitFolder || formatAsFolder,
+    cleanRules,
+  };
+}
+
+export function extractCustomFolderLabel(rules?: string | null): string | null {
+  return parseTournamentRuleMeta(rules).folderLabel;
+}
+
+export const CUSTOM_FOLDER_PREFIX = 'FOLDER__';
+
+export function encodeCustomFolderParam(folderLabel: string): string {
+  return `${CUSTOM_FOLDER_PREFIX}${encodeURIComponent(folderLabel.trim().toUpperCase())}`;
+}
+
+export function decodeCustomFolderParam(modeParam?: string | null): string | null {
+  if (!modeParam || !modeParam.startsWith(CUSTOM_FOLDER_PREFIX)) return null;
+  const encoded = modeParam.slice(CUSTOM_FOLDER_PREFIX.length);
+  if (!encoded) return null;
+  try {
+    return decodeURIComponent(encoded).trim();
+  } catch {
+    return encoded.trim();
+  }
 }
 
 export function getTournamentPosterUrl(tournament: {
@@ -146,8 +201,14 @@ export type BrowseModeKey =
 export function matchesTournamentModeFilter(
   mode: TournamentMode,
   rules: string | null | undefined,
-  filterKey: BrowseModeKey,
+  filterKey: BrowseModeKey | string,
 ): boolean {
+  const customFolder = decodeCustomFolderParam(filterKey);
+  if (customFolder) {
+    const docFolder = extractCustomFolderLabel(rules);
+    return Boolean(docFolder && docFolder.toLowerCase() === customFolder.toLowerCase());
+  }
+
   if (filterKey === 'ALL') return true;
   if (filterKey === 'CLASH_SQUAD') return isClashSquadMode(mode, rules);
   if (filterKey === 'LONE_WOLF') return isLoneWolfMode(mode, rules);

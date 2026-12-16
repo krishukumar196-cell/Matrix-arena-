@@ -8,6 +8,9 @@ import {
   calculatePrize,
   calculateTotalEntryFee,
   canRevealRoom,
+  decodeCustomFolderParam,
+  encodeCustomFolderParam,
+  extractCustomFolderLabel,
   formatCountdown,
   formatMapLabel,
   formatModeLabel,
@@ -18,6 +21,7 @@ import {
   isClashSquadMode,
   isCsOrLoneWolfMode,
   isLoneWolfMode,
+  matchesTournamentModeFilter,
   parseTournamentRuleMeta,
   sortLeaderboard,
 } from './scoring';
@@ -49,6 +53,7 @@ test('parseTournamentRuleMeta and mode/map helpers parse Admin Panel format tags
   const parsed = parseTournamentRuleMeta('[FORMAT: Lone Wolf 1v1 | MAP: Iron Cage]\nNo grenades allowed.');
   assert.equal(parsed.formatLabel, 'Lone Wolf 1v1');
   assert.equal(parsed.mapLabel, 'Iron Cage');
+  assert.equal(parsed.folderLabel, null);
   assert.equal(parsed.cleanRules, 'No grenades allowed.');
 
   assert.equal(isLoneWolfMode('BR_SOLO', '[FORMAT: Lone Wolf 1v1 | MAP: Iron Cage]'), true);
@@ -57,6 +62,20 @@ test('parseTournamentRuleMeta and mode/map helpers parse Admin Panel format tags
   assert.equal(isCsOrLoneWolfMode('BR_SQUAD', 'Standard BR rules'), false);
   assert.equal(formatModeLabel('BR_SOLO', '[FORMAT: CS 1v1 | MAP: Bermuda]'), 'CS 1v1');
   assert.equal(formatMapLabel('Bermuda', '[FORMAT: Lone Wolf 1v1 | MAP: Iron Cage]'), 'Iron Cage');
+});
+
+test('custom Admin folders like [FOLDER: UMP Headshot] or custom [FORMAT] are extracted and filtered cleanly', () => {
+  const folderRules = '[FOLDER: UMP Headshot]\nUMP only, headshot counts.';
+  assert.equal(extractCustomFolderLabel(folderRules), 'UMP Headshot');
+  assert.equal(parseTournamentRuleMeta(folderRules).cleanRules, 'UMP only, headshot counts.');
+
+  const param = encodeCustomFolderParam('UMP Headshot');
+  assert.equal(decodeCustomFolderParam(param), 'UMP HEADSHOT');
+  assert.equal(matchesTournamentModeFilter('CS_1V1', folderRules, param), true);
+  assert.equal(matchesTournamentModeFilter('CS_1V1', 'Normal CS rules', param), false);
+
+  const customFormatRules = '[FORMAT: One Tap Only | MAP: Iron Cage]\nDesert Eagle only.';
+  assert.equal(extractCustomFolderLabel(customFormatRules), 'One Tap Only');
 });
 
 test('getTournamentPosterUrl prefers posterDataUrl and falls back to wallet@points upiQrDataUrl', () => {

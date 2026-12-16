@@ -119,7 +119,7 @@ export function AuthPage() {
 
   return (
     <div className="min-h-screen bg-[#07080A] text-slate-100 flex items-center justify-center px-4 py-8">
-      <div className="w-full max-w-md bg-gradient-to-b from-[#11141B] to-[#0C0E13] border border-[#242A37] rounded-3xl px-6 py-7 sm:px-8 space-y-6 shadow-2xl">
+      <div className="w-full max-w-md bg-[#10131A] border border-[#222938] rounded-2xl px-6 py-7 sm:px-8 space-y-6 shadow-2xl">
         {/* Brand Header */}
         <div className="text-center space-y-2.5">
           <ArenaEmblem size="xl" className="mx-auto" />

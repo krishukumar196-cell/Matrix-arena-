@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ChevronLeft,
+  ChevronRight,
   Crown,
   Flame,
   Play,
@@ -82,7 +84,6 @@ export function LobbyPage() {
     return unsubscribe;
   }, []);
 
-  // Live verified player rankings synced with Rank page
   useEffect(() => {
     if (!db) return;
     const rankingsQuery = query(
@@ -132,33 +133,42 @@ export function LobbyPage() {
     () => [
       {
         image: ARENA_ARTWORK.promoBanner,
+        kicker: 'COMPETITIVE CUSTOM LOBBIES',
         title: 'PLAY & WIN PRIZES',
         meta:
           counts.openCount > 0
-            ? `${counts.openCount} Open · ${formatInr(counts.totalPrizePool)} Pool`
-            : 'Free Fire Custom Lobbies',
+            ? `${counts.openCount} Open Lobbies · ${formatInr(counts.totalPrizePool)} Prize Pool`
+            : 'Daily Free Fire Custom Rooms',
+        cta: 'Enter Paid Arena',
         to: '/browse/paid',
       },
       {
         image: HERO_BANNER_IMAGE,
+        kicker: 'WALLET & UPI PAYOUTS',
         title: 'INSTANT WALLET',
-        meta: 'Add Points · Fast Payouts',
+        meta: 'Deposit via UPI · Withdraw Winnings Anytime',
+        cta: 'Open Wallet',
         to: '/wallet',
       },
       {
         image: MAP_VISUALS.Kalahari.imageUrl || HERO_BANNER_IMAGE,
+        kicker: 'SEASON STANDINGS',
         title: 'TOP RANKINGS',
-        meta: 'Verified Points Leaderboard',
+        meta:
+          playerRankings.length > 0
+            ? `${playerRankings.length} Ranked Players · Verified Points`
+            : 'Verified Match Points Leaderboard',
+        cta: 'View Ranks',
         to: '/leaderboard',
       },
     ],
-    [counts.openCount, counts.totalPrizePool],
+    [counts.openCount, counts.totalPrizePool, playerRankings.length],
   );
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setBannerIndex((prev) => (prev + 1) % slides.length);
-    }, 5000);
+    }, 5500);
     return () => window.clearInterval(timer);
   }, [slides.length]);
 
@@ -203,37 +213,69 @@ export function LobbyPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Compact Visual Promo Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-[#242A37] bg-[#101319]">
-        <Link to={activeSlide.to} className="block relative h-44 sm:h-56">
-          <img
-            src={activeSlide.image}
-            alt={activeSlide.title}
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover object-top opacity-95"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/35 to-transparent" />
-          <div className="relative z-10 h-full p-4 sm:p-6 flex flex-col justify-end">
-            <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-wide text-white leading-none drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
-              {activeSlide.title}
-            </h1>
-            <p className="text-xs font-mono text-[#C6FF2E] mt-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
-              {activeSlide.meta}
-            </p>
-          </div>
-        </Link>
+    <div className="space-y-7">
+      {/* Hero Tournament Showcase */}
+      <section className="relative overflow-hidden rounded-2xl border border-[#222938] bg-[#10131A]">
+        <div className="relative h-48 sm:h-64">
+          <Link to={activeSlide.to} className="block w-full h-full group">
+            <img
+              src={activeSlide.image}
+              alt={activeSlide.title}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/50 to-[#07080A]/15" />
+            <div className="relative z-10 h-full p-4 sm:p-7 flex flex-col justify-end">
+              <div className="flex items-end justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#C6FF2E]">
+                    {activeSlide.kicker}
+                  </div>
+                  <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-wide text-white leading-none mt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                    {activeSlide.title}
+                  </h1>
+                  <p className="text-xs sm:text-sm font-mono tabular-nums text-slate-200 mt-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+                    {activeSlide.meta}
+                  </p>
+                </div>
 
-        {/* Minimal Slide Dots */}
-        <div className="bg-[#0C0E13] px-4 py-2 flex items-center justify-center gap-1.5">
+                <span className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#C6FF2E] text-[#07080A] text-xs font-bold tracking-wide shrink-0 group-hover:brightness-110 transition-all">
+                  <span>{activeSlide.cta}</span>
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                </span>
+              </div>
+            </div>
+          </Link>
+
+          {/* Subtle Carousel Prev/Next Controls */}
+          <button
+            type="button"
+            aria-label="Previous slide"
+            onClick={() => setBannerIndex((prev) => (prev - 1 + slides.length) % slides.length)}
+            className="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-lg bg-[#07080A]/70 hover:bg-[#07080A] border border-[#2A3242] text-slate-200 items-center justify-center transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next slide"
+            onClick={() => setBannerIndex((prev) => (prev + 1) % slides.length)}
+            className="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-lg bg-[#07080A]/70 hover:bg-[#07080A] border border-[#2A3242] text-slate-200 items-center justify-center transition-colors"
+          >
+            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* Crisp Segmented Slide Indicator Bar */}
+        <div className="bg-[#0B0D12] border-t border-[#1D222F] px-4 py-2 flex items-center justify-center gap-2">
           {slides.map((slide, idx) => (
             <button
               key={slide.title}
               type="button"
               aria-label={slide.title}
               onClick={() => setBannerIndex(idx)}
-              className={`h-1.5 rounded-full transition-all ${
-                idx === bannerIndex ? 'w-5 bg-[#C6FF2E]' : 'w-1.5 bg-[#2E3646]'
+              className={`h-1.5 rounded-sm transition-all ${
+                idx === bannerIndex ? 'w-7 bg-[#C6FF2E]' : 'w-2 bg-[#2B3344] hover:bg-[#414D66]'
               }`}
             />
           ))}
@@ -241,16 +283,24 @@ export function LobbyPage() {
       </section>
 
       {/* Exclusive Folders (PAID MATCHES / FREE MATCHES) */}
-      <section aria-label="Exclusive match folders" className="space-y-3">
-        <h2 className="font-display text-xl font-bold tracking-wide text-white flex items-center gap-2">
-          <Flame className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
-          <span>Exclusive</span>
-        </h2>
+      <section aria-label="Match divisions" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white flex items-center gap-2">
+            <Flame className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
+            <span>TOURNAMENT DIVISIONS</span>
+          </h2>
+          <Link
+            to="/browse/all"
+            className="inline-flex items-center min-h-[36px] text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
+          >
+            All Lobbies →
+          </Link>
+        </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <Link
             to="/browse/paid"
-            className="group relative h-44 sm:h-56 rounded-2xl overflow-hidden border border-[#282F3E] hover:border-[#C6FF2E] transition-colors"
+            className="group relative h-44 sm:h-56 rounded-2xl overflow-hidden border border-[#222938] hover:border-[#C6FF2E] transition-colors bg-[#10131A]"
           >
             <img
               src={ARENA_ARTWORK.paidCard}
@@ -258,16 +308,18 @@ export function LobbyPage() {
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/30 to-transparent" />
-            <div className="relative z-10 h-full p-3.5 flex flex-col justify-between">
-              <span className="text-[11px] font-mono font-semibold text-emerald-300 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
-                {counts.paid} Matches
-              </span>
+            <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/40 to-[#07080A]/10" />
+            <div className="relative z-10 h-full p-3.5 sm:p-5 flex flex-col justify-between">
+              <div className="text-[11px] font-mono tabular-nums font-semibold text-emerald-300 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+                {counts.paid} {counts.paid === 1 ? 'MATCH' : 'MATCHES'}
+              </div>
               <div className="flex items-end justify-between gap-2">
-                <div className="font-display text-lg sm:text-2xl font-bold tracking-wide text-white leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                  PAID MATCHES
+                <div className="min-w-0">
+                  <div className="font-display text-xl sm:text-3xl font-bold tracking-wide text-white leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                    PAID MATCHES
+                  </div>
                 </div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C6FF2E] text-[#07080A] text-[11px] font-bold shrink-0">
+                <span className="inline-flex items-center gap-1 min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-[#C6FF2E] text-[#07080A] text-[11px] font-bold tracking-wide shrink-0">
                   <Play className="w-3 h-3 fill-current" aria-hidden="true" />
                   PLAY
                 </span>
@@ -277,7 +329,7 @@ export function LobbyPage() {
 
           <Link
             to="/browse/free"
-            className="group relative h-44 sm:h-56 rounded-2xl overflow-hidden border border-[#282F3E] hover:border-[#C6FF2E] transition-colors"
+            className="group relative h-44 sm:h-56 rounded-2xl overflow-hidden border border-[#222938] hover:border-[#C6FF2E] transition-colors bg-[#10131A]"
           >
             <img
               src={ARENA_ARTWORK.freeCard}
@@ -285,16 +337,18 @@ export function LobbyPage() {
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/30 to-transparent" />
-            <div className="relative z-10 h-full p-3.5 flex flex-col justify-between">
-              <span className="text-[11px] font-mono font-semibold text-[#D9FF6E] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
-                {counts.free} Matches
-              </span>
+            <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/40 to-[#07080A]/10" />
+            <div className="relative z-10 h-full p-3.5 sm:p-5 flex flex-col justify-between">
+              <div className="text-[11px] font-mono tabular-nums font-semibold text-[#D9FF6E] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+                {counts.free} {counts.free === 1 ? 'MATCH' : 'MATCHES'}
+              </div>
               <div className="flex items-end justify-between gap-2">
-                <div className="font-display text-lg sm:text-2xl font-bold tracking-wide text-white leading-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                  FREE MATCHES
+                <div className="min-w-0">
+                  <div className="font-display text-xl sm:text-3xl font-bold tracking-wide text-white leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                    FREE MATCHES
+                  </div>
                 </div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#C6FF2E] text-[#07080A] text-[11px] font-bold shrink-0">
+                <span className="inline-flex items-center gap-1 min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-[#C6FF2E] text-[#07080A] text-[11px] font-bold tracking-wide shrink-0">
                   <Play className="w-3 h-3 fill-current" aria-hidden="true" />
                   PLAY
                 </span>
@@ -304,90 +358,100 @@ export function LobbyPage() {
         </div>
       </section>
 
-      {/* Popular Modes (Circular Visual Folders) */}
+      {/* Popular Formats (Structured Esports Mode Tiles) */}
       <section aria-label="Popular modes" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold tracking-wide text-white">
-            Popular Modes
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white">
+            POPULAR MODES
           </h2>
-          <Link to="/browse/all" className="text-xs font-semibold text-[#C6FF2E]">
+          <Link
+            to="/browse/all"
+            className="inline-flex items-center min-h-[36px] text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
+          >
             All Folders →
           </Link>
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
           {popularModes.map((item) => (
             <Link
               key={item.key}
               to={`/browse/all/${item.key}`}
-              className="group flex flex-col items-center gap-2 rounded-2xl bg-[#11141B] hover:bg-[#181C25] border border-[#242A37] hover:border-[#C6FF2E]/70 p-3 transition-all"
+              className="group flex flex-col rounded-xl bg-[#10131A] hover:bg-[#161B25] border border-[#222938] hover:border-[#C6FF2E]/70 overflow-hidden transition-colors"
             >
-              <div className="relative w-16 h-16 sm:w-20 sm:h-20">
-                <div className="w-full h-full rounded-full overflow-hidden border-2 border-[#2E3646] group-hover:border-[#C6FF2E] transition-colors bg-[#0C0E13]">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
-                  />
-                </div>
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0A0C10]">
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#10131A] via-transparent to-transparent" />
+              </div>
+              <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+                <span className="font-display text-base font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+                  {item.title}
+                </span>
                 <span
-                  className={`absolute -top-1 -right-1 min-w-[22px] h-5 px-1.5 rounded-full font-mono tabular-nums text-[10px] font-bold flex items-center justify-center border ${
-                    item.count > 0
-                      ? 'bg-[#C6FF2E] text-[#07080A] border-[#07080A]'
-                      : 'bg-[#1A1F29] text-slate-400 border-[#2E3646]'
+                  className={`font-mono tabular-nums text-[11px] font-bold shrink-0 ${
+                    item.count > 0 ? 'text-[#C6FF2E]' : 'text-slate-500'
                   }`}
                 >
                   {item.count}
                 </span>
               </div>
-              <span className="font-display text-sm font-bold tracking-wide text-white text-center leading-tight">
-                {item.title}
-              </span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* Compact Top Players Ranking (Synced with Rank Page) */}
+      {/* Top Players Standings Preview */}
       <section aria-label="Top players ranking" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold tracking-wide text-white flex items-center gap-2">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white flex items-center gap-2">
             <Crown className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
-            <span>Top Players</span>
+            <span>TOP PLAYERS</span>
           </h2>
-          <Link to="/leaderboard" className="text-xs font-semibold text-[#C6FF2E]">
-            Full Ranks →
+          <Link
+            to="/leaderboard"
+            className="inline-flex items-center min-h-[36px] text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
+          >
+            Full Standings →
           </Link>
         </div>
 
         {playerRankings.length === 0 ? (
           <Link
             to="/leaderboard"
-            className="flex items-center justify-between bg-[#11141B] border border-[#242A37] rounded-2xl px-4 py-3.5 hover:border-[#394358] transition-colors"
+            className="flex items-center justify-between bg-[#10131A] border border-[#222938] hover:border-[#343E54] rounded-2xl px-4 py-4 transition-colors"
           >
             <div className="flex items-center gap-3">
               <Trophy className="w-5 h-5 text-slate-500" aria-hidden="true" />
-              <span className="text-xs text-slate-400">No verified points yet</span>
+              <span className="text-xs text-slate-400">No verified match points yet</span>
             </div>
-            <span className="text-xs font-semibold text-[#C6FF2E]">Rank Page →</span>
+            <span className="text-xs font-semibold text-[#C6FF2E]">Standings →</span>
           </Link>
         ) : (
-          <div className="bg-[#11141B] border border-[#242A37] rounded-2xl divide-y divide-[#1E232E] overflow-hidden">
-            {playerRankings.slice(0, 5).map((entry, idx) => {
-              const rank = idx + 1;
-              const isMe = Boolean(user && entry.userId === user.uid);
-              return (
-                <Link
-                  key={entry.key}
-                  to="/leaderboard"
-                  className={`px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#181C25] transition-colors ${
-                    isMe ? 'bg-[#C6FF2E]/[0.07]' : ''
-                  }`}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`w-7 font-mono tabular-nums text-xs font-bold shrink-0 ${
+          <div className="bg-[#10131A] border border-[#222938] rounded-2xl overflow-hidden">
+            <div className="px-4 py-2.5 bg-[#0C0E13] border-b border-[#1D222F] grid grid-cols-12 text-[11px] font-mono uppercase tracking-wider text-slate-500">
+              <div className="col-span-2 sm:col-span-1">Rank</div>
+              <div className="col-span-6 sm:col-span-8">Player</div>
+              <div className="col-span-4 sm:col-span-3 text-right">Points</div>
+            </div>
+            <div className="divide-y divide-[#1D222F]">
+              {playerRankings.slice(0, 5).map((entry, idx) => {
+                const rank = idx + 1;
+                const isMe = Boolean(user && entry.userId === user.uid);
+                return (
+                  <Link
+                    key={entry.key}
+                    to="/leaderboard"
+                    className={`px-4 py-3 grid grid-cols-12 items-center gap-2 hover:bg-[#161B25] transition-colors ${
+                      isMe ? 'bg-[#C6FF2E]/[0.07]' : ''
+                    }`}
+                  >
+                    <div
+                      className={`col-span-2 sm:col-span-1 font-mono tabular-nums text-xs font-bold ${
                         rank === 1
                           ? 'text-[#C6FF2E]'
                           : rank === 2
@@ -398,8 +462,8 @@ export function LobbyPage() {
                       }`}
                     >
                       #{rank}
-                    </span>
-                    <div className="min-w-0">
+                    </div>
+                    <div className="col-span-6 sm:col-span-8 min-w-0">
                       <div className="text-sm font-semibold text-white truncate flex items-center gap-1.5">
                         <span className="truncate">{entry.ffIgn}</span>
                         {isMe && (
@@ -409,16 +473,16 @@ export function LobbyPage() {
                         )}
                       </div>
                       <div className="text-[11px] text-slate-400 font-mono tabular-nums">
-                        {entry.totalKills}K · {entry.matchesPlayed}M
+                        {entry.totalKills} Kills · {entry.matchesPlayed} Matches
                       </div>
                     </div>
-                  </div>
-                  <div className="font-mono tabular-nums text-sm font-bold text-[#C6FF2E] shrink-0">
-                    {formatPoints(entry.earnedPoints)} Pts
-                  </div>
-                </Link>
-              );
-            })}
+                    <div className="col-span-4 sm:col-span-3 text-right font-mono tabular-nums text-sm font-bold text-[#C6FF2E]">
+                      {formatPoints(entry.earnedPoints)} Pts
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         )}
       </section>

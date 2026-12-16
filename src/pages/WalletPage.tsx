@@ -383,7 +383,7 @@ export function WalletPage() {
 
         <section
           aria-label="Withdraw points to UPI"
-          className="bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-7 space-y-6"
+          className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 sm:p-7 space-y-6"
         >
           <div className="flex items-center justify-between gap-3 border-b border-[#202632] pb-4">
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-wide">
@@ -601,7 +601,7 @@ export function WalletPage() {
 
         <section
           aria-label="Select deposit amount"
-          className="bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-7 space-y-6"
+          className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 sm:p-7 space-y-6"
         >
           <div className="flex items-center justify-between gap-3 border-b border-[#202632] pb-4">
             <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-wide">
@@ -783,7 +783,7 @@ export function WalletPage() {
         </div>
 
         {/* Selected Amount Summary Strip */}
-        <div className="bg-[#11141B] border border-[#242A37] rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-[#10131A] border border-[#222938] rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <div>
               <p className="text-xs text-slate-400">Amount to Pay</p>
@@ -791,7 +791,7 @@ export function WalletPage() {
                 ₹{numericAmount}
               </p>
             </div>
-            <span className="hidden sm:block h-8 w-px bg-[#242A37]" aria-hidden="true" />
+            <span className="hidden sm:block h-8 w-px bg-[#222938]" aria-hidden="true" />
             <div>
               <p className="text-xs text-slate-400">Points to Credit</p>
               <p className="font-mono text-2xl font-bold text-[#C6FF2E] tabular-nums">
@@ -806,7 +806,7 @@ export function WalletPage() {
               setFormError(null);
               setStep('amount');
             }}
-            className="min-h-[40px] px-4 rounded-lg bg-[#0C0E13] hover:bg-[#1E2430] border border-[#2E3646] text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
+            className="min-h-[40px] px-4 rounded-xl bg-[#0A0C10] hover:bg-[#171C26] border border-[#2A3242] text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
           >
             Edit Amount
           </button>
@@ -816,7 +816,7 @@ export function WalletPage() {
           {/* Left Panel: QR Code, Payee Name, Copyable UPI ID, Instructions */}
           <section
             aria-label="UPI payment details"
-            className="lg:col-span-5 bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-6 space-y-5"
+            className="lg:col-span-5 bg-[#10131A] border border-[#222938] rounded-2xl p-5 sm:p-6 space-y-5"
           >
             <h1 className="font-display text-2xl font-bold text-white">
               Scan &amp; Pay ₹{numericAmount}
@@ -888,7 +888,7 @@ export function WalletPage() {
           {/* Right Panel: 12-Digit UTR Verification Form */}
           <section
             aria-label="Submit UTR verification"
-            className="lg:col-span-7 bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-6"
+            className="lg:col-span-7 bg-[#10131A] border border-[#222938] rounded-2xl p-5 sm:p-6"
           >
             <h2 className="font-display text-2xl font-bold text-white">
               Enter 12-Digit UTR
@@ -964,11 +964,11 @@ export function WalletPage() {
       {/* Wallet Hero Card */}
       <section
         aria-label="Wallet balance overview"
-        className="bg-gradient-to-br from-[#141821] via-[#10131A] to-[#0B0D12] border border-[#2A3242] rounded-3xl p-5 sm:p-7 space-y-5 shadow-xl"
+        className="bg-gradient-to-br from-[#141821] via-[#10131A] to-[#0B0D12] border border-[#222938] rounded-2xl p-5 sm:p-7 space-y-5"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="space-y-1">
-            <p className="text-xs font-semibold tracking-wider text-[#C6FF2E] uppercase">
+            <p className="text-xs font-mono font-semibold tracking-wider text-[#C6FF2E] uppercase">
               Wallet Balance
             </p>
             <h1
@@ -984,7 +984,7 @@ export function WalletPage() {
               type="button"
               onClick={handleOpenAddPoints}
               disabled={settingsLoading || (settings !== null && !settings.isEnabled)}
-              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Points
@@ -1061,7 +1061,7 @@ export function WalletPage() {
       <section
         id="wallet-activity"
         aria-label="Wallet history"
-        className="bg-[#11141B] border border-[#242A37] rounded-3xl p-5 sm:p-6 space-y-4"
+        className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">

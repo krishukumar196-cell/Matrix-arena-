@@ -38,12 +38,19 @@ import {
 } from '../hooks/useWallet';
 import {
   buildAssistantContextSummary,
+  generateAssistantReply,
   getQuickPrompts,
   type AssistantDataSnapshot,
   type AssistantLanguage,
   type AssistantMessage,
   type QuickPromptId,
 } from '../lib/assistant';
+import {
+  isNativeAndroid,
+  speakNativeAndroid,
+  startNativeAndroidVoiceRecognition,
+  stopNativeAndroidSpeaking,
+} from '../lib/matrixVoice';
 import type { MatchResult, Registration, Tournament } from '../types/models';
 
 interface SpeechRecognitionResultLike {
@@ -67,9 +74,6 @@ type SpeechRecognitionConstructor = new () => BrowserSpeechRecognition;
 
 type VoiceMode = 'idle' | 'requesting' | 'speech' | 'recording' | 'processing';
 
-const DEFAULT_NATIVE_API_BASE =
-  'https://ais-pre-j4b76735rw5qv3jgu7bms2-483337266348.asia-northeast1.run.app';
-
 const MAX_RECORDING_SECONDS = 25;
 
 const PROMPT_ICONS: Record<QuickPromptId, React.ComponentType<{ className?: string }>> = {
@@ -81,13 +85,13 @@ const PROMPT_ICONS: Record<QuickPromptId, React.ComponentType<{ className?: stri
   pending_topups: CreditCard,
 };
 
-function getApiBaseUrl(): string {
+function getConfiguredBackendBase(): string | null {
   const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
   if (configured) {
     return configured.replace(/\/+$/, '');
   }
   if (Capacitor.isNativePlatform()) {
-    return DEFAULT_NATIVE_API_BASE;
+    return null;
   }
   return '';
 }
@@ -251,6 +255,7 @@ export function AssistantPage() {
   }, [messages.length, sending]);
 
   const stopSpeaking = useCallback(() => {
+    void stopNativeAndroidSpeaking();
     try {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
@@ -263,9 +268,15 @@ export function AssistantPage() {
   const speakReply = useCallback(
     (text: string) => {
       if (!autoSpeak) return;
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
       const clean = stripSpeechFormatting(text);
       if (!clean) return;
+
+      if (isNativeAndroid()) {
+        void speakNativeAndroid(clean, language);
+        return;
+      }
+
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(clean);
@@ -273,7 +284,7 @@ export function AssistantPage() {
         utterance.rate = 1.02;
         window.speechSynthesis.speak(utterance);
       } catch {
-        // Ignore TTS failures on unsupported WebViews
+        // Ignore TTS failures on unsupported browsers
       }
     },
     [autoSpeak, language],
@@ -370,10 +381,28 @@ export function AssistantPage() {
       }));
 
       setMessages((prev) => [...prev, userMsg]);
-      setSending(true);
 
+      const apiBase = getConfiguredBackendBase();
+
+      // Standalone Capacitor APK without a separate public backend uses our instant on-device assistant
+      if (apiBase === null) {
+        const localReply = generateAssistantReply(clean, snapshot, language);
+        const botMsg: AssistantMessage = {
+          id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          sender: 'assistant',
+          text: localReply,
+          timestampMs: Date.now(),
+        };
+        setMessages((prev) => [...prev, botMsg]);
+        if (shouldSpeak) {
+          speakReply(localReply);
+        }
+        return;
+      }
+
+      setSending(true);
       try {
-        const res = await fetch(`${getApiBaseUrl()}/api/assistant/chat`, {
+        const res = await fetch(`${apiBase}/api/assistant/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -400,22 +429,48 @@ export function AssistantPage() {
           speakReply(data.reply);
         }
       } catch (err) {
-        const msg =
-          err instanceof Error && err.message
-            ? err.message
-            : language === 'hi'
-              ? 'AI se connect nahi ho paya — internet check karke dobara try karein.'
-              : 'Could not reach Matrix AI — please check your connection and try again.';
-        setVoiceNotice(msg);
+        // In native APK builds, gracefully fall back to on-device reply if the external server is unreachable
+        if (Capacitor.isNativePlatform()) {
+          const fallbackReply = generateAssistantReply(clean, snapshot, language);
+          const botMsg: AssistantMessage = {
+            id: `a_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            sender: 'assistant',
+            text: fallbackReply,
+            timestampMs: Date.now(),
+          };
+          setMessages((prev) => [...prev, botMsg]);
+          if (shouldSpeak) {
+            speakReply(fallbackReply);
+          }
+        } else {
+          const msg =
+            err instanceof Error && err.message
+              ? err.message
+              : language === 'hi'
+                ? 'AI se connect nahi ho paya — internet check karke dobara try karein.'
+                : 'Could not reach Matrix AI — please check your connection and try again.';
+          setVoiceNotice(msg);
+        }
       } finally {
         setSending(false);
       }
     },
-    [contextSummary, language, sending, speakReply, stopSpeaking],
+    [contextSummary, language, sending, snapshot, speakReply, stopSpeaking],
   );
 
   const sendRecordedAudio = useCallback(
     async (audioBlob: Blob, mimeType: string) => {
+      const apiBase = getConfiguredBackendBase();
+      if (apiBase === null) {
+        setVoiceMode('idle');
+        setVoiceNotice(
+          language === 'hi'
+            ? 'Voice recognition ke liye Mic par dobara tap karein.'
+            : 'Please tap the Mic button again for voice input.',
+        );
+        return;
+      }
+
       if (audioBlob.size < 800) {
         setVoiceMode('idle');
         setVoiceNotice(
@@ -439,7 +494,7 @@ export function AssistantPage() {
           text: m.text,
         }));
 
-        const res = await fetch(`${getApiBaseUrl()}/api/assistant/voice`, {
+        const res = await fetch(`${apiBase}/api/assistant/voice`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -623,8 +678,9 @@ export function AssistantPage() {
           return;
         }
 
-        // If Web Speech API service fails on mobile/WebView, seamlessly switch to MediaRecorder + Gemini Audio!
+        // On Web builds (where /api/assistant/voice exists), seamlessly fall back to MediaRecorder
         if (
+          getConfiguredBackendBase() !== null &&
           (errCode === 'service-not-allowed' ||
             errCode === 'audio-capture' ||
             errCode === 'network') &&
@@ -706,13 +762,11 @@ export function AssistantPage() {
     stopSpeaking();
     setVoiceNotice(null);
 
-    // If currently listening via SpeechRecognition, stop & send captured words
     if (voiceMode === 'speech' && recognitionRef.current) {
       recognitionRef.current.stop();
       return;
     }
 
-    // If currently recording audio, tapping mic sends the recording to Gemini AI
     if (voiceMode === 'recording') {
       stopAndSendRecording();
       return;
@@ -722,8 +776,50 @@ export function AssistantPage() {
       return;
     }
 
+    // Native Android APK: Use Android's built-in Mic permission + Google Speech Recognizer (zero Failed to fetch!)
+    if (isNativeAndroid()) {
+      setVoiceMode('requesting');
+      setVoiceNotice(
+        language === 'hi'
+          ? 'Mic permission Allow karein aur apna sawal boliye...'
+          : 'Allow Microphone permission and speak your question...',
+      );
+      try {
+        const res = await startNativeAndroidVoiceRecognition(language);
+        setVoiceMode('idle');
+        if (res && res.transcript.trim()) {
+          void sendQuery(res.transcript.trim(), true);
+          return;
+        }
+        if (res?.cancelled) {
+          setVoiceNotice(null);
+          return;
+        }
+        setVoiceNotice(
+          language === 'hi'
+            ? 'Koi awaaz sunai nahi di — Mic tap karke phir se boliye.'
+            : 'No speech detected — tap Mic and speak again.',
+        );
+        return;
+      } catch (err) {
+        setVoiceMode('idle');
+        const msg = err instanceof Error ? err.message : '';
+        if (msg.includes('PERMISSION_DENIED')) {
+          setVoiceNotice(
+            language === 'hi'
+              ? 'Mic permission deny ho gayi. Phone Settings → Matrix Arena → Permissions me Microphone Allow karein.'
+              : 'Microphone permission was denied. Enable Microphone in Android App Settings.',
+          );
+          return;
+        }
+        // If native plugin unavailable on older APK, fall through to Web Speech / MediaRecorder below
+      }
+    }
+
+    const SpeechCtor = getSpeechConstructor();
+    const hasBackend = getConfiguredBackendBase() !== null;
+
     if (!navigator.mediaDevices?.getUserMedia) {
-      const SpeechCtor = getSpeechConstructor();
       if (SpeechCtor) {
         try {
           launchBrowserSpeech(SpeechCtor);
@@ -740,11 +836,11 @@ export function AssistantPage() {
       return;
     }
 
-    // Step 1: Explicitly trigger native Phone / Android / Browser Microphone Permission Popup on tap
+    // Explicitly trigger browser Microphone Permission Popup on tap
     setVoiceMode('requesting');
     setVoiceNotice(
       language === 'hi'
-        ? 'Phone par Microphone permission Allow karein...'
+        ? 'Microphone permission Allow karein...'
         : 'Please tap Allow on the Microphone permission popup...',
     );
 
@@ -779,39 +875,41 @@ export function AssistantPage() {
       return;
     }
 
-    // Step 2: Permission granted!
-    // On Capacitor Android APK WebView (or browsers without SpeechRecognition), MediaRecorder + Gemini Audio is 100% reliable!
-    const SpeechCtor = getSpeechConstructor();
-    const preferMediaRecorder =
-      Capacitor.isNativePlatform() || !SpeechCtor;
-
-    if (preferMediaRecorder) {
+    // Prefer SpeechRecognition when available; use MediaRecorder + Gemini Audio on web when SpeechRecognition is missing
+    if (SpeechCtor) {
+      grantedStream.getTracks().forEach((t) => t.stop());
+      try {
+        launchBrowserSpeech(SpeechCtor);
+        return;
+      } catch {
+        if (hasBackend) {
+          try {
+            const retryStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            startMediaRecording(retryStream);
+            return;
+          } catch {
+            // Fall through
+          }
+        }
+      }
+    } else if (hasBackend) {
       startMediaRecording(grantedStream);
       return;
+    } else {
+      grantedStream.getTracks().forEach((t) => t.stop());
     }
 
-    // On Chrome/Mobile browsers with SpeechRecognition, release probe stream and launch instant live recognition
-    grantedStream.getTracks().forEach((t) => t.stop());
-    try {
-      launchBrowserSpeech(SpeechCtor);
-    } catch {
-      // Fallback to MediaRecorder if SpeechRecognition refuses to start
-      try {
-        const retryStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        startMediaRecording(retryStream);
-      } catch {
-        setVoiceMode('idle');
-        setVoiceNotice(
-          language === 'hi'
-            ? 'Mic start nahi ho paya — dubara tap karein.'
-            : 'Could not start voice mic — please tap again.',
-        );
-      }
-    }
+    setVoiceMode('idle');
+    setVoiceNotice(
+      language === 'hi'
+        ? 'Mic start nahi ho paya — dubara tap karein ya type karein.'
+        : 'Could not start voice mic — tap again or type.',
+    );
   }, [
     language,
     launchBrowserSpeech,
     sending,
+    sendQuery,
     startMediaRecording,
     stopAndSendRecording,
     stopSpeaking,
@@ -1060,7 +1158,7 @@ export function AssistantPage() {
                 aria-label="Cancel recording"
                 className="h-9 px-3 rounded-full bg-[#1F2430] hover:bg-[#2A3142] text-xs font-semibold text-slate-300"
               >
-                {language === 'hi' ? 'Cancel' : 'Cancel'}
+                Cancel
               </button>
               <button
                 type="button"
@@ -1069,7 +1167,7 @@ export function AssistantPage() {
                 className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#C6FF2E] text-[#07080A] text-xs font-bold"
               >
                 <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{language === 'hi' ? 'Send' : 'Send'}</span>
+                <span>Send</span>
               </button>
             </div>
           </div>
