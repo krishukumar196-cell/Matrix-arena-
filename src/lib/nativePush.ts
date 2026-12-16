@@ -141,18 +141,18 @@ export async function initNativeAndroidPush(
     }
 
     let permStatus = await PushNotifications.checkPermissions();
-    if (permStatus.receive === 'prompt' || permStatus.receive === 'prompt-with-rationale') {
+    let granted = permStatus.receive === 'granted';
+    if (!granted && (permStatus.receive === 'prompt' || permStatus.receive === 'prompt-with-rationale')) {
       permStatus = await PushNotifications.requestPermissions();
+      granted = permStatus.receive === 'granted';
+    }
+    if (!granted) {
+      granted = await requestNativeAndroidNotificationPermission();
     }
 
     if (disposed) return cleanup;
 
-    if (permStatus.receive !== 'granted') {
-      handlers.onStatusChange?.('denied');
-      return cleanup;
-    }
-
-    handlers.onStatusChange?.('syncing');
+    handlers.onStatusChange?.(granted ? 'syncing' : 'denied');
 
     const regHandle = await PushNotifications.addListener('registration', async (token: Token) => {
       if (disposed || !db || !token?.value) return;

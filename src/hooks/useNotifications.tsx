@@ -132,6 +132,8 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const [fcmSyncStatus, setFcmSyncStatus] = useState<FcmSyncStatus>('idle');
   const [isInIframe] = useState<boolean>(() => isRunningInIframe());
   const [isNativeApp] = useState<boolean>(() => isNativeCapacitorApp());
+  const [nativePermSettled, setNativePermSettled] = useState<boolean>(() => !isNativeCapacitorApp());
+  const [nativePushRetryTick, setNativePushRetryTick] = useState(0);
   const [pendingNavigationPath, setPendingNavigationPath] = useState<string | null>(null);
 
   const hydratedAtRef = useRef<number>(0);
@@ -147,16 +149,22 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      void requestNativePushPermissionOnLaunch().then((result) => {
-        if (cancelled) return;
-        if (result === 'granted') {
-          setBrowserPermission('granted');
-          setBrowserAlertsEnabled(true);
-        } else if (result === 'denied') {
-          setBrowserPermission('denied');
-        }
-      });
-    }, 350);
+      void requestNativePushPermissionOnLaunch()
+        .then((result) => {
+          if (cancelled) return;
+          if (result === 'granted') {
+            setBrowserPermission('granted');
+            setBrowserAlertsEnabled(true);
+          } else if (result === 'denied') {
+            setBrowserPermission('denied');
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setNativePermSettled(true);
+          }
+        });
+    }, 650);
 
     return () => {
       cancelled = true;
@@ -164,9 +172,9 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     };
   }, [isNativeApp]);
 
-  // Register native Capacitor Android push notifications on login (guarded via Capacitor.isNativePlatform())
+  // Register native Capacitor Android push notifications on login after initial permission check settles
   useEffect(() => {
-    if (!authReady || !user || !isNativeApp) return;
+    if (!authReady || !user || !isNativeApp || !nativePermSettled) return;
 
     let cleanupFn: (() => void) | null = null;
     let cancelled = false;
@@ -214,7 +222,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       cancelled = true;
       cleanupFn?.();
     };
-  }, [authReady, user?.uid, isNativeApp]);
+  }, [authReady, user?.uid, isNativeApp, nativePermSettled, nativePushRetryTick]);
 
   // Sync persisted read IDs & alert preference when user changes
   useEffect(() => {
@@ -666,6 +674,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         }
       }
       if (granted) {
+        setNativePushRetryTick((n) => n + 1);
         void showNativeAndroidNotification({
           title: 'Matrix Arena Notifications Enabled',
           body: 'Ab Room ID, Wallet updates aur Admin alerts seedhe phone notification tray me milenge.',

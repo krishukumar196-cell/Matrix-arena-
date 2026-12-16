@@ -139,8 +139,8 @@ export function NotificationsPage() {
         )}
       </div>
 
-      {/* Outer System & Push Notification Permission Strip (hidden in preview iframe & native APK) */}
-      {!isNativeApp && !isInIframe && browserPermission !== 'unsupported' && (
+      {/* Outer System & Push Notification Permission Strip */}
+      {(isNativeApp || (!isInIframe && browserPermission !== 'unsupported')) && (
         <div className="rounded-2xl bg-[#11141B] border border-[#242A37] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-[#1F2532] border border-[#343D50] flex items-center justify-center text-[#C6FF2E] shrink-0">
@@ -161,13 +161,13 @@ export function NotificationsPage() {
                       : 'Enabled'
                     : 'Paused'
                   : browserPermission === 'denied'
-                    ? 'Blocked in settings'
+                    ? 'Blocked in phone settings'
                     : 'Turn on alerts'}
               </div>
             </div>
           </div>
 
-          {browserPermission === 'default' ? (
+          {browserPermission !== 'granted' ? (
             <button
               type="button"
               onClick={() => void requestBrowserAlerts()}
@@ -175,7 +175,7 @@ export function NotificationsPage() {
             >
               Enable Notifications
             </button>
-          ) : browserPermission === 'granted' ? (
+          ) : (
             <button
               type="button"
               onClick={() => toggleBrowserAlerts(!browserAlertsEnabled)}
@@ -187,7 +187,7 @@ export function NotificationsPage() {
             >
               {browserAlertsEnabled ? 'Enabled' : 'Turn On'}
             </button>
-          ) : null}
+          )}
         </div>
       )}
 
