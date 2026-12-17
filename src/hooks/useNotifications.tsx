@@ -59,6 +59,7 @@ interface NotificationContextValue {
   isInIframe: boolean;
   isNativeApp: boolean;
   fcmSyncStatus: FcmSyncStatus;
+  fcmErrorDetail: string | null;
   pendingNavigationPath: string | null;
   clearPendingNavigation: () => void;
   requestBrowserAlerts: () => Promise<BrowserPermissionState>;
@@ -130,6 +131,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const [browserPermission, setBrowserPermission] = useState<BrowserPermissionState>(getBrowserPermission);
   const [browserAlertsEnabled, setBrowserAlertsEnabled] = useState(false);
   const [fcmSyncStatus, setFcmSyncStatus] = useState<FcmSyncStatus>('idle');
+  const [fcmErrorDetail, setFcmErrorDetail] = useState<string | null>(null);
   const [isInIframe] = useState<boolean>(() => isRunningInIframe());
   const [isNativeApp] = useState<boolean>(() => isNativeCapacitorApp());
   const [nativePermSettled, setNativePermSettled] = useState<boolean>(() => !isNativeCapacitorApp());
@@ -200,14 +202,16 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       onActionPerformed: (targetPath) => {
         setPendingNavigationPath(targetPath);
       },
-      onStatusChange: (status) => {
+      onStatusChange: (status, detail) => {
         if (status === 'denied') {
           setBrowserPermission('denied');
           setFcmSyncStatus('idle');
+          setFcmErrorDetail(detail || null);
         } else {
           setBrowserPermission('granted');
           setBrowserAlertsEnabled(true);
           setFcmSyncStatus(status);
+          setFcmErrorDetail(status === 'error' ? detail || 'Token sync failed' : null);
         }
       },
     }).then((cleanup) => {
@@ -769,6 +773,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       isInIframe,
       isNativeApp,
       fcmSyncStatus,
+      fcmErrorDetail,
       pendingNavigationPath,
       clearPendingNavigation,
       requestBrowserAlerts,
@@ -787,6 +792,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       isInIframe,
       isNativeApp,
       fcmSyncStatus,
+      fcmErrorDetail,
       pendingNavigationPath,
       clearPendingNavigation,
       requestBrowserAlerts,

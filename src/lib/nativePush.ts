@@ -19,7 +19,7 @@ export interface NativePushAlert {
 export interface NativePushHandlers {
   onReceived: (alert: NativePushAlert) => void;
   onActionPerformed: (targetPath: string) => void;
-  onStatusChange?: (status: 'syncing' | 'synced' | 'denied' | 'error') => void;
+  onStatusChange?: (status: 'syncing' | 'synced' | 'denied' | 'error', detail?: string) => void;
 }
 
 export function isNativeCapacitorApp(): boolean {
@@ -155,7 +155,7 @@ export async function initNativeAndroidPush(
     handlers.onStatusChange?.(granted ? 'syncing' : 'denied');
 
     const regHandle = await PushNotifications.addListener('registration', async (token: Token) => {
-      if (disposed || !db || !token?.value) return;
+      if (!db || !token?.value) return;
       try {
         await setDoc(doc(db, 'push_tokens', uid), {
           userId: uid,
@@ -164,16 +164,22 @@ export async function initNativeAndroidPush(
           platform: 'android-apk',
           updatedAt: serverTimestamp(),
         });
-        handlers.onStatusChange?.('synced');
-      } catch {
-        handlers.onStatusChange?.('error');
+        if (!disposed) {
+          handlers.onStatusChange?.('synced', 'Device token saved');
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Failed saving push_tokens';
+        if (!disposed) {
+          handlers.onStatusChange?.('error', msg);
+        }
       }
     });
     listenerHandles.push(regHandle);
 
-    const errHandle = await PushNotifications.addListener('registrationError', () => {
+    const errHandle = await PushNotifications.addListener('registrationError', (err) => {
       if (!disposed) {
-        handlers.onStatusChange?.('error');
+        const msg = typeof err?.error === 'string' && err.error ? err.error : 'FCM registration error';
+        handlers.onStatusChange?.('error', msg);
       }
     });
     listenerHandles.push(errHandle);
@@ -215,9 +221,10 @@ export async function initNativeAndroidPush(
     listenerHandles.push(actionHandle);
 
     await PushNotifications.register();
-  } catch {
+  } catch (err) {
     if (!disposed) {
-      handlers.onStatusChange?.('error');
+      const msg = err instanceof Error ? err.message : 'Native push init failed';
+      handlers.onStatusChange?.('error', msg);
     }
   }
 

@@ -66,6 +66,7 @@ export function NotificationsPage() {
     isInIframe,
     isNativeApp,
     fcmSyncStatus,
+    fcmErrorDetail,
     requestBrowserAlerts,
     toggleBrowserAlerts,
   } = useNotifications();
@@ -157,8 +158,12 @@ export function NotificationsPage() {
                 {browserPermission === 'granted'
                   ? browserAlertsEnabled
                     ? fcmSyncStatus === 'synced'
-                      ? 'Active'
-                      : 'Enabled'
+                      ? 'Active (Device Registered)'
+                      : fcmSyncStatus === 'syncing'
+                        ? 'Registering device...'
+                        : fcmSyncStatus === 'error'
+                          ? fcmErrorDetail || 'Sync error — tap Retry'
+                          : 'Enabled'
                     : 'Paused'
                   : browserPermission === 'denied'
                     ? 'Blocked in phone settings'
@@ -174,6 +179,14 @@ export function NotificationsPage() {
               className="px-3.5 py-2 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold whitespace-nowrap shrink-0 transition-all"
             >
               Enable Notifications
+            </button>
+          ) : isNativeApp && fcmSyncStatus !== 'synced' ? (
+            <button
+              type="button"
+              onClick={() => void requestBrowserAlerts()}
+              className="px-3.5 py-2 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold whitespace-nowrap shrink-0 transition-all"
+            >
+              Sync Push Token
             </button>
           ) : (
             <button
