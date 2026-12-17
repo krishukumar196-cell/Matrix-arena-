@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { isFirebaseConfigured } from './lib/firebase';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { NotificationProvider } from './hooks/useNotifications';
+import { PlayerConfigProvider, usePlayerConfig } from './hooks/usePlayerConfig';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { ArenaEmblem } from './components/ArenaEmblem';
@@ -22,6 +23,7 @@ import { NotificationsPage } from './pages/NotificationsPage';
 
 function AppRoutes() {
   const { user, authReady } = useAuth();
+  const { customization } = usePlayerConfig();
 
   if (!authReady) {
     return (
@@ -29,10 +31,10 @@ function AppRoutes() {
         <ArenaEmblem size="xl" loading />
         <div className="text-center space-y-1">
           <div className="font-display text-xl font-bold tracking-[0.22em] text-[#C6FF2E]">
-            MATRIX ARENA
+            {customization.appName}
           </div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
-            Free Fire Esports
+            {customization.appTagline}
           </p>
         </div>
         <Loader2 className="w-5 h-5 text-[#C6FF2E] animate-spin" aria-label="Loading Matrix Arena" />
@@ -94,11 +96,13 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <NotificationProvider>
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
-        </NotificationProvider>
+        <PlayerConfigProvider>
+          <NotificationProvider>
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </NotificationProvider>
+        </PlayerConfigProvider>
       </AuthProvider>
     </ErrorBoundary>
   );

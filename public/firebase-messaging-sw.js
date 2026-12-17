@@ -29,7 +29,7 @@ messaging.onBackgroundMessage((payload) => {
   return self.registration.showNotification(title, {
     body,
     icon: notif.icon || '/pwa-192x192.png',
-    badge: '/pwa-192x192.png',
+    badge: '/notif-badge.png',
     tag,
     vibrate: [150, 80, 150],
     renotify: true,

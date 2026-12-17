@@ -1,17 +1,31 @@
+import { useOptionalPlayerConfig } from '../hooks/usePlayerConfig';
+
 interface ArenaEmblemProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
   loading?: boolean;
   className?: string;
+  src?: string;
+  alt?: string;
 }
 
 const SIZE_MAP = {
-  sm: 'w-9 h-9',
-  md: 'w-14 h-14',
-  lg: 'w-20 h-20',
-  xl: 'w-28 h-28',
+  sm: 'w-7 h-7 sm:w-8 sm:h-8',
+  md: 'w-12 h-12 sm:w-14 sm:h-14',
+  lg: 'w-18 h-18 sm:w-20 sm:h-20',
+  xl: 'w-24 h-24 sm:w-28 sm:h-28',
 } as const;
 
-export function ArenaEmblem({ size = 'md', loading = false, className = '' }: ArenaEmblemProps) {
+export function ArenaEmblem({
+  size = 'md',
+  loading = false,
+  className = '',
+  src,
+  alt,
+}: ArenaEmblemProps) {
+  const config = useOptionalPlayerConfig();
+  const resolvedSrc = src || config?.customization.logoUrl || '/matrix-logo.png';
+  const resolvedAlt = alt || `${config?.customization.appName || 'Matrix Arena'} Logo`;
+
   return (
     <div
       className={`relative inline-flex items-center justify-center shrink-0 ${SIZE_MAP[size]} ${className}`}
@@ -22,8 +36,8 @@ export function ArenaEmblem({ size = 'md', loading = false, className = '' }: Ar
       )}
       <div className="w-full h-full rounded-full bg-black border-2 border-[#C6FF2E]/85 shadow-[0_0_24px_rgba(198,255,46,0.28)] overflow-hidden p-0.5">
         <img
-          src="/matrix-logo.png"
-          alt="Matrix Arena Logo"
+          src={resolvedSrc}
+          alt={resolvedAlt}
           className="w-full h-full object-contain rounded-full"
         />
       </div>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, Lock, Mail, User } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { usePlayerConfig } from '../hooks/usePlayerConfig';
 import { extractFriendlyError } from '../lib/firebase';
 import { isNativeCapacitorApp } from '../lib/nativePush';
 import {
@@ -14,6 +15,7 @@ import { ArenaEmblem } from '../components/ArenaEmblem';
 
 export function AuthPage() {
   const { signInWithEmail, signUpWithEmail, signInWithGoogle, user } = useAuth();
+  const { customization } = usePlayerConfig();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = (location.state as { from?: string } | null)?.from || '/';
@@ -121,11 +123,16 @@ export function AuthPage() {
     <div className="min-h-screen bg-[#07080A] text-slate-100 flex items-center justify-center px-4 py-8">
       <div className="w-full max-w-md bg-[#10131A] border border-[#222938] rounded-2xl px-6 py-7 sm:px-8 space-y-6 shadow-2xl">
         {/* Brand Header */}
-        <div className="text-center space-y-2.5">
+        <div className="text-center space-y-2">
           <ArenaEmblem size="xl" className="mx-auto" />
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            {mode === 'signup' ? 'Register' : 'Log In'}
-          </h1>
+          <div className="pt-1">
+            <div className="font-display text-xs font-bold tracking-[0.2em] text-[#C6FF2E] uppercase">
+              {customization.appName}
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight mt-0.5">
+              {mode === 'signup' ? 'Register' : 'Log In'}
+            </h1>
+          </div>
         </div>
 
         {/* Register / Log In Segmented Switcher */}

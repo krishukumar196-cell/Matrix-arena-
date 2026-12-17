@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Crown,
   Flame,
+  Megaphone,
   Play,
   Trophy,
 } from 'lucide-react';
@@ -18,22 +19,24 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
-  ARENA_ARTWORK,
-  HERO_BANNER_IMAGE,
-  MAP_VISUALS,
   aggregatePlayerRankings,
   formatInr,
-  isClashSquadMode,
-  isCsOrLoneWolfMode,
-  isLoneWolfMode,
   type BrowseModeKey,
 } from '../lib/scoring';
 import { useAuth } from '../hooks/useAuth';
+import {
+  DEFAULT_BANNER_TEMPLATES,
+  DEFAULT_MODE_TEMPLATES,
+  matchesCustomOrStandardMode,
+  resolveModeRouteParam,
+  usePlayerConfig,
+} from '../hooks/usePlayerConfig';
 import { formatPoints } from '../lib/wallet';
 import type { MatchResult, Tournament, TournamentMode, TournamentStatus } from '../types/models';
 
 export function LobbyPage() {
   const { user } = useAuth();
+  const { customization, banners, hasCustomBanners, modes, hasCustomModes } = usePlayerConfig();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [verifiedResults, setVerifiedResults] = useState<MatchResult[]>([]);
   const [bannerIndex, setBannerIndex] = useState(0);
@@ -111,112 +114,104 @@ export function LobbyPage() {
     [verifiedResults],
   );
 
-  const counts = useMemo(() => {
-    const active = tournaments.filter((t) => t.status !== 'cancelled');
-    return {
-      upcoming: active.filter((t) => t.status === 'upcoming').length,
-      live: active.filter((t) => t.status === 'live').length,
-      completed: active.filter((t) => t.status === 'completed').length,
-      paid: active.filter((t) => t.entryFee > 0).length,
-      free: active.filter((t) => t.entryFee === 0).length,
-      solo: active.filter((t) => t.mode === 'BR_SOLO' && !isCsOrLoneWolfMode(t.mode, t.rules)).length,
-      duo: active.filter((t) => t.mode === 'BR_DUO' && !isCsOrLoneWolfMode(t.mode, t.rules)).length,
-      squad: active.filter((t) => t.mode === 'BR_SQUAD' && !isCsOrLoneWolfMode(t.mode, t.rules)).length,
-      clash: active.filter((t) => isClashSquadMode(t.mode, t.rules)).length,
-      loneWolf: active.filter((t) => isLoneWolfMode(t.mode, t.rules)).length,
-      openCount: active.filter((t) => t.status === 'upcoming' || t.status === 'live').length,
-      totalPrizePool: active.reduce((sum, t) => sum + t.prizePool, 0),
-    };
-  }, [tournaments]);
-
-  const slides = useMemo(
-    () => [
-      {
-        image: ARENA_ARTWORK.promoBanner,
-        kicker: 'COMPETITIVE CUSTOM LOBBIES',
-        title: 'PLAY & WIN PRIZES',
-        meta:
-          counts.openCount > 0
-            ? `${counts.openCount} Open Lobbies · ${formatInr(counts.totalPrizePool)} Prize Pool`
-            : 'Daily Free Fire Custom Rooms',
-        cta: 'Enter Paid Arena',
-        to: '/browse/paid',
-      },
-      {
-        image: HERO_BANNER_IMAGE,
-        kicker: 'WALLET & UPI PAYOUTS',
-        title: 'INSTANT WALLET',
-        meta: 'Deposit via UPI · Withdraw Winnings Anytime',
-        cta: 'Open Wallet',
-        to: '/wallet',
-      },
-      {
-        image: MAP_VISUALS.Kalahari.imageUrl || HERO_BANNER_IMAGE,
-        kicker: 'SEASON STANDINGS',
-        title: 'TOP RANKINGS',
-        meta:
-          playerRankings.length > 0
-            ? `${playerRankings.length} Ranked Players · Verified Points`
-            : 'Verified Match Points Leaderboard',
-        cta: 'View Ranks',
-        to: '/leaderboard',
-      },
-    ],
-    [counts.openCount, counts.totalPrizePool, playerRankings.length],
+  const joinableTournaments = useMemo(
+    () => tournaments.filter((t) => t.status === 'upcoming'),
+    [tournaments],
   );
 
+  const counts = useMemo(() => {
+    return {
+      upcoming: joinableTournaments.length,
+      paid: joinableTournaments.filter((t) => t.entryFee > 0).length,
+      free: joinableTournaments.filter((t) => t.entryFee === 0).length,
+      openCount: joinableTournaments.length,
+      totalPrizePool: joinableTournaments.reduce((sum, t) => sum + t.prizePool, 0),
+    };
+  }, [joinableTournaments]);
+
+  const slides = useMemo(() => {
+    const activeConfigured = hasCustomBanners ? banners.filter((b) => b.active) : [];
+    const source = activeConfigured.length > 0 ? activeConfigured : DEFAULT_BANNER_TEMPLATES;
+
+    return source.map((item) => {
+      const safeTo = item.link && item.link.startsWith('/') ? item.link : '/browse/all';
+      let meta = item.subtitle?.trim() || '';
+      if (item.id === 'default_paid_arena' && counts.openCount > 0 && !hasCustomBanners) {
+        meta = `${counts.openCount} Open Lobbies · ${formatInr(counts.totalPrizePool)} Prize Pool`;
+      } else if (
+        item.id === 'default_rankings' &&
+        playerRankings.length > 0 &&
+        !hasCustomBanners
+      ) {
+        meta = `${playerRankings.length} Ranked Players · Verified Points`;
+      }
+      return {
+        id: item.id,
+        image: item.imageUrl || DEFAULT_BANNER_TEMPLATES[0].imageUrl,
+        kicker: item.kicker?.trim() || 'FEATURED ARENA',
+        title: item.title,
+        meta,
+        cta: item.ctaLabel?.trim() || 'Explore',
+        to: safeTo,
+      };
+    });
+  }, [hasCustomBanners, banners, counts.openCount, counts.totalPrizePool, playerRankings.length]);
+
   useEffect(() => {
+    if (slides.length <= 1) return;
     const timer = window.setInterval(() => {
       setBannerIndex((prev) => (prev + 1) % slides.length);
     }, 5500);
     return () => window.clearInterval(timer);
   }, [slides.length]);
 
-  const activeSlide = slides[bannerIndex] ?? slides[0];
+  const safeBannerIdx = slides.length > 0 ? bannerIndex % slides.length : 0;
+  const activeSlide = slides[safeBannerIdx] ?? slides[0];
 
-  const popularModes: {
-    key: BrowseModeKey;
-    title: string;
-    count: number;
-    image: string;
-  }[] = [
-    {
-      key: 'BR_SOLO',
-      title: 'BR Solo',
-      count: counts.solo,
-      image: MAP_VISUALS.Bermuda.imageUrl || HERO_BANNER_IMAGE,
-    },
-    {
-      key: 'BR_DUO',
-      title: 'BR Duo',
-      count: counts.duo,
-      image: MAP_VISUALS.Kalahari.imageUrl || HERO_BANNER_IMAGE,
-    },
-    {
-      key: 'BR_SQUAD',
-      title: 'BR Squad',
-      count: counts.squad,
-      image: MAP_VISUALS.Purgatory.imageUrl || HERO_BANNER_IMAGE,
-    },
-    {
-      key: 'CLASH_SQUAD',
-      title: 'Clash Squad',
-      count: counts.clash,
-      image: ARENA_ARTWORK.clashMode,
-    },
-    {
-      key: 'LONE_WOLF',
-      title: 'Lone Wolf',
-      count: counts.loneWolf,
-      image: MAP_VISUALS['Iron Cage'].imageUrl || ARENA_ARTWORK.clashMode,
-    },
-  ];
+  const popularModes = useMemo(() => {
+    const activeConfigured = hasCustomModes
+      ? modes.filter((m) => m.active && m.showInLobby)
+      : [];
+    const source =
+      activeConfigured.length > 0
+        ? activeConfigured
+        : DEFAULT_MODE_TEMPLATES.filter((m) => m.showInLobby);
+
+    return source.map((m) => ({
+      id: m.id,
+      routeParam: resolveModeRouteParam(m) as BrowseModeKey | string,
+      title: m.label,
+      count: joinableTournaments.filter((t) => matchesCustomOrStandardMode(t, m)).length,
+      image: m.imageUrl || DEFAULT_BANNER_TEMPLATES[0].imageUrl,
+    }));
+  }, [hasCustomModes, modes, joinableTournaments]);
+
+  const announcementSafeLink =
+    customization.announcementLink && customization.announcementLink.startsWith('/')
+      ? customization.announcementLink
+      : '/browse/all';
 
   return (
     <div className="space-y-7">
+      {/* Live Admin Announcement Banner */}
+      {customization.announcementEnabled && customization.announcementText && (
+        <Link
+          to={announcementSafeLink}
+          className="flex items-center justify-between gap-3 rounded-xl bg-[#C6FF2E]/12 border border-[#C6FF2E]/45 hover:border-[#C6FF2E] px-4 py-2.5 transition-colors"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Megaphone className="w-4 h-4 text-[#C6FF2E] shrink-0" aria-hidden="true" />
+            <span className="text-xs sm:text-sm font-medium text-white truncate">
+              {customization.announcementText}
+            </span>
+          </div>
+          <ChevronRight className="w-4 h-4 text-[#C6FF2E] shrink-0" aria-hidden="true" />
+        </Link>
+      )}
+
       {/* Hero Tournament Showcase */}
       <section className="relative overflow-hidden rounded-2xl border border-[#222938] bg-[#10131A]">
-        <div className="relative h-48 sm:h-64">
+        <div className="relative h-60 sm:h-72">
           <Link to={activeSlide.to} className="block w-full h-full group">
             <img
               src={activeSlide.image}
@@ -231,10 +226,10 @@ export function LobbyPage() {
                   <div className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#C6FF2E]">
                     {activeSlide.kicker}
                   </div>
-                  <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-wide text-white leading-none mt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                  <h1 className="font-display text-2xl sm:text-5xl font-bold tracking-wide text-white leading-none mt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
                     {activeSlide.title}
                   </h1>
-                  <p className="text-xs sm:text-sm font-mono tabular-nums text-slate-200 mt-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+                  <p className="text-[11px] sm:text-sm font-mono tabular-nums text-slate-200 mt-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
                     {activeSlide.meta}
                   </p>
                 </div>
@@ -267,19 +262,21 @@ export function LobbyPage() {
         </div>
 
         {/* Crisp Segmented Slide Indicator Bar */}
-        <div className="bg-[#0B0D12] border-t border-[#1D222F] px-4 py-2 flex items-center justify-center gap-2">
-          {slides.map((slide, idx) => (
-            <button
-              key={slide.title}
-              type="button"
-              aria-label={slide.title}
-              onClick={() => setBannerIndex(idx)}
-              className={`h-1.5 rounded-sm transition-all ${
-                idx === bannerIndex ? 'w-7 bg-[#C6FF2E]' : 'w-2 bg-[#2B3344] hover:bg-[#414D66]'
-              }`}
-            />
-          ))}
-        </div>
+        {slides.length > 1 && (
+          <div className="bg-[#0B0D12] border-t border-[#1D222F] px-4 py-2 flex items-center justify-center gap-2">
+            {slides.map((slide, idx) => (
+              <button
+                key={`${slide.id}-${idx}`}
+                type="button"
+                aria-label={slide.title}
+                onClick={() => setBannerIndex(idx)}
+                className={`h-1.5 rounded-sm transition-all ${
+                  idx === safeBannerIdx ? 'w-7 bg-[#C6FF2E]' : 'w-2 bg-[#2B3344] hover:bg-[#414D66]'
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Exclusive Folders (PAID MATCHES / FREE MATCHES) */}
@@ -287,7 +284,7 @@ export function LobbyPage() {
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white flex items-center gap-2">
             <Flame className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
-            <span>TOURNAMENT DIVISIONS</span>
+            <span>{customization.divisionsTitle}</span>
           </h2>
           <Link
             to="/browse/all"
@@ -300,27 +297,27 @@ export function LobbyPage() {
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <Link
             to="/browse/paid"
-            className="group relative h-44 sm:h-56 rounded-2xl overflow-hidden border border-[#222938] hover:border-[#C6FF2E] transition-colors bg-[#10131A]"
+            className="group relative h-52 sm:h-60 rounded-2xl overflow-hidden border border-[#222938] hover:border-[#C6FF2E] transition-colors bg-[#10131A]"
           >
             <img
-              src={ARENA_ARTWORK.paidCard}
-              alt="Paid Matches"
+              src={customization.paidCardImageUrl}
+              alt={customization.paidCardTitle}
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/40 to-[#07080A]/10" />
-            <div className="relative z-10 h-full p-3.5 sm:p-5 flex flex-col justify-between">
-              <div className="text-[11px] font-mono tabular-nums font-semibold text-emerald-300 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+            <div className="relative z-10 h-full p-3 sm:p-5 flex flex-col justify-between">
+              <div className="text-[10px] sm:text-[11px] font-mono tabular-nums font-semibold text-emerald-300 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
                 {counts.paid} {counts.paid === 1 ? 'MATCH' : 'MATCHES'}
               </div>
               <div className="flex items-end justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-display text-xl sm:text-3xl font-bold tracking-wide text-white leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                    PAID MATCHES
+                  <div className="font-display text-lg sm:text-3xl font-bold tracking-wide text-white leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                    {customization.paidCardTitle}
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1 min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-[#C6FF2E] text-[#07080A] text-[11px] font-bold tracking-wide shrink-0">
-                  <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 min-h-[28px] sm:min-h-[36px] px-2 sm:px-3.5 rounded-lg bg-[#C6FF2E] text-[#07080A] text-[10px] sm:text-[11px] font-bold tracking-wide shrink-0">
+                  <Play className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
                   PLAY
                 </span>
               </div>
@@ -329,27 +326,27 @@ export function LobbyPage() {
 
           <Link
             to="/browse/free"
-            className="group relative h-44 sm:h-56 rounded-2xl overflow-hidden border border-[#222938] hover:border-[#C6FF2E] transition-colors bg-[#10131A]"
+            className="group relative h-52 sm:h-60 rounded-2xl overflow-hidden border border-[#222938] hover:border-[#C6FF2E] transition-colors bg-[#10131A]"
           >
             <img
-              src={ARENA_ARTWORK.freeCard}
-              alt="Free Matches"
+              src={customization.freeCardImageUrl}
+              alt={customization.freeCardTitle}
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/40 to-[#07080A]/10" />
-            <div className="relative z-10 h-full p-3.5 sm:p-5 flex flex-col justify-between">
-              <div className="text-[11px] font-mono tabular-nums font-semibold text-[#D9FF6E] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+            <div className="relative z-10 h-full p-3 sm:p-5 flex flex-col justify-between">
+              <div className="text-[10px] sm:text-[11px] font-mono tabular-nums font-semibold text-[#D9FF6E] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
                 {counts.free} {counts.free === 1 ? 'MATCH' : 'MATCHES'}
               </div>
               <div className="flex items-end justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-display text-xl sm:text-3xl font-bold tracking-wide text-white leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                    FREE MATCHES
+                  <div className="font-display text-lg sm:text-3xl font-bold tracking-wide text-white leading-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
+                    {customization.freeCardTitle}
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1 min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-[#C6FF2E] text-[#07080A] text-[11px] font-bold tracking-wide shrink-0">
-                  <Play className="w-3 h-3 fill-current" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 min-h-[28px] sm:min-h-[36px] px-2 sm:px-3.5 rounded-lg bg-[#C6FF2E] text-[#07080A] text-[10px] sm:text-[11px] font-bold tracking-wide shrink-0">
+                  <Play className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
                   PLAY
                 </span>
               </div>
@@ -361,12 +358,12 @@ export function LobbyPage() {
       {/* Popular Formats (Structured Esports Mode Tiles) */}
       <section aria-label="Popular modes" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white">
-            POPULAR MODES
+          <h2 className="font-display text-lg sm:text-2xl font-bold tracking-wide text-white">
+            {customization.popularModesTitle}
           </h2>
           <Link
             to="/browse/all"
-            className="inline-flex items-center min-h-[36px] text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
+            className="inline-flex items-center min-h-[34px] text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
           >
             All Folders →
           </Link>
@@ -375,11 +372,11 @@ export function LobbyPage() {
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
           {popularModes.map((item) => (
             <Link
-              key={item.key}
-              to={`/browse/all/${item.key}`}
+              key={item.id}
+              to={`/browse/all/${item.routeParam}`}
               className="group flex flex-col rounded-xl bg-[#10131A] hover:bg-[#161B25] border border-[#222938] hover:border-[#C6FF2E]/70 overflow-hidden transition-colors"
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0A0C10]">
+              <div className="relative aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden bg-[#0A0C10]">
                 <img
                   src={item.image}
                   alt={item.title}
@@ -388,8 +385,8 @@ export function LobbyPage() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#10131A] via-transparent to-transparent" />
               </div>
-              <div className="px-3 py-2.5 flex items-center justify-between gap-2">
-                <span className="font-display text-base font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+              <div className="px-2.5 py-2 flex items-center justify-between gap-2">
+                <span className="font-display text-sm sm:text-base font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
                   {item.title}
                 </span>
                 <span
@@ -410,7 +407,7 @@ export function LobbyPage() {
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white flex items-center gap-2">
             <Crown className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
-            <span>TOP PLAYERS</span>
+            <span>{customization.topPlayersTitle}</span>
           </h2>
           <Link
             to="/leaderboard"

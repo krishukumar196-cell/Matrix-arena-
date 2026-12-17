@@ -1,9 +1,10 @@
-const CACHE_NAME = 'matrix-arena-shell-v3';
+const CACHE_NAME = 'matrix-arena-shell-v5';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/matrix-logo.png',
+  '/notif-badge.png',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/pwa-maskable-512x512.png',
@@ -113,7 +114,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(title, {
       body,
       icon: '/pwa-192x192.png',
-      badge: '/pwa-192x192.png',
+      badge: '/notif-badge.png',
       tag,
       vibrate: [150, 80, 150],
       renotify: true,

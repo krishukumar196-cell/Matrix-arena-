@@ -23,6 +23,7 @@ export interface AppNotification {
 
 export interface BuildNotificationsInput {
   userId?: string;
+  userCreatedAtMs?: number;
   nowMs: number;
   registrations: Registration[];
   tournamentsById: Record<string, Tournament>;
@@ -45,8 +46,13 @@ export function isNotificationForPlayer(
   doc: NotificationDoc,
   userId: string | undefined,
   joinedTournamentIds: Set<string>,
+  userCreatedAtMs?: number,
 ): boolean {
-  if (doc.audience === 'all') {
+  if (doc.audience === 'all' || doc.userId === 'ALL') {
+    const docMs = getMs(doc.createdAt);
+    if (userCreatedAtMs && userCreatedAtMs > 0 && docMs > 0 && docMs < userCreatedAtMs - 60_000) {
+      return false;
+    }
     return true;
   }
   if (doc.audience === 'player') {
@@ -55,10 +61,7 @@ export function isNotificationForPlayer(
   if (doc.audience === 'tournament') {
     return Boolean(doc.tournamentId && joinedTournamentIds.has(doc.tournamentId));
   }
-  // Legacy fallback using userId: 'ALL' | uid
-  if (doc.userId === 'ALL') {
-    return true;
-  }
+  // Legacy fallback using userId: uid
   if (doc.userId && userId) {
     return doc.userId === userId;
   }
@@ -69,6 +72,7 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
   const items: AppNotification[] = [];
   const {
     userId,
+    userCreatedAtMs,
     nowMs,
     registrations,
     tournamentsById,
@@ -89,7 +93,7 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
 
   // 1. Custom admin broadcasts, tournament announcements & player-targeted notifications
   adminNotifications.forEach((doc) => {
-    if (!isNotificationForPlayer(doc, userId, bookedTourneyIds)) {
+    if (!isNotificationForPlayer(doc, userId, bookedTourneyIds, userCreatedAtMs)) {
       return;
     }
 

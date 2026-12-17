@@ -11,7 +11,6 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowLeft,
-  BookmarkCheck,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -40,10 +39,15 @@ import {
   isCsOrLoneWolfMode,
   parseTournamentRuleMeta,
 } from '../lib/scoring';
+import {
+  filterBookedRegistrationsForUser,
+  type MyMatchStageTab,
+} from '../lib/playerConfigHelpers';
 import { submitMatchResultTransaction } from '../lib/tournamentService';
 import { formatPoints } from '../lib/wallet';
 import type { CompressedImageResult } from '../lib/imageCompress';
 import { useAuth } from '../hooks/useAuth';
+import { usePlayerConfig } from '../hooks/usePlayerConfig';
 import { CountdownTimer } from '../components/CountdownTimer';
 import { ImageUploader } from '../components/ImageUploader';
 import type {
@@ -53,7 +57,11 @@ import type {
   TournamentRoom,
 } from '../types/models';
 
-type MatchFolderKey = 'booked' | 'upcoming' | 'complete';
+const MY_MATCH_TABS: { value: MyMatchStageTab; label: string }[] = [
+  { value: 'upcoming', label: 'UPCOMING' },
+  { value: 'live', label: 'LIVE' },
+  { value: 'completed', label: 'COMPLETED' },
+];
 
 function getTournamentTiming(tournament?: Tournament) {
   const now = Date.now();
@@ -324,11 +332,13 @@ function RoomCredentialsBox({
 
 export function MyMatchesPage() {
   const { user, profile, authReady } = useAuth();
+  const { getMapPosterUrl } = usePlayerConfig();
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [resultsByTourney, setResultsByTourney] = useState<Record<string, MatchResult>>({});
   const [tournamentsById, setTournamentsById] = useState<Record<string, Tournament>>({});
   const [loading, setLoading] = useState(true);
-  const [activeFolder, setActiveFolder] = useState<MatchFolderKey | null>(null);
+  const [activeTab, setActiveTab] = useState<MyMatchStageTab>('upcoming');
+  const [autoSwitchedTab, setAutoSwitchedTab] = useState(false);
   const [selectedRegId, setSelectedRegId] = useState<string | null>(null);
 
   // Result modal state
@@ -345,6 +355,8 @@ export function MyMatchesPage() {
   useEffect(() => {
     if (!authReady) return;
     if (!db || !user) {
+      setRegistrations([]);
+      setTournamentsById({});
       setLoading(false);
       return;
     }
@@ -359,6 +371,7 @@ export function MyMatchesPage() {
       async (snap) => {
         const list = snap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<Registration, 'id'>) }))
+          .filter((reg) => reg.userId === user.uid)
           .sort(
             (a, b) =>
               (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0),
@@ -415,62 +428,50 @@ export function MyMatchesPage() {
     };
   }, [authReady, user]);
 
-  const counts = useMemo(() => {
-    let upcoming = 0;
-    let complete = 0;
-    registrations.forEach((reg) => {
-      const tourney = tournamentsById[reg.tournamentId];
-      if (tourney?.status === 'completed' || tourney?.status === 'cancelled') {
-        complete += 1;
-      } else {
-        upcoming += 1;
-      }
-    });
-    return { booked: registrations.length, upcoming, complete };
-  }, [registrations, tournamentsById]);
+  const tabCounts = useMemo(
+    () => ({
+      upcoming: filterBookedRegistrationsForUser(
+        registrations,
+        tournamentsById,
+        user?.uid,
+        'upcoming',
+      ).length,
+      live: filterBookedRegistrationsForUser(
+        registrations,
+        tournamentsById,
+        user?.uid,
+        'live',
+      ).length,
+      completed: filterBookedRegistrationsForUser(
+        registrations,
+        tournamentsById,
+        user?.uid,
+        'completed',
+      ).length,
+    }),
+    [registrations, tournamentsById, user?.uid],
+  );
 
-  const visibleRegistrations = useMemo(() => {
-    if (!activeFolder) return [];
-    if (activeFolder === 'booked') return registrations;
-    return registrations.filter((reg) => {
-      const tourney = tournamentsById[reg.tournamentId];
-      const isDone = tourney?.status === 'completed' || tourney?.status === 'cancelled';
-      return activeFolder === 'complete' ? isDone : !isDone;
-    });
-  }, [registrations, tournamentsById, activeFolder]);
-
-  const folderMeta: Record<
-    MatchFolderKey,
-    {
-      title: string;
-      count: number;
-      accentClass: string;
-      badgeClass: string;
-      icon: React.ComponentType<{ className?: string }>;
+  useEffect(() => {
+    if (loading || autoSwitchedTab) return;
+    if (tabCounts.upcoming === 0 && tabCounts.live > 0) {
+      setActiveTab('live');
+    } else if (tabCounts.upcoming === 0 && tabCounts.live === 0 && tabCounts.completed > 0) {
+      setActiveTab('completed');
     }
-  > = {
-    booked: {
-      title: 'Booked',
-      count: counts.booked,
-      accentClass: 'bg-[#C6FF2E]/12 border-[#C6FF2E]/40 text-[#C6FF2E]',
-      badgeClass: 'bg-[#C6FF2E] text-[#07080A]',
-      icon: BookmarkCheck,
-    },
-    upcoming: {
-      title: 'Upcoming',
-      count: counts.upcoming,
-      accentClass: 'bg-emerald-500/12 border-emerald-500/35 text-emerald-400',
-      badgeClass: 'bg-emerald-400 text-[#07080A]',
-      icon: CalendarClock,
-    },
-    complete: {
-      title: 'Complete',
-      count: counts.complete,
-      accentClass: 'bg-amber-500/12 border-amber-500/35 text-amber-300',
-      badgeClass: 'bg-[#2B3344] text-slate-100',
-      icon: CheckCircle2,
-    },
-  };
+    setAutoSwitchedTab(true);
+  }, [loading, autoSwitchedTab, tabCounts]);
+
+  const visibleRegistrations = useMemo(
+    () =>
+      filterBookedRegistrationsForUser(
+        registrations,
+        tournamentsById,
+        user?.uid,
+        activeTab,
+      ),
+    [registrations, tournamentsById, user?.uid, activeTab],
+  );
 
   const selectedRegistration = useMemo(
     () => registrations.find((r) => r.id === selectedRegId) ?? null,
@@ -548,103 +549,58 @@ export function MyMatchesPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header: Folder Root OR Opened Folder */}
-      {activeFolder ? (
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setActiveFolder(null)}
-            aria-label="Back to My Matches folders"
-            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] flex items-center justify-center text-slate-200 shrink-0 transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          </button>
-          <div className="flex items-center gap-2.5 min-w-0">
-            <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white truncate">
-              {folderMeta[activeFolder].title}
-            </h1>
-            <span
-              className={`px-2 py-0.5 rounded-md font-mono tabular-nums text-xs font-bold ${folderMeta[activeFolder].badgeClass}`}
-            >
-              {folderMeta[activeFolder].count}
-            </span>
-          </div>
-        </div>
-      ) : (
+      <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white">
           My Matches
         </h1>
-      )}
+        <span className="font-mono tabular-nums text-xs text-slate-400">
+          {tabCounts.upcoming + tabCounts.live + tabCounts.completed} Booked
+        </span>
+      </div>
+
+      {/* UPCOMING | LIVE | COMPLETED Tabs */}
+      <div
+        role="tablist"
+        aria-label="My booked match stages"
+        className="grid grid-cols-3 border-b border-[#222938]"
+      >
+        {MY_MATCH_TABS.map((tab) => {
+          const active = activeTab === tab.value;
+          const count = tabCounts[tab.value];
+          return (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.value)}
+              className={`relative min-h-[44px] py-2.5 text-xs font-bold tracking-wider transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                active ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className="font-mono tabular-nums text-[11px] opacity-80">({count})</span>
+              {active && <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#C6FF2E]" />}
+            </button>
+          );
+        })}
+      </div>
 
       {loading ? (
         <div className="py-16 flex justify-center">
           <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading matches" />
         </div>
-      ) : !activeFolder ? (
-        /* 3 Organized Folders: Booked, Upcoming, Complete */
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          {(['booked', 'upcoming', 'complete'] as MatchFolderKey[]).map((folderKey) => {
-            const meta = folderMeta[folderKey];
-            const FolderIcon = meta.icon;
-            return (
-              <button
-                key={folderKey}
-                type="button"
-                onClick={() => setActiveFolder(folderKey)}
-                className="group relative text-left bg-[#10131A] hover:bg-[#161B25] border border-[#222938] hover:border-[#C6FF2E]/70 rounded-2xl p-4 sm:p-5 transition-colors flex sm:flex-col items-center sm:items-start justify-between gap-4"
-              >
-                <div className="flex sm:w-full items-center sm:justify-between gap-3.5 min-w-0">
-                  <div
-                    className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${meta.accentClass}`}
-                  >
-                    <FolderIcon className="w-5 h-5" aria-hidden="true" />
-                  </div>
-                  <div className="sm:hidden font-display text-xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
-                    {meta.title}
-                  </div>
-                  <span
-                    className={`hidden sm:inline-flex min-w-[28px] h-7 px-2.5 rounded-lg font-mono tabular-nums text-xs font-bold items-center justify-center ${meta.badgeClass}`}
-                  >
-                    {meta.count}
-                  </span>
-                </div>
-
-                <div className="hidden sm:flex w-full items-center justify-between gap-2 pt-2">
-                  <span className="font-display text-2xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
-                    {meta.title}
-                  </span>
-                  <ChevronRight
-                    className="w-5 h-5 text-slate-400 group-hover:text-[#C6FF2E] shrink-0 transition-transform group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </div>
-
-                <div className="flex sm:hidden items-center gap-2 shrink-0">
-                  <span
-                    className={`min-w-[28px] h-7 px-2 rounded-lg font-mono tabular-nums text-xs font-bold inline-flex items-center justify-center ${meta.badgeClass}`}
-                  >
-                    {meta.count}
-                  </span>
-                  <ChevronRight
-                    className="w-4 h-4 text-slate-400 group-hover:text-[#C6FF2E] transition-transform group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </div>
-              </button>
-            );
-          })}
-        </div>
       ) : visibleRegistrations.length === 0 ? (
         <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-8 text-center space-y-3">
           <Swords className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
           <p className="text-sm font-medium text-slate-400">
-            No {folderMeta[activeFolder].title.toLowerCase()} matches
+            No {activeTab} booked matches
           </p>
           <Link
             to="/"
             className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold transition-colors"
           >
-            Browse Matches
+            Browse Open Matches
           </Link>
         </div>
       ) : (
@@ -662,6 +618,9 @@ export function MyMatchesPage() {
             const visual = tourney
               ? MAP_VISUALS[mapLabel] ?? MAP_VISUALS[tourney.map] ?? MAP_VISUALS.Bermuda
               : MAP_VISUALS.Bermuda;
+            const fallbackMapPoster = tourney
+              ? (getMapPosterUrl(mapLabel) ?? getMapPosterUrl(tourney.map) ?? visual.imageUrl)
+              : visual.imageUrl;
 
             const statusLabel =
               reg.paymentStatus === 'approved'
@@ -697,12 +656,12 @@ export function MyMatchesPage() {
                   className={`relative w-full overflow-hidden ${
                     posterUrl
                       ? 'aspect-video bg-[#0A0C10]'
-                      : `h-32 bg-gradient-to-br ${visual.accentGradient}`
+                      : `h-40 sm:h-44 bg-gradient-to-br ${visual.accentGradient}`
                   }`}
                 >
-                  {(posterUrl || visual.imageUrl) && (
+                  {(posterUrl || fallbackMapPoster) && (
                     <img
-                      src={posterUrl || visual.imageUrl || ''}
+                      src={posterUrl || fallbackMapPoster || ''}
                       alt={tourney ? `${tourney.title} banner` : 'Tournament banner'}
                       referrerPolicy="no-referrer"
                       className={`w-full h-full object-cover object-top ${
@@ -711,22 +670,22 @@ export function MyMatchesPage() {
                     />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#10131A] via-[#10131A]/45 to-transparent" />
-                  <div className="absolute inset-x-4 bottom-2.5 flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-100 truncate drop-shadow">
+                  <div className="absolute inset-x-3.5 bottom-2 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-slate-100 truncate drop-shadow">
                       {tourney ? `${mapLabel} · ${modeLabel}` : reg.tournamentId} ·{' '}
                       <span className="font-mono text-slate-200">{entryLabel}</span>
                     </span>
-                    <span className={`text-xs font-mono font-bold shrink-0 drop-shadow ${statusColor}`}>
+                    <span className={`text-[11px] font-mono font-bold shrink-0 drop-shadow ${statusColor}`}>
                       {statusLabel}
                     </span>
                   </div>
                 </div>
 
                 {/* Card Summary */}
-                <div className="p-4 flex-1 flex flex-col justify-between gap-3 w-full">
+                <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5 w-full">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className="font-display text-xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+                      <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
                         {tourney ? tourney.title : 'Tournament Match'}
                       </h2>
                       <ChevronRight
@@ -799,9 +758,9 @@ export function MyMatchesPage() {
           aria-labelledby="match-detail-title"
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
         >
-          <div className="w-full sm:max-w-2xl bg-[#10131A] border border-[#222938] rounded-t-2xl sm:rounded-2xl max-h-[92vh] overflow-y-auto">
+          <div className="w-full sm:max-w-2xl bg-[#10131A] border border-[#222938] rounded-t-2xl sm:rounded-2xl max-h-[92vh] pb-[env(safe-area-inset-bottom)] overflow-y-auto">
             {/* Sticky Modal Header */}
-            <div className="sticky top-0 z-10 bg-[#10131A]/95 backdrop-blur border-b border-[#1D222F] px-5 py-3.5 flex items-center justify-between gap-3">
+            <div className="sticky top-0 z-10 bg-[#10131A]/95 backdrop-blur border-b border-[#1D222F] px-4 py-3 flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setSelectedRegId(null)}

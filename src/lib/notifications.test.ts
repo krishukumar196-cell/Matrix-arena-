@@ -287,3 +287,57 @@ test('formatNotificationTime returns readable relative labels', () => {
   assert.equal(formatNotificationTime(now - 8 * 60_000, now), '8m ago');
   assert.equal(formatNotificationTime(now - 3 * 3600_000, now), '3h ago');
 });
+
+test('buildPlayerNotifications hides old global broadcasts sent before user account signup', () => {
+  const now = 1_765_800_000_000;
+  const userCreatedAtMs = now - 600_000; // account created 10 minutes ago
+
+  const items = buildPlayerNotifications({
+    userId: 'new-user-1',
+    userCreatedAtMs,
+    nowMs: now,
+    registrations: [],
+    tournamentsById: {},
+    recentTournaments: [],
+    topups: [],
+    withdrawals: [],
+    matchResults: [],
+    adminNotifications: [
+      {
+        id: 'old-all',
+        title: 'Old Broadcast',
+        body: 'Sent hours before signup.',
+        audience: 'all',
+        createdAt: ts(now - 3_600_000),
+      },
+      {
+        id: 'old-legacy-all',
+        title: 'Old Legacy Broadcast',
+        body: 'Sent yesterday.',
+        userId: 'ALL',
+        createdAt: ts(now - 7_200_000),
+      },
+      {
+        id: 'fresh-all',
+        title: 'Fresh Broadcast',
+        body: 'Sent after signup.',
+        audience: 'all',
+        createdAt: ts(now - 120_000),
+      },
+      {
+        id: 'direct-msg',
+        title: 'Welcome Reward',
+        body: 'Direct message to new user.',
+        audience: 'player',
+        targetUserId: 'new-user-1',
+        createdAt: ts(now - 30_000),
+      },
+    ],
+  });
+
+  assert.ok(!items.some((n) => n.id === 'admin:old-all'));
+  assert.ok(!items.some((n) => n.id === 'admin:old-legacy-all'));
+  assert.ok(items.some((n) => n.id === 'admin:fresh-all'));
+  assert.ok(items.some((n) => n.id === 'admin:direct-msg'));
+});
+

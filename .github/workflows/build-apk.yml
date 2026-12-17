@@ -172,6 +172,8 @@ jobs:
           import android.content.Context;
           import android.content.Intent;
           import android.content.pm.PackageManager;
+          import android.graphics.Bitmap;
+          import android.graphics.BitmapFactory;
           import android.os.Build;
           import android.speech.RecognizerIntent;
           import android.speech.tts.TextToSpeech;
@@ -351,8 +353,17 @@ jobs:
                       smallIcon = android.R.drawable.ic_dialog_info;
                   }
 
+                  int largeIconRes = ctx.getResources().getIdentifier("ic_onesignal_large_icon_default", "drawable", ctx.getPackageName());
+                  if (largeIconRes == 0) {
+                      largeIconRes = ctx.getResources().getIdentifier("ic_launcher", "mipmap", ctx.getPackageName());
+                  }
+                  Bitmap largeIconBitmap = largeIconRes != 0
+                      ? BitmapFactory.decodeResource(ctx.getResources(), largeIconRes)
+                      : null;
+
                   NotificationCompat.Builder builder = new NotificationCompat.Builder(ctx, CHANNEL_ID)
                       .setSmallIcon(smallIcon)
+                      .setColor(0xFF84E300)
                       .setContentTitle(title)
                       .setContentText(body)
                       .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
@@ -361,6 +372,10 @@ jobs:
                       .setDefaults(NotificationCompat.DEFAULT_ALL)
                       .setAutoCancel(true)
                       .setContentIntent(pendingIntent);
+
+                  if (largeIconBitmap != null) {
+                      builder.setLargeIcon(largeIconBitmap);
+                  }
 
                   try {
                       NotificationManagerCompat.from(ctx).notify(notifId, builder.build());
@@ -473,20 +488,153 @@ jobs:
           }
           EOF
 
-          # 1c. Create clean monochrome vector notification small icons for MatrixVoice & OneSignal lockscreen alerts
-          mkdir -p android/app/src/main/res/drawable
-          cat << 'EOF' > android/app/src/main/res/drawable/ic_stat_matrix.xml
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="24dp"
-              android:height="24dp"
-              android:viewportWidth="24"
-              android:viewportHeight="24">
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M12,2L4,6V12C4,17.25 7.4,22.05 12,23.5C16.6,22.05 20,17.25 20,12V6L12,2ZM10.5,16.5L7,13L8.41,11.59L10.5,13.67L15.59,8.59L17,10L10.5,16.5Z" />
-          </vector>
+          # 1c. Generate Matrix Arena snake monochrome notification small icons (all densities) + neon green accent + large icon
+          rm -f android/app/src/main/res/drawable/ic_stat_matrix.xml android/app/src/main/res/drawable/ic_stat_onesignal_default.xml
+          mkdir -p android/app/src/main/res/values
+          mkdir -p android/app/src/main/res/drawable-mdpi android/app/src/main/res/drawable-hdpi android/app/src/main/res/drawable-xhdpi android/app/src/main/res/drawable-xxhdpi android/app/src/main/res/drawable-xxxhdpi
+
+          node -e '
+            const fs = require("fs");
+            const zlib = require("zlib");
+            if (!fs.existsSync("public/notif-badge.png")) {
+              throw new Error("Missing public/notif-badge.png for Android notification small icon");
+            }
+            function readPngRgba(filePath) {
+              const buf = fs.readFileSync(filePath);
+              if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error("Not a valid PNG: " + filePath);
+              let pos = 8, width = 0, height = 0, bitDepth = 0, colorType = 0;
+              const idatChunks = [];
+              while (pos < buf.length) {
+                const len = buf.readUInt32BE(pos);
+                const type = buf.slice(pos + 4, pos + 8).toString("ascii");
+                const data = buf.slice(pos + 8, pos + 8 + len);
+                if (type === "IHDR") {
+                  width = data.readUInt32BE(0);
+                  height = data.readUInt32BE(4);
+                  bitDepth = data[8];
+                  colorType = data[9];
+                } else if (type === "IDAT") {
+                  idatChunks.push(data);
+                } else if (type === "IEND") break;
+                pos += 12 + len;
+              }
+              if (bitDepth !== 8 || colorType !== 6) {
+                throw new Error(`Expected 8-bit RGBA PNG, got depth=${bitDepth} colorType=${colorType}`);
+              }
+              const raw = zlib.inflateSync(Buffer.concat(idatChunks));
+              const bpp = 4, stride = width * bpp;
+              const rgba = Buffer.alloc(height * stride);
+              const paeth = (a, b, c) => {
+                const p = a + b - c;
+                const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+                return (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+              };
+              for (let y = 0; y < height; y++) {
+                const filter = raw[y * (stride + 1)];
+                const rowIn = y * (stride + 1) + 1;
+                const rowOut = y * stride;
+                for (let x = 0; x < stride; x++) {
+                  const val = raw[rowIn + x];
+                  const a = x >= bpp ? rgba[rowOut + x - bpp] : 0;
+                  const b = y > 0 ? rgba[rowOut - stride + x] : 0;
+                  const c = (x >= bpp && y > 0) ? rgba[rowOut - stride + x - bpp] : 0;
+                  let recon = val;
+                  if (filter === 1) recon = (val + a) & 0xff;
+                  else if (filter === 2) recon = (val + b) & 0xff;
+                  else if (filter === 3) recon = (val + ((a + b) >> 1)) & 0xff;
+                  else if (filter === 4) recon = (val + paeth(a, b, c)) & 0xff;
+                  rgba[rowOut + x] = recon;
+                }
+              }
+              return { width, height, rgba };
+            }
+            function crc32(buf) {
+              let c = 0xffffffff;
+              for (let i = 0; i < buf.length; i++) {
+                c ^= buf[i];
+                for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+              }
+              return (c ^ 0xffffffff) >>> 0;
+            }
+            function makeChunk(type, data) {
+              const out = Buffer.alloc(12 + data.length);
+              out.writeUInt32BE(data.length, 0);
+              out.write(type, 4, 4, "ascii");
+              data.copy(out, 8);
+              out.writeUInt32BE(crc32(out.slice(4, 8 + data.length)), 8 + data.length);
+              return out;
+            }
+            function writePngRgba(filePath, width, height, rgba) {
+              const stride = width * 4;
+              const raw = Buffer.alloc(height * (stride + 1));
+              for (let y = 0; y < height; y++) {
+                raw[y * (stride + 1)] = 0;
+                rgba.copy(raw, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
+              }
+              const ihdr = Buffer.alloc(13);
+              ihdr.writeUInt32BE(width, 0);
+              ihdr.writeUInt32BE(height, 4);
+              ihdr[8] = 8; ihdr[9] = 6;
+              const idat = zlib.deflateSync(raw, { level: 9 });
+              fs.writeFileSync(filePath, Buffer.concat([
+                Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+                makeChunk("IHDR", ihdr),
+                makeChunk("IDAT", idat),
+                makeChunk("IEND", Buffer.alloc(0))
+              ]));
+            }
+            function downscaleBox(src, dstSize) {
+              const out = Buffer.alloc(dstSize * dstSize * 4);
+              const scale = src.width / dstSize;
+              for (let dy = 0; dy < dstSize; dy++) {
+                const sy0 = Math.floor(dy * scale);
+                const sy1 = Math.max(sy0 + 1, Math.min(src.height, Math.ceil((dy + 1) * scale)));
+                for (let dx = 0; dx < dstSize; dx++) {
+                  const sx0 = Math.floor(dx * scale);
+                  const sx1 = Math.max(sx0 + 1, Math.min(src.width, Math.ceil((dx + 1) * scale)));
+                  let aSum = 0, count = 0;
+                  for (let sy = sy0; sy < sy1; sy++) {
+                    for (let sx = sx0; sx < sx1; sx++) {
+                      aSum += src.rgba[(sy * src.width + sx) * 4 + 3];
+                      count++;
+                    }
+                  }
+                  const alpha = Math.round(aSum / Math.max(1, count));
+                  const idx = (dy * dstSize + dx) * 4;
+                  out[idx] = 255; out[idx + 1] = 255; out[idx + 2] = 255; out[idx + 3] = alpha;
+                }
+              }
+              return out;
+            }
+            const src = readPngRgba("public/notif-badge.png");
+            const targets = [
+              ["drawable-mdpi", 24],
+              ["drawable-hdpi", 36],
+              ["drawable-xhdpi", 48],
+              ["drawable-xxhdpi", 72],
+              ["drawable-xxxhdpi", 96],
+            ];
+            for (const [folder, size] of targets) {
+              const dir = `android/app/src/main/res/${folder}`;
+              const scaled = downscaleBox(src, size);
+              writePngRgba(`${dir}/ic_stat_matrix.png`, size, size, scaled);
+              writePngRgba(`${dir}/ic_stat_onesignal_default.png`, size, size, scaled);
+            }
+          '
+
+          cat << 'EOF' > android/app/src/main/res/values/matrix_notif.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="matrix_notif_accent">#84E300</color>
+              <string name="onesignal_notification_accent_color">FF84E300</string>
+          </resources>
           EOF
-          cp android/app/src/main/res/drawable/ic_stat_matrix.xml android/app/src/main/res/drawable/ic_stat_onesignal_default.xml
+
+          if [ -f "public/pwa-192x192.png" ]; then
+            cp public/pwa-192x192.png android/app/src/main/res/drawable-xxhdpi/ic_onesignal_large_icon_default.png
+          elif [ -f "public/pwa-512x512.png" ]; then
+            cp public/pwa-512x512.png android/app/src/main/res/drawable-xxhdpi/ic_onesignal_large_icon_default.png
+          fi
 
           cat << 'EOF' > "$JAVA_DIR/MainApplication.java"
           package com.matrixarena.player;
@@ -508,7 +656,14 @@ jobs:
           cat << 'EOF' > "$JAVA_DIR/MainActivity.java"
           package com.matrixarena.player;
 
+          import android.graphics.Color;
           import android.os.Bundle;
+          import android.view.View;
+          import androidx.core.graphics.Insets;
+          import androidx.core.view.ViewCompat;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
@@ -516,22 +671,87 @@ jobs:
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(MatrixVoicePlugin.class);
                   super.onCreate(savedInstanceState);
+
+                  int bgColor = Color.parseColor("#07080A");
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+                  getWindow().setStatusBarColor(bgColor);
+                  getWindow().setNavigationBarColor(bgColor);
+
+                  View decorView = getWindow().getDecorView();
+                  decorView.setBackgroundColor(bgColor);
+
+                  WindowInsetsControllerCompat controller =
+                      WindowCompat.getInsetsController(getWindow(), decorView);
+                  if (controller != null) {
+                      controller.setAppearanceLightStatusBars(false);
+                      controller.setAppearanceLightNavigationBars(false);
+                  }
+
+                  View contentView = findViewById(android.R.id.content);
+                  if (contentView != null) {
+                      contentView.setBackgroundColor(bgColor);
+                  }
+
+                  ViewCompat.setOnApplyWindowInsetsListener(decorView, (v, windowInsets) -> {
+                      Insets bars = windowInsets.getInsets(
+                          WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+                      );
+                      Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+                      View target = findViewById(android.R.id.content);
+                      if (target != null) {
+                          target.setPadding(
+                              bars.left,
+                              bars.top,
+                              bars.right,
+                              Math.max(bars.bottom, ime.bottom)
+                          );
+                      }
+                      return WindowInsetsCompat.CONSUMED;
+                  });
+                  ViewCompat.requestApplyInsets(decorView);
+              }
+
+              @Override
+              public void onResume() {
+                  super.onResume();
+                  View decorView = getWindow().getDecorView();
+                  if (decorView != null) {
+                      ViewCompat.requestApplyInsets(decorView);
+                  }
               }
           }
           EOF
 
-          # 2. Bind Firebase Messaging default notification channel & icon
-          if ! grep -q "default_notification_channel_id" "$MANIFEST"; then
-            node -e '
-              const fs = require("fs");
-              let xml = fs.readFileSync("android/app/src/main/AndroidManifest.xml", "utf8");
-              xml = xml.replace(
-                "</application>",
-                "    <meta-data\n            android:name=\"com.google.firebase.messaging.default_notification_channel_id\"\n            android:value=\"default\" />\n        <meta-data\n            android:name=\"com.google.firebase.messaging.default_notification_icon\"\n            android:resource=\"@drawable/ic_stat_matrix\" />\n    </application>"
-              );
-              fs.writeFileSync("android/app/src/main/AndroidManifest.xml", xml);
-            '
-          fi
+          # 2. Bind Firebase Messaging & OneSignal default notification channel, Matrix Arena icon, and accent color
+          node -e '
+            const fs = require("fs");
+            const manifestPath = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            const entries = [
+              {
+                key: "com.google.firebase.messaging.default_notification_channel_id",
+                tag: "    <meta-data\n            android:name=\"com.google.firebase.messaging.default_notification_channel_id\"\n            android:value=\"default\" />",
+              },
+              {
+                key: "com.google.firebase.messaging.default_notification_icon",
+                tag: "    <meta-data\n            android:name=\"com.google.firebase.messaging.default_notification_icon\"\n            android:resource=\"@drawable/ic_stat_matrix\" />",
+              },
+              {
+                key: "com.google.firebase.messaging.default_notification_color",
+                tag: "    <meta-data\n            android:name=\"com.google.firebase.messaging.default_notification_color\"\n            android:resource=\"@color/matrix_notif_accent\" />",
+              },
+              {
+                key: "com.onesignal.NotificationAccentColor.DEFAULT",
+                tag: "    <meta-data\n            android:name=\"com.onesignal.NotificationAccentColor.DEFAULT\"\n            android:value=\"FF84E300\" />",
+              },
+            ];
+            for (const item of entries) {
+              if (!xml.includes(item.key)) {
+                xml = xml.replace("</application>", item.tag + "\n    </application>");
+              }
+            }
+            fs.writeFileSync(manifestPath, xml);
+          '
 
           # 3. Ensure com.google.gms:google-services plugin is wired cleanly when valid google-services.json is present
           if [ "$HAS_VALID_FCM" = "true" ]; then

@@ -712,6 +712,65 @@
         }
       },
       "required": ["userId", "token", "role", "platform", "updatedAt"]
+    },
+    "PlayerCustomization": {
+      "title": "PlayerCustomization",
+      "description": "Admin-managed player app branding, division posters, announcement bar, section titles, and map poster overrides.",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string", "maxLength": 60 },
+        "appTagline": { "type": "string", "maxLength": 80 },
+        "logoUrl": { "type": "string", "maxLength": 350000 },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementText": { "type": "string", "maxLength": 300 },
+        "announcementLink": { "type": "string", "maxLength": 200 },
+        "divisionsTitle": { "type": "string", "maxLength": 60 },
+        "paidCardTitle": { "type": "string", "maxLength": 60 },
+        "paidCardImageUrl": { "type": "string", "maxLength": 350000 },
+        "freeCardTitle": { "type": "string", "maxLength": 60 },
+        "freeCardImageUrl": { "type": "string", "maxLength": 350000 },
+        "popularModesTitle": { "type": "string", "maxLength": 60 },
+        "allMatchesFolderTitle": { "type": "string", "maxLength": 60 },
+        "allMatchesFolderImageUrl": { "type": "string", "maxLength": 350000 },
+        "topPlayersTitle": { "type": "string", "maxLength": 60 },
+        "mapPosters": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "PlayerBanner": {
+      "title": "PlayerBanner",
+      "description": "Hero carousel banner managed dynamically by admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "kicker": { "type": "string", "maxLength": 80 },
+        "subtitle": { "type": "string", "maxLength": 200 },
+        "ctaLabel": { "type": "string", "maxLength": 40 },
+        "link": { "type": "string", "maxLength": 200 },
+        "imageUrl": { "type": "string", "maxLength": 450000 },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "imageUrl", "order", "active", "updatedAt"]
+    },
+    "PlayerMode": {
+      "title": "PlayerMode",
+      "description": "Standard or custom game mode folder card with custom label, filter tag, and poster.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "filterTag": { "type": "string", "maxLength": 80 },
+        "imageUrl": { "type": "string", "maxLength": 450000 },
+        "showInLobby": { "type": "boolean" },
+        "showInBrowse": { "type": "boolean" },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["key", "label", "imageUrl", "showInLobby", "showInBrowse", "order", "active", "updatedAt"]
     }
   },
   "firestore": {
@@ -754,6 +813,18 @@
     "/app_config/push_settings": {
       "schema": { "$ref": "#/entities/PushSettings" },
       "description": "Firebase Web Push VAPID public key configuration readable by signed-in players."
+    },
+    "/app_config/player_customization": {
+      "schema": { "$ref": "#/entities/PlayerCustomization" },
+      "description": "Admin-managed app branding, division posters, announcement strip, and map visuals."
+    },
+    "/player_banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/PlayerBanner" },
+      "description": "Admin-managed hero carousel banners displayed on the player lobby."
+    },
+    "/player_modes/{modeId}": {
+      "schema": { "$ref": "#/entities/PlayerMode" },
+      "description": "Admin-managed standard and custom game mode folders and posters."
     },
     "/wallets/{userId}": {
       "schema": { "$ref": "#/entities/Wallet" },

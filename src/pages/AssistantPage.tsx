@@ -961,21 +961,22 @@ export function AssistantPage() {
   return (
     <div className="max-w-2xl mx-auto h-[100dvh] md:h-[calc(100vh-8rem)] flex flex-col bg-[#07080A] md:bg-[#0C0E13] md:border md:border-[#242A37] md:rounded-3xl md:overflow-hidden">
       {/* Top Assistant Header */}
-      <header className="shrink-0 z-30 bg-[#0C0E13]/95 backdrop-blur-md border-b border-[#242A37] px-4 py-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link
-            to={returnTo}
-            aria-label="Back"
-            className="w-10 h-10 rounded-full bg-[#191E28] hover:bg-[#232936] active:scale-95 border border-[#31394A] flex items-center justify-center text-white transition-all shrink-0 cursor-pointer"
-          >
-            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-          </Link>
-          <div className="min-w-0">
-            <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white truncate">
-              Matrix Assistant
-            </h1>
+      <header className="shrink-0 z-30 pt-[env(safe-area-inset-top)] bg-[#0C0E13]/95 backdrop-blur-md border-b border-[#242A37]">
+        <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              to={returnTo}
+              aria-label="Back"
+              className="w-9 h-9 rounded-full bg-[#191E28] hover:bg-[#232936] active:scale-95 border border-[#31394A] flex items-center justify-center text-white transition-all shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            </Link>
+            <div className="min-w-0">
+              <h1 className="font-display text-lg sm:text-2xl font-bold tracking-wide text-white truncate">
+                Matrix Assistant
+              </h1>
+            </div>
           </div>
-        </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
@@ -1004,6 +1005,7 @@ export function AssistantPage() {
               aria-hidden="true"
             />
           </button>
+        </div>
         </div>
       </header>
 
@@ -1128,7 +1130,7 @@ export function AssistantPage() {
       </div>
 
       {/* Bottom Composer Bar */}
-      <div className="shrink-0 z-20 bg-[#0C0E13]/96 backdrop-blur-md border-t border-[#242A37] px-3 py-3 space-y-2">
+      <div className="shrink-0 z-20 bg-[#0C0E13]/96 backdrop-blur-md border-t border-[#242A37] px-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.65rem)] space-y-2">
         {voiceNotice && (
           <p
             role="status"

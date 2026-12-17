@@ -16,6 +16,7 @@ import {
   UserRound,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { usePlayerConfig } from '../hooks/usePlayerConfig';
 import { useWalletBalance } from '../hooks/useWallet';
 import { useNotifications } from '../hooks/useNotifications';
 import { extractFriendlyError } from '../lib/firebase';
@@ -29,8 +30,16 @@ import {
 } from '../lib/validation';
 
 export function ProfilePage() {
-  const { user, profile, loading, profileComplete, updateUserProfile, updateUserAvatar, logout } =
-    useAuth();
+  const {
+    user,
+    profile,
+    loading,
+    profileComplete,
+    updateUserProfile,
+    updateUserAvatar,
+    logout,
+  } = useAuth();
+  const { customization } = usePlayerConfig();
   const { balance, loading: balanceLoading } = useWalletBalance();
   const { unreadCount } = useNotifications();
   const navigate = useNavigate();
@@ -84,8 +93,8 @@ export function ProfilePage() {
       <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
         <div className="w-20 h-20 mx-auto rounded-full bg-black border-2 border-[#C6FF2E] shadow-[0_0_24px_rgba(198,255,46,0.3)] flex items-center justify-center overflow-hidden p-0.5">
           <img
-            src="/matrix-logo.png"
-            alt="Matrix Arena"
+            src={customization.logoUrl}
+            alt={customization.appName}
             className="w-full h-full object-contain rounded-full"
           />
         </div>

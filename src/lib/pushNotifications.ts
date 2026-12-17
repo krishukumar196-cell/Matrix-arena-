@@ -74,7 +74,7 @@ export async function showOuterSystemNotification(
   const options: NotificationOptions & { vibrate?: number[]; renotify?: boolean } = {
     body: payload.body,
     icon: '/pwa-192x192.png',
-    badge: '/pwa-192x192.png',
+    badge: '/notif-badge.png',
     tag: payload.tag || `matrix-arena-${Date.now()}`,
     renotify: true,
     vibrate: [150, 80, 150],

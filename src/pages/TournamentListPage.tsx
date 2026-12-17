@@ -16,6 +16,11 @@ import {
   type BrowseModeKey,
 } from '../lib/scoring';
 import { formatPoints } from '../lib/wallet';
+import {
+  matchesCustomOrStandardMode,
+  resolveModeRouteParam,
+  usePlayerConfig,
+} from '../hooks/usePlayerConfig';
 import { CountdownTimer } from '../components/CountdownTimer';
 import type { Tournament, TournamentMode, TournamentStatus } from '../types/models';
 
@@ -55,6 +60,7 @@ export function TournamentListPage() {
       ? status
       : 'upcoming';
 
+  const { customization, modes, getMapPosterUrl } = usePlayerConfig();
   const [activeTab, setActiveTab] = useState<StatusTab>(initialTab);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
@@ -117,17 +123,37 @@ export function TournamentListPage() {
       ? mode
       : 'ALL';
 
+  const matchedConfiguredMode = useMemo(() => {
+    if (!mode) return null;
+    return (
+      modes.find(
+        (m) =>
+          m.key === mode ||
+          resolveModeRouteParam(m) === mode ||
+          (customFolderLabel &&
+            (m.label.trim().toLowerCase() === customFolderLabel.toLowerCase() ||
+              (m.filterTag &&
+                m.filterTag.trim().toLowerCase() === customFolderLabel.toLowerCase()))),
+      ) ?? null
+    );
+  }, [modes, mode, customFolderLabel]);
+
   const baseMatches = useMemo(() => {
     return tournaments.filter((t) => {
       if (t.status === 'cancelled') return false;
       if (!isContestStatusRoute) {
+        if (t.status !== 'upcoming') return false;
         if (normalizedCategory === 'paid' && t.entryFee <= 0) return false;
         if (normalizedCategory === 'free' && t.entryFee > 0) return false;
-        if (!matchesTournamentModeFilter(t.mode, t.rules, normalizedMode)) return false;
+        if (matchedConfiguredMode) {
+          if (!matchesCustomOrStandardMode(t, matchedConfiguredMode)) return false;
+        } else if (!matchesTournamentModeFilter(t.mode, t.rules, normalizedMode)) {
+          return false;
+        }
       }
       return true;
     });
-  }, [tournaments, isContestStatusRoute, normalizedCategory, normalizedMode]);
+  }, [tournaments, isContestStatusRoute, normalizedCategory, normalizedMode, matchedConfiguredMode]);
 
   const tabCounts = useMemo(
     () => ({
@@ -138,10 +164,10 @@ export function TournamentListPage() {
     [baseMatches],
   );
 
-  // Auto-select a populated tab on first load if upcoming is empty
+  // Auto-select a populated tab on first load for /contests/:status route
   const [autoSwitched, setAutoSwitched] = useState(false);
   useEffect(() => {
-    if (loading || autoSwitched || isContestStatusRoute) return;
+    if (loading || autoSwitched || !isContestStatusRoute) return;
     if (tabCounts.upcoming === 0 && tabCounts.live > 0) {
       setActiveTab('live');
     } else if (tabCounts.upcoming === 0 && tabCounts.live === 0 && tabCounts.completed > 0) {
@@ -151,8 +177,11 @@ export function TournamentListPage() {
   }, [loading, autoSwitched, isContestStatusRoute, tabCounts]);
 
   const visibleTournaments = useMemo(
-    () => baseMatches.filter((t) => t.status === activeTab),
-    [baseMatches, activeTab],
+    () =>
+      isContestStatusRoute
+        ? baseMatches.filter((t) => t.status === activeTab)
+        : baseMatches,
+    [baseMatches, isContestStatusRoute, activeTab],
   );
 
   const pageTitle = isContestStatusRoute
@@ -161,15 +190,17 @@ export function TournamentListPage() {
       : activeTab === 'completed'
         ? 'COMPLETED MATCHES'
         : 'UPCOMING MATCHES'
-    : customFolderLabel || MODE_LABELS[normalizedMode] || 'MATCHES';
+    : matchedConfiguredMode
+      ? matchedConfiguredMode.label.toUpperCase()
+      : customFolderLabel || MODE_LABELS[normalizedMode] || 'MATCHES';
 
   const breadcrumb = isContestStatusRoute
     ? 'TOURNAMENTS'
     : normalizedCategory === 'paid'
-      ? 'PAID MATCHES'
+      ? customization.paidCardTitle
       : normalizedCategory === 'free'
-        ? 'FREE MATCHES'
-        : 'ALL MATCHES';
+        ? customization.freeCardTitle
+        : customization.allMatchesFolderTitle;
 
   const handleBack = () => {
     if (isContestStatusRoute) {
@@ -201,33 +232,35 @@ export function TournamentListPage() {
         </div>
       </div>
 
-      {/* UPCOMING | ONGOING | RESULTS Tabs */}
-      <div
-        role="tablist"
-        aria-label="Match status"
-        className="grid grid-cols-3 border-b border-[#222938]"
-      >
-        {STATUS_TABS.map((tab) => {
-          const active = activeTab === tab.value;
-          const count = tabCounts[tab.value];
-          return (
-            <button
-              key={tab.value}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => setActiveTab(tab.value)}
-              className={`relative min-h-[44px] py-2.5 text-xs font-bold tracking-wider transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                active ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span className="font-mono tabular-nums text-[11px] opacity-80">({count})</span>
-              {active && <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#C6FF2E]" />}
-            </button>
-          );
-        })}
-      </div>
+      {/* Status Tabs (Only for /contests/:status; hidden on Browse / Join screens) */}
+      {isContestStatusRoute && (
+        <div
+          role="tablist"
+          aria-label="Match status"
+          className="grid grid-cols-3 border-b border-[#222938]"
+        >
+          {STATUS_TABS.map((tab) => {
+            const active = activeTab === tab.value;
+            const count = tabCounts[tab.value];
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.value)}
+                className={`relative min-h-[44px] py-2.5 text-xs font-bold tracking-wider transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  active ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="font-mono tabular-nums text-[11px] opacity-80">({count})</span>
+                {active && <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#C6FF2E]" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Tournament Fixture Cards */}
       {loading ? (
@@ -237,7 +270,11 @@ export function TournamentListPage() {
       ) : visibleTournaments.length === 0 ? (
         <div className="rounded-2xl bg-[#10131A] border border-[#222938] p-10 text-center space-y-2">
           <Trophy className="w-8 h-8 text-slate-500 mx-auto" aria-hidden="true" />
-          <p className="text-sm font-medium text-slate-400">No matches in this stage</p>
+          <p className="text-sm font-medium text-slate-400">
+            {isContestStatusRoute
+              ? 'No matches in this stage'
+              : 'No open matches available to join right now'}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -247,6 +284,8 @@ export function TournamentListPage() {
             const visual =
               MAP_VISUALS[mapLabel] ?? MAP_VISUALS[tournament.map] ?? MAP_VISUALS.Bermuda;
             const posterUrl = getTournamentPosterUrl(tournament);
+            const fallbackMapPoster =
+              getMapPosterUrl(mapLabel) ?? getMapPosterUrl(tournament.map) ?? visual.imageUrl;
             const slots = getSlotAvailability(tournament.filledSlots, tournament.maxSlots);
             const startMs = tournament.startTime?.toMillis?.() ?? Date.now();
             const isArenaDuel = isCsOrLoneWolfMode(tournament.mode, tournament.rules);
@@ -262,12 +301,12 @@ export function TournamentListPage() {
                   className={`relative w-full overflow-hidden ${
                     posterUrl
                       ? 'aspect-video bg-[#0A0C10]'
-                      : `h-40 bg-gradient-to-br ${visual.accentGradient}`
+                      : `h-44 sm:h-48 bg-gradient-to-br ${visual.accentGradient}`
                   }`}
                 >
-                  {(posterUrl || visual.imageUrl) && (
+                  {(posterUrl || fallbackMapPoster) && (
                     <img
-                      src={posterUrl || visual.imageUrl || ''}
+                      src={posterUrl || fallbackMapPoster || ''}
                       alt={tournament.title}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover object-top group-hover:scale-[1.03] transition-transform duration-300"
@@ -275,28 +314,28 @@ export function TournamentListPage() {
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#10131A] via-[#10131A]/30 to-[#07080A]/25" />
 
-                  <div className="absolute top-3 right-3">
+                  <div className="absolute top-2.5 right-2.5">
                     {tournament.status === 'upcoming' ? (
-                      <span className="px-2.5 py-1 rounded-lg bg-[#07080A]/85 border border-[#2A3242] text-[11px] font-mono tabular-nums text-[#C6FF2E]">
+                      <span className="px-2 py-0.5 rounded-md bg-[#07080A]/85 border border-[#2A3242] text-[10px] font-mono tabular-nums text-[#C6FF2E]">
                         <CountdownTimer targetMs={startMs} pastLabel="Starting" />
                       </span>
                     ) : (
-                      <span className="px-2.5 py-1 rounded-lg bg-[#07080A]/85 border border-[#2A3242] text-[11px] font-mono font-bold uppercase text-emerald-400">
+                      <span className="px-2 py-0.5 rounded-md bg-[#07080A]/85 border border-[#2A3242] text-[10px] font-mono font-bold uppercase text-emerald-400">
                         {tournament.status}
                       </span>
                     )}
                   </div>
 
-                  <div className="absolute inset-x-4 bottom-2.5 flex items-center justify-between gap-2 text-[11px] font-mono text-slate-200">
+                  <div className="absolute inset-x-3.5 bottom-2 flex items-center justify-between gap-2 text-[11px] font-mono text-slate-200">
                     <span className="font-semibold text-[#C6FF2E] truncate">{modeLabel}</span>
                     <span className="truncate">{mapLabel}</span>
                   </div>
                 </div>
 
                 {/* Fixture Details */}
-                <div className="p-4 space-y-3.5">
+                <div className="p-3.5 space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors line-clamp-1">
+                    <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors line-clamp-1">
                       {tournament.title}
                     </h2>
                     <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0 mt-1">

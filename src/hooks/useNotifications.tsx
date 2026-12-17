@@ -134,7 +134,7 @@ function getBrowserPermission(): BrowserPermissionState {
 }
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
-  const { user, authReady } = useAuth();
+  const { user, profile, authReady } = useAuth();
 
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [tournamentsById, setTournamentsById] = useState<Record<string, Tournament>>({});
@@ -276,32 +276,110 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
     shownTrayIdsRef.current = loadShownTrayIds(user.uid);
     setReadIds(loadReadIds(user.uid));
-    let enabled = false;
-    try {
-      const savedPref = window.localStorage.getItem(browserPrefStorageKey(user.uid));
-      // Default to enabled automatically when permission is already granted unless explicitly paused ('0')
-      enabled = (isNativeApp ? true : perm === 'granted') && savedPref !== '0';
-      setBrowserAlertsEnabled(enabled);
-    } catch {
-      enabled = isNativeApp ? true : perm === 'granted';
-      setBrowserAlertsEnabled(enabled);
-    }
 
-    if (perm === 'granted' && enabled && !isInIframe && !isNativeApp) {
-      setFcmSyncStatus('syncing');
-      void syncFcmPushToken(user.uid, (fg) => {
-        setActiveToast({
-          id: fg.tag || `fcm-${Date.now()}`,
-          category: 'announcement',
-          title: fg.title,
-          message: fg.body,
-          timestampMs: Date.now(),
-          link: fg.url || '/notifications',
-          isImportant: true,
-        });
-      }).then((res) => setFcmSyncStatus(res.status));
+    // Automatically enable alerts for every new or existing account (no manual toggle required)
+    const enableAlertsForAccount = async () => {
+      if (isNativeApp) {
+        setBrowserAlertsEnabled(true);
+        try {
+          window.localStorage.setItem(browserPrefStorageKey(user.uid), '1');
+        } catch {
+          // Ignore storage errors
+        }
+        return;
+      }
+
+      let currentPerm = getBrowserPermission();
+      if (currentPerm === 'default' && !isInIframe && 'Notification' in window) {
+        try {
+          currentPerm = await window.Notification.requestPermission();
+          setBrowserPermission(currentPerm);
+        } catch {
+          currentPerm = getBrowserPermission();
+        }
+      }
+
+      const granted = currentPerm === 'granted';
+      setBrowserAlertsEnabled(granted);
+      if (granted) {
+        try {
+          window.localStorage.setItem(browserPrefStorageKey(user.uid), '1');
+        } catch {
+          // Ignore storage errors
+        }
+        if (!isInIframe) {
+          setFcmSyncStatus('syncing');
+          void syncFcmPushToken(user.uid, (fg) => {
+            setActiveToast({
+              id: fg.tag || `fcm-${Date.now()}`,
+              category: 'announcement',
+              title: fg.title,
+              message: fg.body,
+              timestampMs: Date.now(),
+              link: fg.url || '/notifications',
+              isImportant: true,
+            });
+          }).then((res) => setFcmSyncStatus(res.status));
+        }
+      }
+    };
+
+    void enableAlertsForAccount();
+
+    // If the browser deferred notification prompt until first user tap, automatically trigger once on next tap
+    if (!isNativeApp && !isInIframe && perm === 'default' && 'Notification' in window) {
+      const handleFirstGesture = () => {
+        if (getBrowserPermission() !== 'default') return;
+        void window.Notification.requestPermission()
+          .then((res) => {
+            setBrowserPermission(res);
+            if (res === 'granted') {
+              setBrowserAlertsEnabled(true);
+              try {
+                window.localStorage.setItem(browserPrefStorageKey(user.uid), '1');
+              } catch {
+                // Ignore
+              }
+              setFcmSyncStatus('syncing');
+              return syncFcmPushToken(user.uid, (fg) => {
+                setActiveToast({
+                  id: fg.tag || `fcm-${Date.now()}`,
+                  category: 'announcement',
+                  title: fg.title,
+                  message: fg.body,
+                  timestampMs: Date.now(),
+                  link: fg.url || '/notifications',
+                  isImportant: true,
+                });
+              }).then((syncRes) => setFcmSyncStatus(syncRes.status));
+            }
+            return undefined;
+          })
+          .catch(() => {});
+      };
+      window.addEventListener('pointerdown', handleFirstGesture, { once: true });
+      return () => {
+        window.removeEventListener('pointerdown', handleFirstGesture);
+      };
     }
+    return undefined;
   }, [user?.uid, isInIframe, isNativeApp]);
+
+  // Silently retry native Android push registration on reconnect/foreground if an account's initial sync failed
+  useEffect(() => {
+    if (!authReady || !user || !isNativeApp) return;
+    const handleRetry = () => {
+      if (fcmSyncStatus === 'error' || fcmSyncStatus === 'idle') {
+        setNativePushRetryTick((n) => n + 1);
+      }
+    };
+    window.addEventListener('online', handleRetry);
+    window.addEventListener('focus', handleRetry);
+    return () => {
+      window.removeEventListener('online', handleRetry);
+      window.removeEventListener('focus', handleRetry);
+    };
+  }, [authReady, user?.uid, isNativeApp, fcmSyncStatus]);
 
   // Periodically refresh nowMs (every 60s) so room unlock & starting-soon alerts flip automatically
   useEffect(() => {
@@ -570,10 +648,19 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     return Array.from(byId.values());
   }, [allAudienceDocs, playerAudienceDocs, tournamentAudienceDocs, legacyAdminDocs]);
 
+  const userCreatedAtMs = useMemo(() => {
+    const profileMs = profile?.createdAt?.toMillis?.() ?? 0;
+    const authParsed = user?.metadata?.creationTime ? Date.parse(user.metadata.creationTime) : 0;
+    const authMs = Number.isFinite(authParsed) && authParsed > 0 ? authParsed : 0;
+    if (profileMs > 0 && authMs > 0) return Math.min(profileMs, authMs);
+    return profileMs || authMs || 0;
+  }, [profile?.createdAt, user?.metadata?.creationTime]);
+
   const notifications = useMemo(() => {
     if (!user) return [];
     return buildPlayerNotifications({
       userId: user.uid,
+      userCreatedAtMs,
       nowMs,
       registrations,
       tournamentsById,
@@ -586,6 +673,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     });
   }, [
     user,
+    userCreatedAtMs,
     nowMs,
     registrations,
     tournamentsById,
@@ -611,7 +699,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
     const dispatchToSystemTray = (items: AppNotification[]) => {
       if (items.length === 0) return;
-      const canDispatchNative = isNativeApp && browserAlertsEnabled && browserPermission !== 'denied';
+      const canDispatchNative = isNativeApp && browserPermission !== 'denied';
       const canDispatchBrowser = !isNativeApp && browserAlertsEnabled && browserPermission === 'granted';
       if (!canDispatchNative && !canDispatchBrowser) return;
 

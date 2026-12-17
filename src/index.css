@@ -13,6 +13,13 @@
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     color-scheme: dark;
+    min-height: 100dvh;
+  }
+
+  @media (max-width: 639px) {
+    html {
+      font-size: 13.5px;
+    }
   }
 
   body {
@@ -22,6 +29,7 @@
       linear-gradient(180deg, rgba(16, 19, 26, 0.45) 0%, rgba(7, 8, 10, 0) 320px);
     background-attachment: fixed;
     color: #F8FAFC;
+    min-height: 100dvh;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

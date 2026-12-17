@@ -37,6 +37,7 @@ import {
 import { submitRegistrationTransaction } from '../lib/tournamentService';
 import { formatPoints } from '../lib/wallet';
 import { useAuth } from '../hooks/useAuth';
+import { usePlayerConfig } from '../hooks/usePlayerConfig';
 import { useWalletBalance } from '../hooks/useWallet';
 import { CountdownTimer } from '../components/CountdownTimer';
 import type { Registration, SquadMember, Tournament } from '../types/models';
@@ -44,6 +45,7 @@ import type { Registration, SquadMember, Tournament } from '../types/models';
 export function TournamentDetailPage() {
   const { tournamentId } = useParams<{ tournamentId: string }>();
   const { user, profile, profileComplete } = useAuth();
+  const { getMapPosterUrl } = usePlayerConfig();
   const { balance: walletBalance, loading: walletLoading } = useWalletBalance();
 
   const [tournament, setTournament] = useState<Tournament | null>(null);
@@ -270,6 +272,8 @@ export function TournamentDetailPage() {
   const ruleMeta = parseTournamentRuleMeta(tournament.rules);
   const posterUrl = getTournamentPosterUrl(tournament);
   const visual = MAP_VISUALS[mapLabel] ?? MAP_VISUALS[tournament.map] ?? MAP_VISUALS.Bermuda;
+  const fallbackMapPoster =
+    getMapPosterUrl(mapLabel) ?? getMapPosterUrl(tournament.map) ?? visual.imageUrl;
   const slots = getSlotAvailability(tournament.filledSlots, tournament.maxSlots);
   const startMs = tournament.startTime?.toMillis?.() ?? Date.now();
   const revealMs = tournament.revealAt?.toMillis?.() ?? startMs - 15 * 60 * 1000;
@@ -305,9 +309,9 @@ export function TournamentDetailPage() {
           </div>
         ) : (
           <>
-            {visual.imageUrl && (
+            {fallbackMapPoster && (
               <img
-                src={visual.imageUrl}
+                src={fallbackMapPoster}
                 alt={`${mapLabel} map`}
                 referrerPolicy="no-referrer"
                 className="absolute inset-0 w-full h-full object-cover object-top opacity-60"

@@ -280,6 +280,69 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPlayerCustomization(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+        data.keys().hasOnly([
+          'appName', 'appTagline', 'logoUrl',
+          'announcementEnabled', 'announcementText', 'announcementLink',
+          'divisionsTitle', 'paidCardTitle', 'paidCardImageUrl',
+          'freeCardTitle', 'freeCardImageUrl',
+          'popularModesTitle', 'allMatchesFolderTitle', 'allMatchesFolderImageUrl',
+          'topPlayersTitle', 'mapPosters', 'updatedAt'
+        ]) &&
+        (!('appName' in data) || (data.appName is string && data.appName.size() <= 60)) &&
+        (!('appTagline' in data) || (data.appTagline is string && data.appTagline.size() <= 80)) &&
+        (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 350000)) &&
+        (!('announcementEnabled' in data) || data.announcementEnabled is bool) &&
+        (!('announcementText' in data) || (data.announcementText is string && data.announcementText.size() <= 300)) &&
+        (!('announcementLink' in data) || (data.announcementLink is string && data.announcementLink.size() <= 200)) &&
+        (!('divisionsTitle' in data) || (data.divisionsTitle is string && data.divisionsTitle.size() <= 60)) &&
+        (!('paidCardTitle' in data) || (data.paidCardTitle is string && data.paidCardTitle.size() <= 60)) &&
+        (!('paidCardImageUrl' in data) || (data.paidCardImageUrl is string && data.paidCardImageUrl.size() <= 350000)) &&
+        (!('freeCardTitle' in data) || (data.freeCardTitle is string && data.freeCardTitle.size() <= 60)) &&
+        (!('freeCardImageUrl' in data) || (data.freeCardImageUrl is string && data.freeCardImageUrl.size() <= 350000)) &&
+        (!('popularModesTitle' in data) || (data.popularModesTitle is string && data.popularModesTitle.size() <= 60)) &&
+        (!('allMatchesFolderTitle' in data) || (data.allMatchesFolderTitle is string && data.allMatchesFolderTitle.size() <= 60)) &&
+        (!('allMatchesFolderImageUrl' in data) || (data.allMatchesFolderImageUrl is string && data.allMatchesFolderImageUrl.size() <= 350000)) &&
+        (!('topPlayersTitle' in data) || (data.topPlayersTitle is string && data.topPlayersTitle.size() <= 60)) &&
+        (!('mapPosters' in data) || (data.mapPosters is map && data.mapPosters.size() <= 20)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerBanner(data) {
+      return data.keys().hasAll(['title', 'imageUrl', 'order', 'active', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'title', 'kicker', 'subtitle', 'ctaLabel', 'link',
+          'imageUrl', 'order', 'active', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        (!('kicker' in data) || (data.kicker is string && data.kicker.size() <= 80)) &&
+        (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 200)) &&
+        (!('ctaLabel' in data) || (data.ctaLabel is string && data.ctaLabel.size() <= 40)) &&
+        (!('link' in data) || (data.link is string && data.link.size() <= 200)) &&
+        data.imageUrl is string && data.imageUrl.size() <= 450000 &&
+        data.order is number && data.order >= 0 && data.order <= 999 &&
+        data.active is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerMode(data) {
+      return data.keys().hasAll(['key', 'label', 'imageUrl', 'showInLobby', 'showInBrowse', 'order', 'active', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'key', 'label', 'filterTag', 'imageUrl',
+          'showInLobby', 'showInBrowse', 'order', 'active', 'updatedAt'
+        ]) &&
+        data.key is string && data.key.size() >= 1 && data.key.size() <= 80 &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+        (!('filterTag' in data) || (data.filterTag is string && data.filterTag.size() <= 80)) &&
+        data.imageUrl is string && data.imageUrl.size() <= 450000 &&
+        data.showInLobby is bool &&
+        data.showInBrowse is bool &&
+        data.order is number && data.order >= 0 && data.order <= 999 &&
+        data.active is bool &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidWalletDeduction(data) {
       return data.keys().hasAll(['balance', 'lastWithdrawalId', 'updatedAt']) &&
         data.keys().hasOnly(['balance', 'lastWithdrawalId', 'lastRegistrationId', 'updatedAt']) &&
@@ -622,6 +685,44 @@ service cloud.firestore {
     match /app_config/push_settings {
       allow read: if isSignedIn();
       allow write: if isAdmin();
+    }
+
+    // =========================================================
+    // 9c. app_config/player_customization (Admin Player App Branding & Posters)
+    // =========================================================
+    match /app_config/player_customization {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidPlayerCustomization(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================
+    // 9d. player_banners/{bannerId} (Admin Hero Carousel Banners)
+    // =========================================================
+    match /player_banners/{bannerId} {
+      allow get: if isValidId(bannerId) && isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && existing().active == true);
+      allow create, update: if isValidId(bannerId) &&
+        isAdmin() &&
+        isValidPlayerBanner(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(bannerId) && isAdmin();
+    }
+
+    // =========================================================
+    // 9e. player_modes/{modeId} (Admin Custom & Editable Game Modes)
+    // =========================================================
+    match /player_modes/{modeId} {
+      allow get: if isValidId(modeId) && isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && existing().active == true);
+      allow create, update: if isValidId(modeId) &&
+        isAdmin() &&
+        isValidPlayerMode(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(modeId) && isAdmin();
     }
 
     // =========================================================

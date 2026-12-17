@@ -214,5 +214,48 @@ export interface PushTokenDoc {
   updatedAt: Timestamp | null;
 }
 
+export interface PlayerCustomization {
+  appName?: string;
+  appTagline?: string;
+  logoUrl?: string;
+  announcementEnabled?: boolean;
+  announcementText?: string;
+  announcementLink?: string;
+  divisionsTitle?: string;
+  paidCardTitle?: string;
+  paidCardImageUrl?: string;
+  freeCardTitle?: string;
+  freeCardImageUrl?: string;
+  popularModesTitle?: string;
+  allMatchesFolderTitle?: string;
+  allMatchesFolderImageUrl?: string;
+  topPlayersTitle?: string;
+  mapPosters?: Record<string, string>;
+  updatedAt?: Timestamp | null;
+}
 
+export interface PlayerBannerDoc {
+  id: string;
+  title: string;
+  kicker?: string;
+  subtitle?: string;
+  ctaLabel?: string;
+  link?: string;
+  imageUrl: string;
+  order: number;
+  active: boolean;
+  updatedAt?: Timestamp | null;
+}
 
+export interface PlayerModeDoc {
+  id: string;
+  key: string;
+  label: string;
+  filterTag?: string;
+  imageUrl: string;
+  showInLobby: boolean;
+  showInBrowse: boolean;
+  order: number;
+  active: boolean;
+  updatedAt?: Timestamp | null;
+}

@@ -5,22 +5,18 @@ import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestor
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   ARENA_ARTWORK,
-  HERO_BANNER_IMAGE,
-  MAP_VISUALS,
   encodeCustomFolderParam,
   extractCustomFolderLabel,
   formatMapLabel,
   getTournamentPosterUrl,
-  matchesTournamentModeFilter,
-  type BrowseModeKey,
 } from '../lib/scoring';
+import {
+  DEFAULT_MODE_TEMPLATES,
+  matchesCustomOrStandardMode,
+  resolveModeRouteParam,
+  usePlayerConfig,
+} from '../hooks/usePlayerConfig';
 import type { Tournament, TournamentMode, TournamentStatus } from '../types/models';
-
-interface ModeFolderItem {
-  key: BrowseModeKey;
-  label: string;
-  image: string;
-}
 
 interface RenderFolderCard {
   id: string;
@@ -31,24 +27,13 @@ interface RenderFolderCard {
   isCustom?: boolean;
 }
 
-const MODE_FOLDERS: ModeFolderItem[] = [
-  { key: 'ALL', label: 'ALL MATCHES', image: ARENA_ARTWORK.promoBanner },
-  { key: 'BR_SOLO', label: 'BR SOLO', image: MAP_VISUALS.Bermuda.imageUrl || HERO_BANNER_IMAGE },
-  { key: 'BR_DUO', label: 'BR DUO', image: MAP_VISUALS.Kalahari.imageUrl || HERO_BANNER_IMAGE },
-  { key: 'BR_SQUAD', label: 'BR SQUAD', image: MAP_VISUALS.Purgatory.imageUrl || HERO_BANNER_IMAGE },
-  { key: 'CS_1V1', label: 'CS 1V1', image: ARENA_ARTWORK.clashMode },
-  { key: 'CS_2V2', label: 'CS 2V2', image: ARENA_ARTWORK.paidCard },
-  { key: 'CS_SQUAD', label: 'CS SQUAD', image: HERO_BANNER_IMAGE },
-  { key: 'LONE_WOLF_1V1', label: 'LW 1V1', image: MAP_VISUALS['Iron Cage'].imageUrl || ARENA_ARTWORK.clashMode },
-  { key: 'LONE_WOLF_2V2', label: 'LW 2V2', image: ARENA_ARTWORK.freeCard },
-];
-
 export function BrowseCategoryPage() {
   const navigate = useNavigate();
   const { category = 'all' } = useParams<{ category?: string }>();
   const normalizedCategory =
     category === 'paid' || category === 'free' ? category : 'all';
 
+  const { customization, modes, hasCustomModes, getMapPosterUrl } = usePlayerConfig();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -98,7 +83,7 @@ export function BrowseCategoryPage() {
 
   const categoryMatches = useMemo(() => {
     return tournaments.filter((t) => {
-      if (t.status === 'cancelled') return false;
+      if (t.status !== 'upcoming') return false;
       if (normalizedCategory === 'paid') return t.entryFee > 0;
       if (normalizedCategory === 'free') return t.entryFee === 0;
       return true;
@@ -106,29 +91,49 @@ export function BrowseCategoryPage() {
   }, [tournaments, normalizedCategory]);
 
   const folderCards = useMemo<RenderFolderCard[]>(() => {
-    const standardCards: RenderFolderCard[] = MODE_FOLDERS.map((folder) => ({
-      id: folder.key,
-      param: folder.key,
-      label: folder.label,
-      image: folder.image,
-      count: categoryMatches.filter((t) =>
-        matchesTournamentModeFilter(t.mode, t.rules, folder.key),
-      ).length,
-    }));
+    const allCard: RenderFolderCard = {
+      id: 'ALL',
+      param: 'ALL',
+      label: customization.allMatchesFolderTitle,
+      image: customization.allMatchesFolderImageUrl,
+      count: categoryMatches.length,
+    };
 
-    // Auto-build custom folders for special Admin Panel tags like [FOLDER: UMP Headshot] or [FORMAT: UMP Headshot]
+    const configuredSource = hasCustomModes
+      ? modes.filter((m) => m.active && m.showInBrowse)
+      : DEFAULT_MODE_TEMPLATES.filter((m) => m.showInBrowse);
+
+    const configuredTagSet = new Set<string>();
+    const configuredCards: RenderFolderCard[] = configuredSource.map((folder) => {
+      configuredTagSet.add(folder.label.trim().toLowerCase());
+      if (folder.filterTag?.trim()) {
+        configuredTagSet.add(folder.filterTag.trim().toLowerCase());
+      }
+      return {
+        id: folder.id,
+        param: resolveModeRouteParam(folder),
+        label: folder.label.toUpperCase(),
+        image: folder.imageUrl || ARENA_ARTWORK.clashMode,
+        count: categoryMatches.filter((t) => matchesCustomOrStandardMode(t, folder)).length,
+        isCustom: Boolean(folder.filterTag?.trim() || folder.key.startsWith('FOLDER__')),
+      };
+    });
+
+    // Auto-build extra custom folders for special Admin Panel tags like [FOLDER: UMP Headshot] if not already defined in player_modes
     const customMap = new Map<string, { label: string; image: string; count: number }>();
     for (const t of categoryMatches) {
       const customLabel = extractCustomFolderLabel(t.rules);
       if (!customLabel) continue;
       const key = customLabel.toLowerCase();
+      if (configuredTagSet.has(key)) continue;
+
       const existing = customMap.get(key);
       const poster = getTournamentPosterUrl(t);
       const mapLabel = formatMapLabel(t.map, t.rules);
       const fallbackImg =
         poster ||
-        MAP_VISUALS[mapLabel]?.imageUrl ||
-        MAP_VISUALS[t.map]?.imageUrl ||
+        getMapPosterUrl(mapLabel) ||
+        getMapPosterUrl(t.map) ||
         ARENA_ARTWORK.clashMode;
 
       if (!existing) {
@@ -145,25 +150,33 @@ export function BrowseCategoryPage() {
       }
     }
 
-    const customCards: RenderFolderCard[] = Array.from(customMap.entries()).map(([key, item]) => ({
-      id: `custom:${key}`,
-      param: encodeCustomFolderParam(item.label),
-      label: item.label,
-      image: item.image,
-      count: item.count,
-      isCustom: true,
-    }));
+    const extraCustomCards: RenderFolderCard[] = Array.from(customMap.entries()).map(
+      ([key, item]) => ({
+        id: `custom:${key}`,
+        param: encodeCustomFolderParam(item.label),
+        label: item.label,
+        image: item.image,
+        count: item.count,
+        isCustom: true,
+      }),
+    );
 
-    const [allCard, ...restStandard] = standardCards;
-    return [allCard, ...customCards, ...restStandard];
-  }, [categoryMatches]);
+    return [allCard, ...extraCustomCards, ...configuredCards];
+  }, [
+    categoryMatches,
+    customization.allMatchesFolderTitle,
+    customization.allMatchesFolderImageUrl,
+    hasCustomModes,
+    modes,
+    getMapPosterUrl,
+  ]);
 
   const heading =
     normalizedCategory === 'paid'
-      ? 'PAID MATCHES'
+      ? customization.paidCardTitle
       : normalizedCategory === 'free'
-        ? 'FREE MATCHES'
-        : 'ALL MATCHES';
+        ? customization.freeCardTitle
+        : customization.allMatchesFolderTitle;
 
   return (
     <div className="space-y-5">
@@ -196,7 +209,7 @@ export function BrowseCategoryPage() {
           <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading folders" />
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4">
           {folderCards.map((folder) => (
             <Link
               key={folder.id}
@@ -207,7 +220,7 @@ export function BrowseCategoryPage() {
                   : 'border-[#222938] hover:border-[#C6FF2E]/70'
               }`}
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0A0C10]">
+              <div className="relative aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden bg-[#0A0C10]">
                 <img
                   src={folder.image}
                   alt={folder.label}
@@ -217,13 +230,13 @@ export function BrowseCategoryPage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-[#10131A] via-[#10131A]/20 to-transparent" />
               </div>
 
-              <div className="p-3 flex items-center justify-between gap-2">
+              <div className="p-2.5 sm:p-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-display text-base sm:text-lg font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+                  <div className="font-display text-sm sm:text-base font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
                     {folder.label}
                   </div>
                   <div
-                    className={`font-mono tabular-nums text-[11px] font-semibold ${
+                    className={`font-mono tabular-nums text-[10px] sm:text-[11px] font-semibold ${
                       folder.count > 0 ? 'text-[#C6FF2E]' : 'text-slate-500'
                     }`}
                   >
@@ -231,7 +244,7 @@ export function BrowseCategoryPage() {
                   </div>
                 </div>
                 <ChevronRight
-                  className="w-4 h-4 text-slate-500 group-hover:text-[#C6FF2E] shrink-0 transition-transform group-hover:translate-x-0.5"
+                  className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#C6FF2E] shrink-0 transition-transform group-hover:translate-x-0.5"
                   aria-hidden="true"
                 />
               </div>
