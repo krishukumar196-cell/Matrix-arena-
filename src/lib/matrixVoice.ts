@@ -8,6 +8,7 @@ export interface MatrixVoicePlugin {
     link?: string;
     id?: string;
   }): Promise<{ shown: boolean }>;
+  getFcmToken(): Promise<{ token: string }>;
   startVoiceRecognition(options: {
     lang: string;
     prompt?: string;
@@ -33,6 +34,17 @@ export async function requestNativeAndroidNotificationPermission(): Promise<bool
     return Boolean(res?.granted);
   } catch {
     return false;
+  }
+}
+
+export async function getNativeAndroidFcmToken(): Promise<string | null> {
+  if (!isNativeAndroid()) return null;
+  try {
+    const res = await MatrixVoice.getFcmToken();
+    const clean = typeof res?.token === 'string' ? res.token.trim() : '';
+    return clean.length >= 10 ? clean : null;
+  } catch {
+    return null;
   }
 }
 

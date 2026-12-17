@@ -800,13 +800,17 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         } catch {
           // Ignore
         }
-        if (enabled && getBrowserPermission() === 'granted') {
-          setFcmSyncStatus('syncing');
-          void syncFcmPushToken(user.uid).then((res) => setFcmSyncStatus(res.status));
+        if (enabled) {
+          if (isNativeApp) {
+            setNativePushRetryTick((n) => n + 1);
+          } else if (getBrowserPermission() === 'granted') {
+            setFcmSyncStatus('syncing');
+            void syncFcmPushToken(user.uid).then((res) => setFcmSyncStatus(res.status));
+          }
         }
       }
     },
-    [user],
+    [user, isNativeApp],
   );
 
   const value = useMemo<NotificationContextValue>(

@@ -282,6 +282,29 @@ jobs:
               }
 
               @PluginMethod
+              public void getFcmToken(PluginCall call) {
+                  new Thread(() -> {
+                      JSObject ret = new JSObject();
+                      String token = "";
+                      try {
+                          Class<?> fmClass = Class.forName("com.google.firebase.messaging.FirebaseMessaging");
+                          Object fmInstance = fmClass.getMethod("getInstance").invoke(null);
+                          Object taskObj = fmClass.getMethod("getToken").invoke(fmInstance);
+                          Class<?> tasksClass = Class.forName("com.google.android.gms.tasks.Tasks");
+                          Class<?> taskClass = Class.forName("com.google.android.gms.tasks.Task");
+                          Object result = tasksClass.getMethod("await", taskClass, long.class, java.util.concurrent.TimeUnit.class)
+                              .invoke(null, taskObj, 10L, java.util.concurrent.TimeUnit.SECONDS);
+                          if (result instanceof String) {
+                              token = ((String) result).trim();
+                          }
+                      } catch (Exception ignored) {
+                      }
+                      ret.put("token", token);
+                      call.resolve(ret);
+                  }).start();
+              }
+
+              @PluginMethod
               public void showLocalNotification(PluginCall call) {
                   Context ctx = getContext();
                   if (ctx == null) {
