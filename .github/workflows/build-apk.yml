@@ -28,6 +28,40 @@ jobs:
       - name: Validate google-services.json for com.matrixarena.player
         id: check_fcm
         run: |
+          if [ ! -f "google-services.json" ]; then
+            echo "google-services.json not found in checkout; restoring matrix-arena-push config for com.matrixarena.player."
+            cat << 'EOF' > google-services.json
+          {
+            "project_info": {
+              "project_number": "907359426889",
+              "project_id": "matrix-arena-push",
+              "storage_bucket": "matrix-arena-push.firebasestorage.app"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:907359426889:android:92563392fb1214c972a298",
+                  "android_client_info": {
+                    "package_name": "com.matrixarena.player"
+                  }
+                },
+                "oauth_client": [],
+                "api_key": [
+                  {
+                    "current_key": "AIzaSyClkGNLHMwQSWNFTq5iLPbbP9zVzVMSuDw"
+                  }
+                ],
+                "services": {
+                  "appinvite_service": {
+                    "other_platform_oauth_client": []
+                  }
+                }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+          fi
           HAS_VALID_FCM="false"
           if [ -f "google-services.json" ]; then
             if node -e '
@@ -91,6 +125,9 @@ jobs:
                   "<uses-permission android:name=\"android.permission.INTERNET\" />\n    <uses-permission android:name=\"" + perm + "\" />"
                 );
               }
+            }
+            if (!xml.includes("MainApplication")) {
+              xml = xml.replace("<application", "<application\n        android:name=\".MainApplication\"");
             }
             if (!xml.includes("android.speech.action.RECOGNIZE_SPEECH")) {
               xml = xml.replace(
@@ -423,6 +460,23 @@ jobs:
           EOF
           cp android/app/src/main/res/drawable/ic_stat_matrix.xml android/app/src/main/res/drawable/ic_stat_onesignal_default.xml
 
+          cat << 'EOF' > "$JAVA_DIR/MainApplication.java"
+          package com.matrixarena.player;
+
+          import android.app.Application;
+          import com.onesignal.OneSignal;
+
+          public class MainApplication extends Application {
+              private static final String ONESIGNAL_APP_ID = "15f9540c-33b6-4929-9cf9-867219974190";
+
+              @Override
+              public void onCreate() {
+                  super.onCreate();
+                  OneSignal.initWithContext(this, ONESIGNAL_APP_ID);
+              }
+          }
+          EOF
+
           cat << 'EOF' > "$JAVA_DIR/MainActivity.java"
           package com.matrixarena.player;
 
@@ -499,6 +553,7 @@ jobs:
           if [ "$HAS_VALID_FCM" = "true" ]; then
             if [ -f "app/build/generated/res/processDebugGoogleServices/values/values.xml" ]; then
               echo "Verified: Firebase google-services resources generated cleanly inside APK."
+              grep -q "907359426889" app/build/generated/res/processDebugGoogleServices/values/values.xml && echo "Verified: Sender ID 907359426889 (matrix-arena-push) baked into APK."
             else
               echo "::error::google-services.json was present but processDebugGoogleServices did not generate Firebase resources."
               exit 1

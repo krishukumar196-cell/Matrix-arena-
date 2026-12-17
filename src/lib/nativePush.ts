@@ -25,6 +25,12 @@ export interface NativePushHandlers {
 
 let oneSignalInitializedAppId: string | null = null;
 
+interface CordovaWindow extends Window {
+  cordova?: {
+    exec?: (...args: unknown[]) => void;
+  };
+}
+
 export function isNativeCapacitorApp(): boolean {
   try {
     return Capacitor.isNativePlatform();
@@ -33,12 +39,66 @@ export function isNativeCapacitorApp(): boolean {
   }
 }
 
+function hasCordovaExec(): boolean {
+  if (typeof window === 'undefined') return false;
+  return typeof (window as CordovaWindow).cordova?.exec === 'function';
+}
+
+async function waitForCordovaReady(timeoutMs = 5000): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  if (hasCordovaExec()) return true;
+
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    let pollId: number | null = null;
+    let timerId: number | null = null;
+
+    const finish = (ready: boolean) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener('deviceready', onDeviceReady);
+      if (pollId !== null) window.clearInterval(pollId);
+      if (timerId !== null) window.clearTimeout(timerId);
+      resolve(ready);
+    };
+
+    const onDeviceReady = () => finish(hasCordovaExec());
+    document.addEventListener('deviceready', onDeviceReady, { once: true });
+
+    pollId = window.setInterval(() => {
+      if (hasCordovaExec()) {
+        finish(true);
+      }
+    }, 100);
+
+    timerId = window.setTimeout(() => {
+      finish(hasCordovaExec());
+    }, timeoutMs);
+  });
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timerId: number | null = null;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((resolve) => {
+        timerId = window.setTimeout(() => resolve(fallback), ms);
+      }),
+    ]);
+  } finally {
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+    }
+  }
+}
+
 async function resolveOneSignalAppId(): Promise<string> {
   const envId = import.meta.env.VITE_ONESIGNAL_APP_ID?.trim();
   if (db) {
     try {
-      const snap = await getDoc(doc(db, 'app_config', 'push_settings'));
-      if (snap.exists()) {
+      const snap = await withTimeout(getDoc(doc(db, 'app_config', 'push_settings')), 3000, null);
+      if (snap && snap.exists()) {
         const data = snap.data() as Record<string, unknown>;
         if (typeof data.oneSignalAppId === 'string' && data.oneSignalAppId.trim()) {
           return data.oneSignalAppId.trim();
@@ -51,10 +111,18 @@ async function resolveOneSignalAppId(): Promise<string> {
   return envId || DEFAULT_ONESIGNAL_APP_ID;
 }
 
-function ensureOneSignalInitialized(appId: string): void {
-  if (!appId || oneSignalInitializedAppId === appId) return;
+async function ensureOneSignalInitialized(appId: string): Promise<boolean> {
+  if (!appId) return false;
+  const cordovaReady = await waitForCordovaReady(5000);
+  if (!cordovaReady) return false;
+
+  if (oneSignalInitializedAppId === appId) return true;
+
   OneSignal.initialize(appId);
   oneSignalInitializedAppId = appId;
+  // Give Capacitor's Cordova HandlerThread a short tick to finish OneSignalPush.init()
+  await new Promise((resolve) => window.setTimeout(resolve, 250));
+  return true;
 }
 
 export async function requestNativePushPermissionOnLaunch(): Promise<'granted' | 'denied' | 'default'> {
@@ -62,20 +130,34 @@ export async function requestNativePushPermissionOnLaunch(): Promise<'granted' |
     return 'default';
   }
 
+  let oneSignalReady = false;
   try {
     const appId = await resolveOneSignalAppId();
-    ensureOneSignalInitialized(appId);
+    oneSignalReady = await ensureOneSignalInitialized(appId);
 
-    const alreadyGranted = await OneSignal.Notifications.getPermissionAsync();
-    if (alreadyGranted) {
-      OneSignal.User.pushSubscription.optIn();
-      return 'granted';
-    }
+    if (oneSignalReady) {
+      const alreadyGranted = await withTimeout(
+        OneSignal.Notifications.getPermissionAsync().catch(() => false),
+        3000,
+        false,
+      );
+      if (alreadyGranted) {
+        OneSignal.User.pushSubscription.optIn();
+        return 'granted';
+      }
 
-    const granted = await OneSignal.Notifications.requestPermission(true);
-    if (granted) {
-      OneSignal.User.pushSubscription.optIn();
-      return 'granted';
+      const granted = await withTimeout(
+        OneSignal.Notifications.requestPermission(true).catch(() => null),
+        12000,
+        null,
+      );
+      if (granted === true) {
+        OneSignal.User.pushSubscription.optIn();
+        return 'granted';
+      }
+      if (granted === false) {
+        return 'denied';
+      }
     }
   } catch {
     // Fall through to Android 13+ direct permission bridge
@@ -83,10 +165,12 @@ export async function requestNativePushPermissionOnLaunch(): Promise<'granted' |
 
   const grantedViaNative = await requestNativeAndroidNotificationPermission();
   if (grantedViaNative) {
-    try {
-      OneSignal.User.pushSubscription.optIn();
-    } catch {
-      // Ignore if OneSignal not initialized yet
+    if (oneSignalReady) {
+      try {
+        OneSignal.User.pushSubscription.optIn();
+      } catch {
+        // Ignore if OneSignal not initialized yet
+      }
     }
     return 'granted';
   }
@@ -135,12 +219,14 @@ export async function initNativeAndroidPush(
 
   let disposed = false;
   let resolved = false;
-  let timeoutId: number | null = null;
+  const timerIds: number[] = [];
 
-  const clearWaitTimeout = () => {
-    if (timeoutId !== null) {
-      window.clearTimeout(timeoutId);
-      timeoutId = null;
+  const clearTimers = () => {
+    while (timerIds.length > 0) {
+      const id = timerIds.pop();
+      if (id !== undefined) {
+        window.clearTimeout(id);
+      }
     }
   };
 
@@ -150,7 +236,7 @@ export async function initNativeAndroidPush(
 
   const cleanup = () => {
     disposed = true;
-    clearWaitTimeout();
+    clearTimers();
     try {
       if (onSubChange) {
         OneSignal.User.pushSubscription.removeEventListener('change', onSubChange);
@@ -168,17 +254,23 @@ export async function initNativeAndroidPush(
 
   handlers.onStatusChange?.('syncing', 'Connecting OneSignal push...');
 
-  const syncSubscriptionToFirestore = async (subId: string | null | undefined, token: string | null | undefined) => {
-    const effectiveToken = (token && token.trim()) || (subId && subId.trim()) || '';
-    if (!effectiveToken || !db) return false;
+  const syncSubscriptionToFirestore = async (
+    subId: string | null | undefined,
+    token: string | null | undefined,
+  ) => {
+    const cleanToken = token?.trim() || '';
+    const cleanSubId = subId?.trim() || '';
+    // Require actual FCM token (not just an unsubscribed OneSignal ID) so background push is genuinely deliverable
+    if (!cleanToken || !db) return false;
 
     resolved = true;
-    clearWaitTimeout();
+    clearTimers();
 
     try {
       await setDoc(doc(db, 'push_tokens', uid), {
         userId: uid,
-        token: effectiveToken.slice(0, 512),
+        token: cleanToken.slice(0, 512),
+        oneSignalSubscriptionId: cleanSubId.slice(0, 256) || null,
         role: 'player',
         platform: 'android-apk',
         updatedAt: serverTimestamp(),
@@ -198,7 +290,13 @@ export async function initNativeAndroidPush(
 
   try {
     const appId = await resolveOneSignalAppId();
-    ensureOneSignalInitialized(appId);
+    const ready = await ensureOneSignalInitialized(appId);
+    if (!ready) {
+      if (!disposed) {
+        handlers.onStatusChange?.('error', 'Cordova push bridge not ready — tap Sync Push Token');
+      }
+      return cleanup;
+    }
 
     OneSignal.login(uid);
     OneSignal.User.addTag('role', 'player');
@@ -208,7 +306,7 @@ export async function initNativeAndroidPush(
     onSubChange = (event: PushSubscriptionChangedState) => {
       if (disposed) return;
       const cur = event?.current;
-      if (cur?.id || cur?.token) {
+      if (cur?.token) {
         void syncSubscriptionToFirestore(cur.id, cur.token);
       }
     };
@@ -241,39 +339,61 @@ export async function initNativeAndroidPush(
     };
     OneSignal.Notifications.addEventListener('click', onClick);
 
-    // Request permission if not granted yet
-    const hasPerm = await OneSignal.Notifications.getPermissionAsync();
+    const hasPerm = await withTimeout(
+      OneSignal.Notifications.getPermissionAsync().catch(() => false),
+      3000,
+      false,
+    );
     if (!hasPerm) {
-      await OneSignal.Notifications.requestPermission(true);
+      const granted = await withTimeout(
+        OneSignal.Notifications.requestPermission(true).catch(() => null),
+        12000,
+        null,
+      );
+      if (granted === false && !disposed) {
+        handlers.onStatusChange?.('denied', 'Allow notification permission in Android settings');
+        return cleanup;
+      }
+      OneSignal.User.pushSubscription.optIn();
     }
 
-    // Check current subscription right away (it may already exist before listener fires)
-    const [existingId, existingToken] = await Promise.all([
-      OneSignal.User.pushSubscription.getIdAsync().catch(() => null),
-      OneSignal.User.pushSubscription.getTokenAsync().catch(() => null),
-    ]);
+    const inspectSubscription = async () => {
+      const [id, token, optedIn] = await Promise.all([
+        withTimeout(OneSignal.User.pushSubscription.getIdAsync().catch(() => null), 2500, null),
+        withTimeout(OneSignal.User.pushSubscription.getTokenAsync().catch(() => null), 2500, null),
+        withTimeout(OneSignal.User.pushSubscription.getOptedInAsync().catch(() => false), 2500, false),
+      ]);
+      return { id, token, optedIn };
+    };
 
-    if (existingId || existingToken) {
-      await syncSubscriptionToFirestore(existingId, existingToken);
-    } else if (!disposed) {
-      timeoutId = window.setTimeout(async () => {
+    const initial = await inspectSubscription();
+    if (initial.token) {
+      await syncSubscriptionToFirestore(initial.id, initial.token);
+      return cleanup;
+    }
+
+    // Re-check periodically while Firebase/OneSignal complete initial registration
+    const checkDelays = [2000, 5000, 10000, 18000];
+    checkDelays.forEach((delay, idx) => {
+      const timerId = window.setTimeout(async () => {
         if (disposed || resolved) return;
-        const [retryId, retryToken] = await Promise.all([
-          OneSignal.User.pushSubscription.getIdAsync().catch(() => null),
-          OneSignal.User.pushSubscription.getTokenAsync().catch(() => null),
-        ]);
-        if (retryId || retryToken) {
-          await syncSubscriptionToFirestore(retryId, retryToken);
-        } else if (!disposed) {
-          handlers.onStatusChange?.(
-            'error',
-            'OneSignal token pending — verify google-services.json & FCM JSON in OneSignal',
-          );
+        OneSignal.User.pushSubscription.optIn();
+        const state = await inspectSubscription();
+        if (state.token) {
+          await syncSubscriptionToFirestore(state.id, state.token);
+          return;
         }
-      }, 12000);
-    }
+        if (idx === checkDelays.length - 1 && !disposed && !resolved) {
+          const reason = state.id
+            ? 'FCM token missing — enable Firebase Cloud Messaging API (V1) in matrix-arena-push'
+            : 'OneSignal subscription pending — check internet & tap Sync Push Token';
+          handlers.onStatusChange?.('error', reason);
+        }
+      }, delay);
+      timerIds.push(timerId);
+    });
   } catch (err) {
-    clearWaitTimeout();
+    clearTimers();
     if (!disposed) {
       const msg = err instanceof Error ? err.message : 'OneSignal init failed';
       handlers.onStatusChange?.('error', msg);
