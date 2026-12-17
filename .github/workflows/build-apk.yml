@@ -123,6 +123,7 @@ jobs:
 
           import android.Manifest;
           import android.app.Activity;
+          import android.app.Notification;
           import android.app.NotificationChannel;
           import android.app.NotificationManager;
           import android.app.PendingIntent;
@@ -183,6 +184,8 @@ jobs:
                       NotificationManager.IMPORTANCE_HIGH
                   );
                   channel.setDescription("Room IDs, tournament reminders, wallet updates, and admin announcements.");
+                  channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+                  channel.setShowBadge(true);
                   channel.enableVibration(true);
                   channel.enableLights(true);
                   manager.createNotificationChannel(channel);
@@ -278,7 +281,7 @@ jobs:
                   }
                   PendingIntent pendingIntent = PendingIntent.getActivity(ctx, notifId, intent, pendingFlags);
 
-                  int smallIcon = ctx.getApplicationInfo().icon;
+                  int smallIcon = ctx.getResources().getIdentifier("ic_stat_matrix", "drawable", ctx.getPackageName());
                   if (smallIcon == 0) {
                       smallIcon = android.R.drawable.ic_dialog_info;
                   }
@@ -289,6 +292,7 @@ jobs:
                       .setContentText(body)
                       .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
                       .setPriority(NotificationCompat.PRIORITY_HIGH)
+                      .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                       .setDefaults(NotificationCompat.DEFAULT_ALL)
                       .setAutoCancel(true)
                       .setContentIntent(pendingIntent);
@@ -404,46 +408,43 @@ jobs:
           }
           EOF
 
+          # 1c. Create clean monochrome vector notification small icon for tray & FCM lockscreen notifications
+          mkdir -p android/app/src/main/res/drawable
+          cat << 'EOF' > android/app/src/main/res/drawable/ic_stat_matrix.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#FFFFFF"
+                  android:pathData="M12,2L4,6V12C4,17.25 7.4,22.05 12,23.5C16.6,22.05 20,17.25 20,12V6L12,2ZM10.5,16.5L7,13L8.41,11.59L10.5,13.67L15.59,8.59L17,10L10.5,16.5Z" />
+          </vector>
+          EOF
+
           cat << 'EOF' > "$JAVA_DIR/MainActivity.java"
           package com.matrixarena.player;
 
-          import android.content.pm.PackageManager;
-          import android.os.Build;
           import android.os.Bundle;
-          import androidx.core.app.ActivityCompat;
-          import androidx.core.content.ContextCompat;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
-              private static final int REQ_POST_NOTIFICATIONS = 1042;
-
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(MatrixVoicePlugin.class);
                   super.onCreate(savedInstanceState);
-
-                  if (Build.VERSION.SDK_INT >= 33) {
-                      if (ContextCompat.checkSelfPermission(this, "android.permission.POST_NOTIFICATIONS")
-                              != PackageManager.PERMISSION_GRANTED) {
-                          ActivityCompat.requestPermissions(
-                              this,
-                              new String[] { "android.permission.POST_NOTIFICATIONS" },
-                              REQ_POST_NOTIFICATIONS
-                          );
-                      }
-                  }
               }
           }
           EOF
 
-          # 2. Bind Firebase Messaging default notification channel to high-importance "default" channel
+          # 2. Bind Firebase Messaging default notification channel & icon
           if ! grep -q "default_notification_channel_id" "$MANIFEST"; then
             node -e '
               const fs = require("fs");
               let xml = fs.readFileSync("android/app/src/main/AndroidManifest.xml", "utf8");
               xml = xml.replace(
                 "</application>",
-                "    <meta-data\n            android:name=\"com.google.firebase.messaging.default_notification_channel_id\"\n            android:value=\"default\" />\n    </application>"
+                "    <meta-data\n            android:name=\"com.google.firebase.messaging.default_notification_channel_id\"\n            android:value=\"default\" />\n        <meta-data\n            android:name=\"com.google.firebase.messaging.default_notification_icon\"\n            android:resource=\"@drawable/ic_stat_matrix\" />\n    </application>"
               );
               fs.writeFileSync("android/app/src/main/AndroidManifest.xml", xml);
             '

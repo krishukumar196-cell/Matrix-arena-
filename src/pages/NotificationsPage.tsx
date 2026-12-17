@@ -72,6 +72,30 @@ export function NotificationsPage() {
   } = useNotifications();
 
   const [tab, setTab] = useState<NotifTab>('all');
+  const [testAlertStatus, setTestAlertStatus] = useState<string | null>(null);
+
+  const handleTestTrayAlert = async () => {
+    setTestAlertStatus(null);
+    if (isNativeApp) {
+      const { showNativeAndroidNotification } = await import('../lib/matrixVoice');
+      const ok = await showNativeAndroidNotification({
+        title: 'Matrix Arena Test Alert',
+        body: 'Phone notification bar aur lock-screen alerts working hain!',
+        link: '/notifications',
+        id: `test-${Date.now()}`,
+      });
+      setTestAlertStatus(ok ? 'Test notification bhej di gayi!' : 'Permission blocked — Enable Notifications par tap karein.');
+      return;
+    }
+    const { showOuterSystemNotification } = await import('../lib/pushNotifications');
+    const ok = await showOuterSystemNotification({
+      title: 'Matrix Arena Test Alert',
+      body: 'Browser notification bar working hai!',
+      url: '/notifications',
+      tag: `test-${Date.now()}`,
+    });
+    setTestAlertStatus(ok ? 'Test notification bhej di gayi!' : 'Browser notification permission allow karein.');
+  };
 
   const filtered = useMemo(() => {
     if (tab === 'all') return notifications;
@@ -142,64 +166,84 @@ export function NotificationsPage() {
 
       {/* Outer System & Push Notification Permission Strip */}
       {(isNativeApp || (!isInIframe && browserPermission !== 'unsupported')) && (
-        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="w-9 h-9 rounded-xl bg-[#1F2532] border border-[#343D50] flex items-center justify-center text-[#C6FF2E] shrink-0">
-              {browserPermission === 'denied' ||
-              (browserPermission === 'granted' && !browserAlertsEnabled) ? (
-                <BellOff className="w-4 h-4 text-slate-400" aria-hidden="true" />
-              ) : (
-                <BellRing className="w-4 h-4" aria-hidden="true" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-white">Push Alerts</div>
-              <div className="text-[11px] text-slate-400 leading-snug">
-                {browserPermission === 'granted'
-                  ? browserAlertsEnabled
-                    ? fcmSyncStatus === 'synced'
-                      ? 'Active (Device Registered)'
-                      : fcmSyncStatus === 'syncing'
-                        ? 'Registering device...'
-                        : fcmSyncStatus === 'error'
-                          ? fcmErrorDetail || 'Sync error — tap Retry'
-                          : 'Enabled'
-                    : 'Paused'
-                  : browserPermission === 'denied'
-                    ? 'Blocked in phone settings'
-                    : 'Turn on alerts'}
+        <div className="rounded-2xl bg-[#11141B] border border-[#242A37] px-4 py-3.5 space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-[#1F2532] border border-[#343D50] flex items-center justify-center text-[#C6FF2E] shrink-0">
+                {browserPermission === 'denied' ||
+                (browserPermission === 'granted' && !browserAlertsEnabled) ? (
+                  <BellOff className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                ) : (
+                  <BellRing className="w-4 h-4" aria-hidden="true" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-white">
+                  {isNativeApp ? 'Android Push Alerts' : 'Push Alerts'}
+                </div>
+                <div className="text-[11px] text-slate-400 leading-snug break-words">
+                  {browserPermission === 'granted'
+                    ? browserAlertsEnabled
+                      ? fcmSyncStatus === 'synced'
+                        ? 'Active (Device Registered)'
+                        : fcmSyncStatus === 'syncing'
+                          ? 'Registering device token...'
+                          : fcmSyncStatus === 'error'
+                            ? fcmErrorDetail || 'Sync error — tap Sync Push Token'
+                            : 'Enabled'
+                      : 'Paused'
+                    : browserPermission === 'denied'
+                      ? 'Blocked in phone settings'
+                      : 'Turn on alerts'}
+                </div>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {browserPermission !== 'granted' ? (
+                <button
+                  type="button"
+                  onClick={() => void requestBrowserAlerts()}
+                  className="px-3.5 py-2 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold whitespace-nowrap transition-all"
+                >
+                  Enable Notifications
+                </button>
+              ) : isNativeApp && fcmSyncStatus !== 'synced' ? (
+                <button
+                  type="button"
+                  onClick={() => void requestBrowserAlerts()}
+                  className="px-3.5 py-2 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold whitespace-nowrap transition-all"
+                >
+                  Sync Push Token
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => toggleBrowserAlerts(!browserAlertsEnabled)}
+                  className={`px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors ${
+                    browserAlertsEnabled
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                      : 'bg-[#0C0E13] border-[#2E3646] text-slate-300'
+                  }`}
+                >
+                  {browserAlertsEnabled ? 'Enabled' : 'Turn On'}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void handleTestTrayAlert()}
+                className="px-3 py-2 rounded-xl bg-[#0C0E13] hover:bg-[#1B202B] border border-[#2E3646] text-xs font-semibold text-slate-200 whitespace-nowrap transition-colors"
+              >
+                Test Alert
+              </button>
             </div>
           </div>
 
-          {browserPermission !== 'granted' ? (
-            <button
-              type="button"
-              onClick={() => void requestBrowserAlerts()}
-              className="px-3.5 py-2 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold whitespace-nowrap shrink-0 transition-all"
-            >
-              Enable Notifications
-            </button>
-          ) : isNativeApp && fcmSyncStatus !== 'synced' ? (
-            <button
-              type="button"
-              onClick={() => void requestBrowserAlerts()}
-              className="px-3.5 py-2 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold whitespace-nowrap shrink-0 transition-all"
-            >
-              Sync Push Token
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => toggleBrowserAlerts(!browserAlertsEnabled)}
-              className={`px-3.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                browserAlertsEnabled
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-[#0C0E13] border-[#2E3646] text-slate-300'
-              }`}
-            >
-              {browserAlertsEnabled ? 'Enabled' : 'Turn On'}
-            </button>
+          {testAlertStatus && (
+            <div className="text-[11px] font-medium text-[#C6FF2E] pl-12">
+              {testAlertStatus}
+            </div>
           )}
         </div>
       )}

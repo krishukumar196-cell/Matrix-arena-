@@ -76,6 +76,10 @@ function browserPrefStorageKey(uid: string) {
   return `matrix_arena_notif_browser_${uid}`;
 }
 
+function shownTrayIdsStorageKey(uid: string) {
+  return `matrix_arena_tray_shown_${uid}`;
+}
+
 function loadReadIds(uid: string): Set<string> {
   try {
     const raw = window.localStorage.getItem(readIdsStorageKey(uid));
@@ -94,6 +98,29 @@ function saveReadIds(uid: string, ids: Set<string>) {
   try {
     const capped = Array.from(ids).slice(-250);
     window.localStorage.setItem(readIdsStorageKey(uid), JSON.stringify(capped));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function loadShownTrayIds(uid: string): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(shownTrayIdsStorageKey(uid));
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return new Set(parsed.filter((v): v is string => typeof v === 'string'));
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return new Set();
+}
+
+function saveShownTrayIds(uid: string, ids: Set<string>) {
+  try {
+    const capped = Array.from(ids).slice(-250);
+    window.localStorage.setItem(shownTrayIdsStorageKey(uid), JSON.stringify(capped));
   } catch {
     // Ignore storage quota errors
   }
@@ -140,6 +167,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   const hydratedAtRef = useRef<number>(0);
   const knownIdsRef = useRef<Set<string>>(new Set());
+  const shownTrayIdsRef = useRef<Set<string>>(new Set());
   const toastTimerRef = useRef<number | null>(null);
 
   // Register PWA service worker on web, OR request native Android notification permission immediately on app open
@@ -208,8 +236,6 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
           setFcmSyncStatus('idle');
           setFcmErrorDetail(detail || null);
         } else {
-          setBrowserPermission('granted');
-          setBrowserAlertsEnabled(true);
           setFcmSyncStatus(status);
           setFcmErrorDetail(status === 'error' ? detail || 'Token sync failed' : null);
         }
@@ -240,11 +266,13 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     setFcmSyncStatus('idle');
 
     if (!user) {
+      shownTrayIdsRef.current = new Set();
       setReadIds(new Set());
       setBrowserAlertsEnabled(false);
       return;
     }
 
+    shownTrayIdsRef.current = loadShownTrayIds(user.uid);
     setReadIds(loadReadIds(user.uid));
     let enabled = false;
     try {
@@ -575,13 +603,54 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     return next;
   }, [notifications, readIds]);
 
-  // Trigger live in-app toast & outer ServiceWorkerRegistration.showNotification() for newly arrived alerts
+  // Trigger live in-app toast & outer Android / Browser tray notifications for fresh unread alerts
   useEffect(() => {
     if (!user || loading) return;
+
+    const dispatchToSystemTray = (items: AppNotification[]) => {
+      if (items.length === 0) return;
+      const canDispatchNative = isNativeApp && browserAlertsEnabled && browserPermission !== 'denied';
+      const canDispatchBrowser = !isNativeApp && browserAlertsEnabled && browserPermission === 'granted';
+      if (!canDispatchNative && !canDispatchBrowser) return;
+
+      const unsent = items.filter((item) => !shownTrayIdsRef.current.has(item.id)).slice(0, 3);
+      if (unsent.length === 0) return;
+
+      unsent.forEach((item) => {
+        shownTrayIdsRef.current.add(item.id);
+        if (canDispatchNative) {
+          void showNativeAndroidNotification({
+            title: item.title,
+            body: item.message,
+            link: item.link,
+            id: item.id,
+          });
+        } else {
+          void showOuterSystemNotification({
+            title: item.title,
+            body: item.message,
+            url: item.link,
+            tag: item.id,
+          });
+        }
+      });
+      saveShownTrayIds(user.uid, shownTrayIdsRef.current);
+    };
 
     const currentIds = new Set(notifications.map((n) => n.id));
     if (Date.now() < hydratedAtRef.current) {
       knownIdsRef.current = currentIds;
+      const now = Date.now();
+      const recentUnread = notifications.filter(
+        (n) =>
+          !readIds.has(n.id) &&
+          !shownTrayIdsRef.current.has(n.id) &&
+          now - n.timestampMs <= 5 * 60 * 1000 &&
+          now - n.timestampMs >= -30_000,
+      );
+      if (recentUnread.length > 0) {
+        dispatchToSystemTray(recentUnread);
+      }
       return;
     }
 
@@ -600,27 +669,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         setActiveToast(null);
       }, 6500);
 
-      if (isNativeApp) {
-        if (browserAlertsEnabled && browserPermission !== 'denied') {
-          newlyArrivedList.slice(0, 3).forEach((item) => {
-            void showNativeAndroidNotification({
-              title: item.title,
-              body: item.message,
-              link: item.link,
-              id: item.id,
-            });
-          });
-        }
-      } else if (browserAlertsEnabled && browserPermission === 'granted') {
-        newlyArrivedList.slice(0, 3).forEach((item) => {
-          void showOuterSystemNotification({
-            title: item.title,
-            body: item.message,
-            url: item.link,
-            tag: item.id,
-          });
-        });
-      }
+      dispatchToSystemTray(newlyArrivedList);
     }
   }, [user, loading, notifications, readIds, browserAlertsEnabled, browserPermission, isNativeApp]);
 
