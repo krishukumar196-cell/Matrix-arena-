@@ -25,6 +25,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
       - name: Validate google-services.json for com.matrixarena.player
         id: check_fcm
         run: |
@@ -571,8 +576,64 @@ jobs:
             echo "::error::Capacitor Android Gradle wrapper (android/gradlew) was not generated."
             exit 1
           fi
+
+          # Avoid Maven Central HTTP 429 rate limits on GitHub Actions by prioritizing Google's Maven Central mirror
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const mirrorLine = "maven { url \"https://maven-central.storage-download.googleapis.com/maven2/\" }";
+            const walk = (dir) => {
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  if (entry.name !== "build" && entry.name !== ".gradle") walk(full);
+                } else if (entry.name.endsWith(".gradle") || entry.name.endsWith(".gradle.kts")) {
+                  let text = fs.readFileSync(full, "utf8");
+                  if (text.includes("mavenCentral()") && !text.includes("maven-central.storage-download.googleapis.com")) {
+                    text = text.replace(/mavenCentral\(\)/g, mirrorLine + "\n        mavenCentral()");
+                    fs.writeFileSync(full, text);
+                  }
+                }
+              }
+            };
+            walk(".");
+          '
+
+          mkdir -p "$HOME/.gradle/init.d"
+          cat << 'EOF' > "$HOME/.gradle/init.d/01-maven-mirror.gradle"
+          def googleMirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+          gradle.settingsEvaluated { settings ->
+              settings.pluginManagement.repositories.all { repo ->
+                  if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                      repo.setUrl(googleMirror)
+                  }
+              }
+              try {
+                  settings.dependencyResolutionManagement.repositories.all { repo ->
+                      if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                          repo.setUrl(googleMirror)
+                      }
+                  }
+              } catch (Exception ignored) {}
+          }
+          allprojects {
+              buildscript {
+                  repositories.all { repo ->
+                      if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                          repo.setUrl(googleMirror)
+                      }
+                  }
+              }
+              repositories.all { repo ->
+                  if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                      repo.setUrl(googleMirror)
+                  }
+              }
+          }
+          EOF
+
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --max-workers=2 || (sleep 12 && ./gradlew assembleDebug --no-daemon --max-workers=2)
           if [ "$HAS_VALID_FCM" = "true" ]; then
             if [ -f "app/build/generated/res/processDebugGoogleServices/values/values.xml" ]; then
               echo "Verified: Firebase google-services resources generated cleanly inside APK."
