@@ -10,10 +10,12 @@ import {
   Loader2,
   LogOut,
   Mic,
+  Pencil,
   Plus,
   Save,
   Trash2,
   UserRound,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { usePlayerConfig } from '../hooks/usePlayerConfig';
@@ -50,6 +52,7 @@ export function ProfilePage() {
   const [phone, setPhone] = useState('');
   const [payoutUpi, setPayoutUpi] = useState('');
 
+  const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarNotice, setAvatarNotice] = useState<string | null>(null);
@@ -57,6 +60,7 @@ export function ProfilePage() {
   const [savedNotice, setSavedNotice] = useState(false);
   const [avatarImgFailed, setAvatarImgFailed] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const initializedEditModeRef = useRef(false);
 
   const activeAvatarSrc = profile?.avatarDataUrl || user?.photoURL || '';
   const playerInitial = (profile?.ffIgn || profile?.fullName || user?.email || 'P')
@@ -69,16 +73,30 @@ export function ProfilePage() {
   }, [activeAvatarSrc]);
 
   useEffect(() => {
+    initializedEditModeRef.current = false;
+    setSavedNotice(false);
+    setError(null);
+  }, [user?.uid]);
+
+  useEffect(() => {
     if (profile) {
       setFullName(profile.fullName || '');
       setFfIgn(profile.ffIgn || '');
       setFfUid(profile.ffUid || '');
       setPhone(profile.phone || '');
       setPayoutUpi(profile.payoutUpi || '');
+      if (!initializedEditModeRef.current) {
+        initializedEditModeRef.current = true;
+        setIsEditing(!profileComplete);
+      }
     } else if (user) {
       setFullName(user.displayName || '');
+      if (!initializedEditModeRef.current) {
+        initializedEditModeRef.current = true;
+        setIsEditing(true);
+      }
     }
-  }, [profile, user]);
+  }, [profile, user, profileComplete]);
 
   if (loading) {
     return (
@@ -123,8 +141,28 @@ export function ProfilePage() {
     );
   }
 
+  const handleStartEdit = () => {
+    setError(null);
+    setSavedNotice(false);
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setError(null);
+    setSavedNotice(false);
+    if (profile) {
+      setFullName(profile.fullName || '');
+      setFfIgn(profile.ffIgn || '');
+      setFfUid(profile.ffUid || '');
+      setPhone(profile.phone || '');
+      setPayoutUpi(profile.payoutUpi || '');
+    }
+    setIsEditing(false);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isEditing) return;
     setError(null);
     setSavedNotice(false);
 
@@ -145,6 +183,7 @@ export function ProfilePage() {
     try {
       await updateUserProfile({ fullName, ffIgn, ffUid, phone, payoutUpi });
       setSavedNotice(true);
+      setIsEditing(false);
     } catch (err) {
       setError(extractFriendlyError(err, 'Failed to save profile.'));
     } finally {
@@ -326,8 +365,32 @@ export function ProfilePage() {
       <form
         onSubmit={handleSave}
         noValidate
-        className="bg-[#10131A] border border-[#222938] rounded-2xl p-6 space-y-5"
+        className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 sm:p-6 space-y-5"
       >
+        <div className="flex items-center justify-between gap-3 pb-1 border-b border-[#1D2330]">
+          <div>
+            <h2 className="font-display text-lg font-bold tracking-wide text-white uppercase">
+              Player Details
+            </h2>
+            <p className="text-[11px] text-slate-400">
+              {isEditing
+                ? 'Update your details and tap Save to confirm.'
+                : 'Your verified Free Fire & payout information.'}
+            </p>
+          </div>
+
+          {!isEditing && (
+            <button
+              type="button"
+              onClick={handleStartEdit}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 rounded-xl bg-[#171C26] hover:bg-[#1F2633] border border-[#2E3646] hover:border-[#C6FF2E]/60 text-xs font-semibold text-[#C6FF2E] whitespace-nowrap transition-colors shrink-0"
+            >
+              <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+              Edit Profile
+            </button>
+          )}
+        </div>
+
         <div className="space-y-1.5">
           <label htmlFor="profile-fullname" className="block text-sm font-medium text-slate-200">
             Full Name
@@ -336,9 +399,14 @@ export function ProfilePage() {
             id="profile-fullname"
             type="text"
             value={fullName}
+            readOnly={!isEditing}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Your full name"
-            className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white"
+            className={`w-full h-11 px-3.5 rounded-xl border text-sm focus:outline-none transition-colors ${
+              isEditing
+                ? 'bg-[#0C0E13] border-[#2E3646] focus:border-[#C6FF2E] text-white'
+                : 'bg-[#0C0E13]/65 border-[#1E2430] text-slate-200 cursor-default'
+            }`}
           />
         </div>
 
@@ -351,9 +419,14 @@ export function ProfilePage() {
               id="profile-ign"
               type="text"
               value={ffIgn}
+              readOnly={!isEditing}
               onChange={(e) => setFfIgn(e.target.value)}
               placeholder="e.g. IND_BLAZE"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white"
+              className={`w-full h-11 px-3.5 rounded-xl border text-sm focus:outline-none transition-colors ${
+                isEditing
+                  ? 'bg-[#0C0E13] border-[#2E3646] focus:border-[#C6FF2E] text-white'
+                  : 'bg-[#0C0E13]/65 border-[#1E2430] text-slate-200 cursor-default'
+              }`}
             />
           </div>
 
@@ -367,9 +440,14 @@ export function ProfilePage() {
               inputMode="numeric"
               maxLength={12}
               value={ffUid}
+              readOnly={!isEditing}
               onChange={(e) => setFfUid(e.target.value.replace(/\D/g, ''))}
               placeholder="1948273645"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white"
+              className={`w-full h-11 px-3.5 rounded-xl border text-sm font-mono tabular-nums focus:outline-none transition-colors ${
+                isEditing
+                  ? 'bg-[#0C0E13] border-[#2E3646] focus:border-[#C6FF2E] text-white'
+                  : 'bg-[#0C0E13]/65 border-[#1E2430] text-slate-200 cursor-default'
+              }`}
             />
           </div>
         </div>
@@ -383,9 +461,14 @@ export function ProfilePage() {
               id="profile-phone"
               type="tel"
               value={phone}
+              readOnly={!isEditing}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="9876543210"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white"
+              className={`w-full h-11 px-3.5 rounded-xl border text-sm font-mono tabular-nums focus:outline-none transition-colors ${
+                isEditing
+                  ? 'bg-[#0C0E13] border-[#2E3646] focus:border-[#C6FF2E] text-white'
+                  : 'bg-[#0C0E13]/65 border-[#1E2430] text-slate-200 cursor-default'
+              }`}
             />
           </div>
 
@@ -397,9 +480,14 @@ export function ProfilePage() {
               id="profile-upi"
               type="text"
               value={payoutUpi}
+              readOnly={!isEditing}
               onChange={(e) => setPayoutUpi(e.target.value)}
               placeholder="player@okicici"
-              className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono text-white"
+              className={`w-full h-11 px-3.5 rounded-xl border text-sm font-mono focus:outline-none transition-colors ${
+                isEditing
+                  ? 'bg-[#0C0E13] border-[#2E3646] focus:border-[#C6FF2E] text-white'
+                  : 'bg-[#0C0E13]/65 border-[#1E2430] text-slate-200 cursor-default'
+              }`}
             />
           </div>
         </div>
@@ -420,20 +508,33 @@ export function ProfilePage() {
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 pt-2">
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors disabled:opacity-60"
-          >
-            {saving ? (
-              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Save className="w-4 h-4" aria-hidden="true" />
+        {isEditing && (
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            {profileComplete && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleCancelEdit}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[#0C0E13] hover:bg-[#171C26] border border-[#2E3646] text-sm font-semibold text-slate-300 transition-colors disabled:opacity-60"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+                Cancel
+              </button>
             )}
-            Save
-          </button>
-        </div>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors disabled:opacity-60"
+            >
+              {saving ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="w-4 h-4" aria-hidden="true" />
+              )}
+              Save
+            </button>
+          </div>
+        )}
       </form>
 
       {/* Compact Notifications Shortcut */}

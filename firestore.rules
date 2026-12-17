@@ -703,8 +703,8 @@ service cloud.firestore {
     // 9d. player_banners/{bannerId} (Admin Hero Carousel Banners)
     // =========================================================
     match /player_banners/{bannerId} {
-      allow get: if isValidId(bannerId) && isSignedIn();
-      allow list: if isAdmin() || (isSignedIn() && existing().active == true);
+      allow get: if isValidId(bannerId) && (isAdmin() || (resource != null && existing().active == true));
+      allow list: if isAdmin() || existing().active == true;
       allow create, update: if isValidId(bannerId) &&
         isAdmin() &&
         isValidPlayerBanner(incoming()) &&
@@ -716,8 +716,8 @@ service cloud.firestore {
     // 9e. player_modes/{modeId} (Admin Custom & Editable Game Modes)
     // =========================================================
     match /player_modes/{modeId} {
-      allow get: if isValidId(modeId) && isSignedIn();
-      allow list: if isAdmin() || (isSignedIn() && existing().active == true);
+      allow get: if isValidId(modeId) && (isAdmin() || (resource != null && existing().active == true));
+      allow list: if isAdmin() || existing().active == true;
       allow create, update: if isValidId(modeId) &&
         isAdmin() &&
         isValidPlayerMode(incoming()) &&

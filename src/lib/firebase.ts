@@ -3,6 +3,8 @@ import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
 import {
   getFirestore,
   initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   doc,
   getDocFromServer,
   type Firestore,
@@ -104,14 +106,30 @@ if (resolvedFirebaseConfig) {
   authInstance = getAuth(appInstance);
   const databaseId = resolvedFirebaseConfig.firestoreDatabaseId;
   if (typeof window !== 'undefined') {
+    const settings = {
+      experimentalAutoDetectLongPolling: true,
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+      }),
+    };
     try {
       dbInstance = databaseId
-        ? initializeFirestore(appInstance, { experimentalForceLongPolling: true }, databaseId)
-        : initializeFirestore(appInstance, { experimentalForceLongPolling: true });
+        ? initializeFirestore(appInstance, settings, databaseId)
+        : initializeFirestore(appInstance, settings);
     } catch {
-      dbInstance = databaseId
-        ? getFirestore(appInstance, databaseId)
-        : getFirestore(appInstance);
+      try {
+        dbInstance = databaseId
+          ? initializeFirestore(
+              appInstance,
+              { experimentalAutoDetectLongPolling: true },
+              databaseId,
+            )
+          : initializeFirestore(appInstance, { experimentalAutoDetectLongPolling: true });
+      } catch {
+        dbInstance = databaseId
+          ? getFirestore(appInstance, databaseId)
+          : getFirestore(appInstance);
+      }
     }
   } else {
     dbInstance = databaseId
@@ -228,4 +246,10 @@ async function testConnection(attempt = 1): Promise<void> {
   }
 }
 
-void testConnection();
+if (typeof window !== 'undefined') {
+  window.setTimeout(() => {
+    void testConnection();
+  }, 1200);
+} else {
+  void testConnection();
+}

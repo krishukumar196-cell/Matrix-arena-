@@ -45,7 +45,7 @@ import type { Registration, SquadMember, Tournament } from '../types/models';
 export function TournamentDetailPage() {
   const { tournamentId } = useParams<{ tournamentId: string }>();
   const { user, profile, profileComplete } = useAuth();
-  const { getMapPosterUrl } = usePlayerConfig();
+  const { getMapPosterUrl, loading: configLoading } = usePlayerConfig();
   const { balance: walletBalance, loading: walletLoading } = useWalletBalance();
 
   const [tournament, setTournament] = useState<Tournament | null>(null);
@@ -241,7 +241,7 @@ export function TournamentDetailPage() {
     }
   };
 
-  if (loading) {
+  if (loading || configLoading) {
     return (
       <div className="py-20 flex justify-center">
         <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading tournament" />

@@ -134,10 +134,10 @@ jobs:
             if (!xml.includes("MainApplication")) {
               xml = xml.replace("<application", "<application\n        android:name=\".MainApplication\"");
             }
-            if (!xml.includes("android.speech.action.RECOGNIZE_SPEECH")) {
+            if (!xml.includes("android.speech.RecognitionService")) {
               xml = xml.replace(
                 "</manifest>",
-                "    <queries>\n        <intent>\n            <action android:name=\"android.speech.action.RECOGNIZE_SPEECH\" />\n        </intent>\n        <intent>\n            <action android:name=\"android.intent.action.TTS_SERVICE\" />\n        </intent>\n    </queries>\n</manifest>"
+                "    <queries>\n        <intent>\n            <action android:name=\"android.speech.action.RECOGNIZE_SPEECH\" />\n        </intent>\n        <intent>\n            <action android:name=\"android.speech.RecognitionService\" />\n        </intent>\n        <intent>\n            <action android:name=\"android.intent.action.TTS_SERVICE\" />\n        </intent>\n    </queries>\n</manifest>"
               );
             }
             fs.writeFileSync(manifestPath, xml);
@@ -175,9 +175,13 @@ jobs:
           import android.graphics.Bitmap;
           import android.graphics.BitmapFactory;
           import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.speech.RecognitionListener;
           import android.speech.RecognizerIntent;
+          import android.speech.SpeechRecognizer;
           import android.speech.tts.TextToSpeech;
-          import androidx.activity.result.ActivityResult;
           import androidx.core.app.NotificationCompat;
           import androidx.core.app.NotificationManagerCompat;
           import androidx.core.content.ContextCompat;
@@ -186,7 +190,6 @@ jobs:
           import com.getcapacitor.Plugin;
           import com.getcapacitor.PluginCall;
           import com.getcapacitor.PluginMethod;
-          import com.getcapacitor.annotation.ActivityCallback;
           import com.getcapacitor.annotation.CapacitorPlugin;
           import com.getcapacitor.annotation.Permission;
           import com.getcapacitor.annotation.PermissionCallback;
@@ -206,6 +209,10 @@ jobs:
               private boolean ttsReady = false;
               private String pendingSpeakText = null;
               private String pendingSpeakLang = "hi-IN";
+              private SpeechRecognizer speechRecognizer;
+              private PluginCall pendingVoiceCall;
+              private final Handler mainHandler = new Handler(Looper.getMainLooper());
+              private long lastRmsEmitMs = 0L;
 
               @Override
               public void load() {
@@ -395,52 +402,198 @@ jobs:
                       requestPermissionForAlias("microphone", call, "micPermissionCallback");
                       return;
                   }
-                  launchSpeechIntent(call);
+                  startHeadlessSpeech(call);
+              }
+
+              @PluginMethod
+              public void stopVoiceRecognition(PluginCall call) {
+                  mainHandler.post(() -> {
+                      if (speechRecognizer != null) {
+                          try {
+                              speechRecognizer.stopListening();
+                          } catch (Exception ignored) {
+                          }
+                      }
+                      call.resolve();
+                  });
+              }
+
+              @PluginMethod
+              public void cancelVoiceRecognition(PluginCall call) {
+                  mainHandler.post(() -> {
+                      PluginCall active = pendingVoiceCall;
+                      pendingVoiceCall = null;
+                      destroyRecognizerOnMainThread();
+                      emitVoiceEvent("idle", "", 0f);
+                      if (active != null) {
+                          JSObject ret = new JSObject();
+                          ret.put("transcript", "");
+                          ret.put("cancelled", true);
+                          active.resolve(ret);
+                      }
+                      call.resolve();
+                  });
               }
 
               @PermissionCallback
               private void micPermissionCallback(PluginCall call) {
                   if (getPermissionState("microphone") == PermissionState.GRANTED) {
-                      launchSpeechIntent(call);
+                      startHeadlessSpeech(call);
                   } else {
                       call.reject("PERMISSION_DENIED");
                   }
               }
 
-              private void launchSpeechIntent(PluginCall call) {
-                  String lang = call.getString("lang", "hi-IN");
-                  String prompt = call.getString("prompt", "Matrix Assistant sun raha hai...");
-                  Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
-                  intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
-                  intent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
-                  intent.putExtra(RecognizerIntent.EXTRA_PROMPT, prompt);
-                  intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-                  try {
-                      startActivityForResult(call, intent, "speechResultCallback");
-                  } catch (Exception ex) {
-                      call.reject("SPEECH_UNAVAILABLE");
+              private void emitVoiceEvent(String state, String transcript, float level) {
+                  JSObject data = new JSObject();
+                  data.put("state", state);
+                  if (transcript != null) {
+                      data.put("transcript", transcript);
+                  }
+                  data.put("level", level);
+                  notifyListeners("voiceState", data);
+              }
+
+              private void destroyRecognizerOnMainThread() {
+                  if (speechRecognizer != null) {
+                      try {
+                          speechRecognizer.cancel();
+                      } catch (Exception ignored) {
+                      }
+                      try {
+                          speechRecognizer.destroy();
+                      } catch (Exception ignored) {
+                      }
+                      speechRecognizer = null;
                   }
               }
 
-              @ActivityCallback
-              private void speechResultCallback(PluginCall call, ActivityResult result) {
-                  if (call == null) return;
-                  JSObject ret = new JSObject();
-                  if (result != null && result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
-                      ArrayList<String> matches = result.getData().getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-                      String transcript = (matches != null && !matches.isEmpty() && matches.get(0) != null)
-                          ? matches.get(0).trim()
-                          : "";
-                      ret.put("transcript", transcript);
-                      ret.put("cancelled", false);
-                      call.resolve(ret);
-                      return;
-                  }
-                  ret.put("transcript", "");
-                  ret.put("cancelled", true);
-                  call.resolve(ret);
+              private void startHeadlessSpeech(PluginCall call) {
+                  String lang = call.getString("lang", "hi-IN");
+                  mainHandler.post(() -> {
+                      Activity activity = getActivity();
+                      Context ctx = activity != null ? activity : getContext();
+                      if (ctx == null || !SpeechRecognizer.isRecognitionAvailable(ctx)) {
+                          call.reject("SPEECH_UNAVAILABLE");
+                          return;
+                      }
+
+                      if (pendingVoiceCall != null) {
+                          JSObject cancelledRet = new JSObject();
+                          cancelledRet.put("transcript", "");
+                          cancelledRet.put("cancelled", true);
+                          pendingVoiceCall.resolve(cancelledRet);
+                          pendingVoiceCall = null;
+                      }
+                      destroyRecognizerOnMainThread();
+
+                      pendingVoiceCall = call;
+                      try {
+                          speechRecognizer = SpeechRecognizer.createSpeechRecognizer(ctx);
+                          speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                              @Override
+                              public void onReadyForSpeech(Bundle params) {
+                                  emitVoiceEvent("listening", "", 0.25f);
+                              }
+
+                              @Override
+                              public void onBeginningOfSpeech() {
+                                  emitVoiceEvent("speaking", null, 0.55f);
+                              }
+
+                              @Override
+                              public void onRmsChanged(float rmsdB) {
+                                  long now = System.currentTimeMillis();
+                                  if (now - lastRmsEmitMs < 90L) return;
+                                  lastRmsEmitMs = now;
+                                  float norm = Math.max(0.1f, Math.min(1.0f, (rmsdB + 2.0f) / 12.0f));
+                                  emitVoiceEvent("rms", null, norm);
+                              }
+
+                              @Override
+                              public void onBufferReceived(byte[] buffer) {
+                              }
+
+                              @Override
+                              public void onEndOfSpeech() {
+                                  emitVoiceEvent("processing", null, 0.15f);
+                              }
+
+                              @Override
+                              public void onError(int error) {
+                                  PluginCall active = pendingVoiceCall;
+                                  pendingVoiceCall = null;
+                                  destroyRecognizerOnMainThread();
+                                  emitVoiceEvent("idle", "", 0f);
+                                  if (active == null) return;
+                                  if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                                      active.reject("PERMISSION_DENIED");
+                                      return;
+                                  }
+                                  JSObject ret = new JSObject();
+                                  ret.put("transcript", "");
+                                  ret.put("cancelled", error == SpeechRecognizer.ERROR_CLIENT);
+                                  ret.put("errorCode", error);
+                                  active.resolve(ret);
+                              }
+
+                              @Override
+                              public void onResults(Bundle results) {
+                                  ArrayList<String> matches = results != null
+                                      ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                      : null;
+                                  String transcript = (matches != null && !matches.isEmpty() && matches.get(0) != null)
+                                      ? matches.get(0).trim()
+                                      : "";
+                                  PluginCall active = pendingVoiceCall;
+                                  pendingVoiceCall = null;
+                                  destroyRecognizerOnMainThread();
+                                  emitVoiceEvent("idle", transcript, 0f);
+                                  if (active != null) {
+                                      JSObject ret = new JSObject();
+                                      ret.put("transcript", transcript);
+                                      ret.put("cancelled", false);
+                                      active.resolve(ret);
+                                  }
+                              }
+
+                              @Override
+                              public void onPartialResults(Bundle partialResults) {
+                                  ArrayList<String> matches = partialResults != null
+                                      ? partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                      : null;
+                                  String partial = (matches != null && !matches.isEmpty() && matches.get(0) != null)
+                                      ? matches.get(0).trim()
+                                      : "";
+                                  if (!partial.isEmpty()) {
+                                      emitVoiceEvent("partial", partial, 0.6f);
+                                  }
+                              }
+
+                              @Override
+                              public void onEvent(int eventType, Bundle params) {
+                              }
+                          });
+
+                          Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                          intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                          intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+                          intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+                          intent.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false);
+                          intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                          intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                          speechRecognizer.startListening(intent);
+                          emitVoiceEvent("listening", "", 0.25f);
+                      } catch (Exception ex) {
+                          PluginCall active = pendingVoiceCall;
+                          pendingVoiceCall = null;
+                          destroyRecognizerOnMainThread();
+                          emitVoiceEvent("idle", "", 0f);
+                          if (active != null) {
+                              active.reject("SPEECH_UNAVAILABLE");
+                          }
+                      }
+                  });
               }
 
               @PluginMethod
@@ -474,6 +627,7 @@ jobs:
 
               @Override
               protected void handleOnDestroy() {
+                  mainHandler.post(this::destroyRecognizerOnMainThread);
                   if (tts != null) {
                       try {
                           tts.stop();

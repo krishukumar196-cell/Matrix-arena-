@@ -60,7 +60,7 @@ export function TournamentListPage() {
       ? status
       : 'upcoming';
 
-  const { customization, modes, getMapPosterUrl } = usePlayerConfig();
+  const { customization, modes, getMapPosterUrl, loading: configLoading } = usePlayerConfig();
   const [activeTab, setActiveTab] = useState<StatusTab>(initialTab);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
@@ -263,7 +263,7 @@ export function TournamentListPage() {
       )}
 
       {/* Tournament Fixture Cards */}
-      {loading ? (
+      {loading || configLoading ? (
         <div className="py-16 flex justify-center">
           <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading matches" />
         </div>

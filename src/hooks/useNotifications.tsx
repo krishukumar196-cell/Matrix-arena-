@@ -413,133 +413,148 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       if (settledCount >= 2) setLoading(false);
     };
 
-    const unsubRegs = onSnapshot(
-      query(collection(db, 'registrations'), where('userId', '==', user.uid), limit(30)),
-      async (snap) => {
-        const list = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<Registration, 'id'>),
-        }));
-        setRegistrations(list);
+    let unsubscribers: Array<() => void> = [];
+    let cancelled = false;
 
-        const uniqueIds = Array.from(new Set(list.map((r) => r.tournamentId)));
-        const map: Record<string, Tournament> = {};
-        await Promise.all(
-          uniqueIds.map(async (tid) => {
-            try {
-              const tSnap = await getDoc(doc(db!, 'tournaments', tid));
-              if (tSnap.exists()) {
-                map[tid] = { id: tSnap.id, ...(tSnap.data() as Omit<Tournament, 'id'>) };
+    const attachTimer = window.setTimeout(() => {
+      if (cancelled || !db) return;
+
+      const unsubRegs = onSnapshot(
+        query(collection(db, 'registrations'), where('userId', '==', user.uid), limit(30)),
+        async (snap) => {
+          const list = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<Registration, 'id'>),
+          }));
+          setRegistrations(list);
+
+          const uniqueIds = Array.from(new Set(list.map((r) => r.tournamentId)));
+          const map: Record<string, Tournament> = {};
+          await Promise.all(
+            uniqueIds.map(async (tid) => {
+              try {
+                const tSnap = await getDoc(doc(db!, 'tournaments', tid));
+                if (tSnap.exists()) {
+                  map[tid] = { id: tSnap.id, ...(tSnap.data() as Omit<Tournament, 'id'>) };
+                }
+              } catch {
+                // Ignore missing tournament
               }
-            } catch {
-              // Ignore missing tournament
-            }
-          }),
-        );
-        setTournamentsById((prev) => ({ ...prev, ...map }));
-        markSettled();
-      },
-      () => {
-        markSettled();
-      },
-    );
+            }),
+          );
+          if (!cancelled) {
+            setTournamentsById((prev) => ({ ...prev, ...map }));
+            markSettled();
+          }
+        },
+        () => {
+          markSettled();
+        },
+      );
 
-    const unsubTourneys = onSnapshot(
-      query(collection(db, 'tournaments'), orderBy('startTime', 'desc'), limit(15)),
-      (snap) => {
-        const items = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<Tournament, 'id'>),
-        }));
-        setRecentTournaments(items);
-        setTournamentsById((prev) => {
-          const next = { ...prev };
-          items.forEach((t) => {
-            next[t.id] = t;
+      const unsubTourneys = onSnapshot(
+        query(collection(db, 'tournaments'), orderBy('startTime', 'desc'), limit(15)),
+        (snap) => {
+          const items = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<Tournament, 'id'>),
+          }));
+          setRecentTournaments(items);
+          setTournamentsById((prev) => {
+            const next = { ...prev };
+            items.forEach((t) => {
+              next[t.id] = t;
+            });
+            return next;
           });
-          return next;
-        });
-        markSettled();
-      },
-      () => {
-        markSettled();
-      },
-    );
+          markSettled();
+        },
+        () => {
+          markSettled();
+        },
+      );
 
-    const unsubTopups = onSnapshot(
-      query(collection(db, 'wallet_topups'), where('userId', '==', user.uid), limit(30)),
-      (snap) => {
-        setTopups(
-          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WalletTopup, 'id'>) })),
-        );
-      },
-      () => {},
-    );
+      const unsubTopups = onSnapshot(
+        query(collection(db, 'wallet_topups'), where('userId', '==', user.uid), limit(30)),
+        (snap) => {
+          setTopups(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WalletTopup, 'id'>) })),
+          );
+        },
+        () => {},
+      );
 
-    const unsubWithdrawals = onSnapshot(
-      query(collection(db, 'wallet_withdrawals'), where('userId', '==', user.uid), limit(30)),
-      (snap) => {
-        setWithdrawals(
-          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WalletWithdrawal, 'id'>) })),
-        );
-      },
-      () => {},
-    );
+      const unsubWithdrawals = onSnapshot(
+        query(collection(db, 'wallet_withdrawals'), where('userId', '==', user.uid), limit(30)),
+        (snap) => {
+          setWithdrawals(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WalletWithdrawal, 'id'>) })),
+          );
+        },
+        () => {},
+      );
 
-    const unsubResults = onSnapshot(
-      query(collection(db, 'match_results'), where('userId', '==', user.uid), limit(30)),
-      (snap) => {
-        setMatchResults(
-          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MatchResult, 'id'>) })),
-        );
-      },
-      () => {},
-    );
+      const unsubResults = onSnapshot(
+        query(collection(db, 'match_results'), where('userId', '==', user.uid), limit(30)),
+        (snap) => {
+          setMatchResults(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MatchResult, 'id'>) })),
+          );
+        },
+        () => {},
+      );
 
-    // Realtime listeners on Firestore 'notifications' collection (audience: 'all' | 'player' + legacy)
-    const unsubAudienceAll = onSnapshot(
-      query(collection(db, 'notifications'), where('audience', '==', 'all'), limit(30)),
-      (snap) => {
-        setAllAudienceDocs(
-          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
-        );
-      },
-      () => {},
-    );
+      // Realtime listeners on Firestore 'notifications' collection (audience: 'all' | 'player' + legacy)
+      const unsubAudienceAll = onSnapshot(
+        query(collection(db, 'notifications'), where('audience', '==', 'all'), limit(30)),
+        (snap) => {
+          setAllAudienceDocs(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
+          );
+        },
+        () => {},
+      );
 
-    const unsubAudiencePlayer = onSnapshot(
-      query(collection(db, 'notifications'), where('targetUserId', '==', user.uid), limit(30)),
-      (snap) => {
-        setPlayerAudienceDocs(
-          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
-        );
-      },
-      () => {},
-    );
+      const unsubAudiencePlayer = onSnapshot(
+        query(collection(db, 'notifications'), where('targetUserId', '==', user.uid), limit(30)),
+        (snap) => {
+          setPlayerAudienceDocs(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
+          );
+        },
+        () => {},
+      );
 
-    const unsubLegacyAdmin = onSnapshot(
-      query(
-        collection(db, 'notifications'),
-        where('userId', 'in', [user.uid, 'ALL']),
-        limit(30),
-      ),
-      (snap) => {
-        setLegacyAdminDocs(
-          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
-        );
-      },
-      () => {},
-    );
+      const unsubLegacyAdmin = onSnapshot(
+        query(
+          collection(db, 'notifications'),
+          where('userId', 'in', [user.uid, 'ALL']),
+          limit(30),
+        ),
+        (snap) => {
+          setLegacyAdminDocs(
+            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
+          );
+        },
+        () => {},
+      );
+
+      unsubscribers = [
+        unsubRegs,
+        unsubTourneys,
+        unsubTopups,
+        unsubWithdrawals,
+        unsubResults,
+        unsubAudienceAll,
+        unsubAudiencePlayer,
+        unsubLegacyAdmin,
+      ];
+    }, 400);
 
     return () => {
-      unsubRegs();
-      unsubTourneys();
-      unsubTopups();
-      unsubWithdrawals();
-      unsubResults();
-      unsubAudienceAll();
-      unsubAudiencePlayer();
-      unsubLegacyAdmin();
+      cancelled = true;
+      window.clearTimeout(attachTimer);
+      unsubscribers.forEach((fn) => fn());
     };
   }, [authReady, user?.uid]);
 

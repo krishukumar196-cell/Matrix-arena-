@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   collection,
   doc,
@@ -224,17 +224,264 @@ interface PlayerConfigContextValue {
 
 const PlayerConfigContext = createContext<PlayerConfigContextValue | null>(null);
 
+const PLAYER_CONFIG_CACHE_KEY = 'matrix_arena_player_config_cache_v1';
+const PLAYER_CONFIG_IDB_NAME = 'matrix_arena_player_config_idb';
+const PLAYER_CONFIG_IDB_STORE = 'config';
+const PLAYER_CONFIG_IDB_KEY = 'latest';
+
+interface CachedPlayerConfig {
+  custom: PlayerCustomization | null;
+  banners: PlayerBannerDoc[];
+  modes: PlayerModeDoc[];
+  customKnown?: boolean;
+  bannersKnown?: boolean;
+  modesKnown?: boolean;
+  savedAt: number;
+}
+
+function emptyConfigCache(): CachedPlayerConfig {
+  return {
+    custom: null,
+    banners: [],
+    modes: [],
+    customKnown: false,
+    bannersKnown: false,
+    modesKnown: false,
+    savedAt: 0,
+  };
+}
+
+function sanitizeConfigCache(
+  input: Partial<CachedPlayerConfig> | null | undefined,
+): CachedPlayerConfig {
+  if (!input || typeof input !== 'object') return emptyConfigCache();
+  const custom = input.custom && typeof input.custom === 'object' ? input.custom : null;
+  const banners = Array.isArray(input.banners) ? input.banners : [];
+  const modes = Array.isArray(input.modes) ? input.modes : [];
+  return {
+    custom,
+    banners,
+    modes,
+    customKnown: input.customKnown === true || Boolean(custom),
+    bannersKnown: input.bannersKnown === true || banners.length > 0,
+    modesKnown: input.modesKnown === true || modes.length > 0,
+    savedAt: typeof input.savedAt === 'number' ? input.savedAt : 0,
+  };
+}
+
+function readPlayerConfigCache(): CachedPlayerConfig {
+  if (typeof window === 'undefined') {
+    return emptyConfigCache();
+  }
+  try {
+    const raw = window.localStorage.getItem(PLAYER_CONFIG_CACHE_KEY);
+    if (!raw) return emptyConfigCache();
+    return sanitizeConfigCache(JSON.parse(raw) as Partial<CachedPlayerConfig>);
+  } catch {
+    return emptyConfigCache();
+  }
+}
+
+function openConfigIdb(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(PLAYER_CONFIG_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const database = req.result;
+        if (!database.objectStoreNames.contains(PLAYER_CONFIG_IDB_STORE)) {
+          database.createObjectStore(PLAYER_CONFIG_IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function readPlayerConfigIdb(): Promise<CachedPlayerConfig | null> {
+  const database = await openConfigIdb();
+  if (!database) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = database.transaction(PLAYER_CONFIG_IDB_STORE, 'readonly');
+      const store = tx.objectStore(PLAYER_CONFIG_IDB_STORE);
+      const req = store.get(PLAYER_CONFIG_IDB_KEY);
+      req.onsuccess = () => {
+        database.close();
+        if (!req.result) {
+          resolve(null);
+          return;
+        }
+        resolve(sanitizeConfigCache(req.result as Partial<CachedPlayerConfig>));
+      };
+      req.onerror = () => {
+        database.close();
+        resolve(null);
+      };
+    } catch {
+      database.close();
+      resolve(null);
+    }
+  });
+}
+
+async function writePlayerConfigIdb(payload: CachedPlayerConfig): Promise<void> {
+  const database = await openConfigIdb();
+  if (!database) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = database.transaction(PLAYER_CONFIG_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(PLAYER_CONFIG_IDB_STORE);
+      store.put(payload, PLAYER_CONFIG_IDB_KEY);
+      tx.oncomplete = () => {
+        database.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        database.close();
+        resolve();
+      };
+    } catch {
+      database.close();
+      resolve();
+    }
+  });
+}
+
+function writePlayerConfigCache(next: Omit<CachedPlayerConfig, 'savedAt'>): void {
+  if (typeof window === 'undefined') return;
+  const payload: CachedPlayerConfig = {
+    custom: next.custom ? { ...next.custom, updatedAt: null } : null,
+    banners: next.banners.map((b) => ({ ...b, updatedAt: null })),
+    modes: next.modes.map((m) => ({ ...m, updatedAt: null })),
+    customKnown: next.customKnown,
+    bannersKnown: next.bannersKnown,
+    modesKnown: next.modesKnown,
+    savedAt: Date.now(),
+  };
+
+  void writePlayerConfigIdb(payload);
+
+  try {
+    window.localStorage.setItem(PLAYER_CONFIG_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // Fallback when large base64 images exceed localStorage 5MB quota:
+    // keep custom branding/posters if possible (IndexedDB holds the full payload),
+    // and mark dropped banners/modes as unknown in localStorage so IDB still hydrates them.
+    try {
+      window.localStorage.setItem(
+        PLAYER_CONFIG_CACHE_KEY,
+        JSON.stringify({
+          custom: payload.custom,
+          banners: payload.banners.length === 0 ? [] : [],
+          modes: payload.modes.length === 0 ? [] : [],
+          customKnown: payload.customKnown,
+          bannersKnown: payload.banners.length === 0 ? payload.bannersKnown : false,
+          modesKnown: payload.modes.length === 0 ? payload.modesKnown : false,
+          savedAt: payload.savedAt,
+        }),
+      );
+    } catch {
+      // Ignore storage quota errors; IndexedDB retains the full cache
+    }
+  }
+}
+
 export function PlayerConfigProvider({ children }: { children: React.ReactNode }) {
-  const { user, isAdmin, authReady } = useAuth();
-  const [rawCustom, setRawCustom] = useState<PlayerCustomization | null>(null);
-  const [rawBanners, setRawBanners] = useState<PlayerBannerDoc[]>([]);
-  const [rawModes, setRawModes] = useState<PlayerModeDoc[]>([]);
-  const [loading, setLoading] = useState(isFirebaseConfigured);
+  const { isAdmin } = useAuth();
+  const [initialCache] = useState<CachedPlayerConfig>(() => readPlayerConfigCache());
+  const hasWarmCustom = Boolean(initialCache.customKnown || initialCache.custom);
+  const hasWarmBanners = Boolean(initialCache.bannersKnown || initialCache.banners.length > 0);
+  const hasWarmModes = Boolean(initialCache.modesKnown || initialCache.modes.length > 0);
+
+  const [rawCustom, setRawCustom] = useState<PlayerCustomization | null>(initialCache.custom);
+  const [rawBanners, setRawBanners] = useState<PlayerBannerDoc[]>(initialCache.banners);
+  const [rawModes, setRawModes] = useState<PlayerModeDoc[]>(initialCache.modes);
+
+  const [customReady, setCustomReady] = useState(!isFirebaseConfigured || hasWarmCustom);
+  const [bannersReady, setBannersReady] = useState(!isFirebaseConfigured || hasWarmBanners);
+  const [modesReady, setModesReady] = useState(!isFirebaseConfigured || hasWarmModes);
+
+  const [customSynced, setCustomSynced] = useState(false);
+  const [bannersSynced, setBannersSynced] = useState(false);
+  const [modesSynced, setModesSynced] = useState(false);
+
+  const customSyncedRef = useRef(false);
+  const bannersSyncedRef = useRef(false);
+  const modesSyncedRef = useRef(false);
+
+  // Never keep users waiting on loading skeletons beyond 900ms on slow mobile networks
+  useEffect(() => {
+    if (customReady && bannersReady && modesReady) return;
+    const timer = window.setTimeout(() => {
+      setCustomReady(true);
+      setBannersReady(true);
+      setModesReady(true);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [customReady, bannersReady, modesReady]);
+
+  // Hydrate once on mount from IndexedDB when localStorage was cleared or hit quota with large base64 images
+  useEffect(() => {
+    let cancelled = false;
+    void readPlayerConfigIdb().then((idbCache) => {
+      if (cancelled || !idbCache) return;
+      if ((idbCache.custom || idbCache.customKnown) && !customSyncedRef.current) {
+        if (idbCache.custom) {
+          setRawCustom((prev) => prev ?? idbCache.custom);
+        }
+        setCustomReady(true);
+      }
+      if ((idbCache.banners.length > 0 || idbCache.bannersKnown) && !bannersSyncedRef.current) {
+        if (idbCache.banners.length > 0) {
+          setRawBanners((prev) => (prev.length > 0 ? prev : idbCache.banners));
+        }
+        setBannersReady(true);
+      }
+      if ((idbCache.modes.length > 0 || idbCache.modesKnown) && !modesSyncedRef.current) {
+        if (idbCache.modes.length > 0) {
+          setRawModes((prev) => (prev.length > 0 ? prev : idbCache.modes));
+        }
+        setModesReady(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Persist live server-synced Admin config to IndexedDB & localStorage so future reloads never flash defaults
+  useEffect(() => {
+    if (!customSynced && !bannersSynced && !modesSynced) return;
+    writePlayerConfigCache({
+      custom: rawCustom,
+      banners: rawBanners,
+      modes: rawModes,
+      customKnown: customSynced || hasWarmCustom,
+      bannersKnown: bannersSynced || hasWarmBanners,
+      modesKnown: modesSynced || hasWarmModes,
+    });
+  }, [
+    rawCustom,
+    rawBanners,
+    rawModes,
+    customSynced,
+    bannersSynced,
+    modesSynced,
+    hasWarmCustom,
+    hasWarmBanners,
+    hasWarmModes,
+  ]);
 
   // Public branding & customization document (works before & after sign-in)
   useEffect(() => {
     if (!db || !isFirebaseConfigured) {
-      setLoading(false);
+      setCustomReady(true);
       return;
     }
 
@@ -246,22 +493,23 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
         } else {
           setRawCustom(null);
         }
-        setLoading(false);
+        customSyncedRef.current = true;
+        setCustomSynced(true);
+        setCustomReady(true);
       },
       () => {
-        setLoading(false);
+        setCustomReady(true);
       },
     );
 
     return unsub;
   }, []);
 
-  // Dynamic banners & modes collections (for signed-in players and admins)
+  // Dynamic banners & modes collections (live for all players before and after login)
   useEffect(() => {
-    if (!authReady) return;
-    if (!db || !isFirebaseConfigured || !user) {
-      setRawBanners([]);
-      setRawModes([]);
+    if (!db || !isFirebaseConfigured) {
+      setBannersReady(true);
+      setModesReady(true);
       return;
     }
 
@@ -283,8 +531,13 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
           }))
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
         setRawBanners(list);
+        bannersSyncedRef.current = true;
+        setBannersSynced(true);
+        setBannersReady(true);
       },
-      () => {},
+      () => {
+        setBannersReady(true);
+      },
     );
 
     const unsubModes = onSnapshot(
@@ -297,15 +550,22 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
           }))
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
         setRawModes(list);
+        modesSyncedRef.current = true;
+        setModesSynced(true);
+        setModesReady(true);
       },
-      () => {},
+      () => {
+        setModesReady(true);
+      },
     );
 
     return () => {
       unsubBanners();
       unsubModes();
     };
-  }, [authReady, user?.uid, isAdmin]);
+  }, [isAdmin]);
+
+  const loading = isFirebaseConfigured && (!customReady || !bannersReady || !modesReady);
 
   const customization = useMemo<ResolvedPlayerCustomization>(() => {
     const pick = (val: string | undefined, fallback: string) =>

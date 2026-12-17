@@ -33,7 +33,13 @@ export function BrowseCategoryPage() {
   const normalizedCategory =
     category === 'paid' || category === 'free' ? category : 'all';
 
-  const { customization, modes, hasCustomModes, getMapPosterUrl } = usePlayerConfig();
+  const {
+    customization,
+    modes,
+    hasCustomModes,
+    getMapPosterUrl,
+    loading: configLoading,
+  } = usePlayerConfig();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -204,7 +210,7 @@ export function BrowseCategoryPage() {
       </div>
 
       {/* Mode Folders Grid */}
-      {loading ? (
+      {loading || configLoading ? (
         <div className="py-16 flex justify-center">
           <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading folders" />
         </div>

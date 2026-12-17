@@ -1,4 +1,10 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+
+export interface NativeVoiceStateEvent {
+  state: 'idle' | 'listening' | 'speaking' | 'rms' | 'partial' | 'processing';
+  transcript?: string;
+  level?: number;
+}
 
 export interface MatrixVoicePlugin {
   requestNotificationPermission(): Promise<{ granted: boolean }>;
@@ -12,9 +18,15 @@ export interface MatrixVoicePlugin {
   startVoiceRecognition(options: {
     lang: string;
     prompt?: string;
-  }): Promise<{ transcript: string; cancelled?: boolean }>;
+  }): Promise<{ transcript: string; cancelled?: boolean; errorCode?: number }>;
+  stopVoiceRecognition(): Promise<void>;
+  cancelVoiceRecognition(): Promise<void>;
   speak(options: { text: string; lang: string }): Promise<void>;
   stopSpeaking(): Promise<void>;
+  addListener(
+    eventName: 'voiceState',
+    listenerFunc: (event: NativeVoiceStateEvent) => void,
+  ): Promise<PluginListenerHandle>;
 }
 
 const MatrixVoice = registerPlugin<MatrixVoicePlugin>('MatrixVoice');
@@ -70,7 +82,7 @@ export async function showNativeAndroidNotification(options: {
 
 export async function startNativeAndroidVoiceRecognition(
   lang: 'hi' | 'en',
-): Promise<{ transcript: string; cancelled?: boolean } | null> {
+): Promise<{ transcript: string; cancelled?: boolean; errorCode?: number } | null> {
   if (!isNativeAndroid()) return null;
   const locale = lang === 'hi' ? 'hi-IN' : 'en-IN';
   const prompt =
@@ -78,6 +90,38 @@ export async function startNativeAndroidVoiceRecognition(
       ? 'Matrix Assistant sun raha hai... boliye'
       : 'Matrix Assistant is listening... speak now';
   return MatrixVoice.startVoiceRecognition({ lang: locale, prompt });
+}
+
+export async function stopNativeAndroidVoiceRecognition(): Promise<void> {
+  if (!isNativeAndroid()) return;
+  try {
+    await MatrixVoice.stopVoiceRecognition();
+  } catch {
+    // Ignore when plugin not present
+  }
+}
+
+export async function cancelNativeAndroidVoiceRecognition(): Promise<void> {
+  if (!isNativeAndroid()) return;
+  try {
+    await MatrixVoice.cancelVoiceRecognition();
+  } catch {
+    // Ignore when plugin not present
+  }
+}
+
+export async function addNativeVoiceStateListener(
+  onEvent: (event: NativeVoiceStateEvent) => void,
+): Promise<() => void> {
+  if (!isNativeAndroid()) return () => {};
+  try {
+    const handle = await MatrixVoice.addListener('voiceState', onEvent);
+    return () => {
+      void handle.remove().catch(() => {});
+    };
+  } catch {
+    return () => {};
+  }
 }
 
 export async function speakNativeAndroid(text: string, lang: 'hi' | 'en'): Promise<boolean> {

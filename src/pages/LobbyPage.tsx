@@ -36,7 +36,14 @@ import type { MatchResult, Tournament, TournamentMode, TournamentStatus } from '
 
 export function LobbyPage() {
   const { user } = useAuth();
-  const { customization, banners, hasCustomBanners, modes, hasCustomModes } = usePlayerConfig();
+  const {
+    customization,
+    banners,
+    hasCustomBanners,
+    modes,
+    hasCustomModes,
+    loading: configLoading,
+  } = usePlayerConfig();
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [verifiedResults, setVerifiedResults] = useState<MatchResult[]>([]);
   const [bannerIndex, setBannerIndex] = useState(0);
@@ -210,6 +217,9 @@ export function LobbyPage() {
       )}
 
       {/* Hero Tournament Showcase */}
+      {configLoading ? (
+        <div className="h-60 sm:h-72 rounded-2xl border border-[#222938] bg-[#10131A] animate-pulse" />
+      ) : (
       <section className="relative overflow-hidden rounded-2xl border border-[#222938] bg-[#10131A]">
         <div className="relative h-60 sm:h-72">
           <Link to={activeSlide.to} className="block w-full h-full group">
@@ -278,6 +288,7 @@ export function LobbyPage() {
           </div>
         )}
       </section>
+      )}
 
       {/* Exclusive Folders (PAID MATCHES / FREE MATCHES) */}
       <section aria-label="Match divisions" className="space-y-3">
@@ -294,6 +305,12 @@ export function LobbyPage() {
           </Link>
         </div>
 
+        {configLoading ? (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            <div className="h-52 sm:h-60 rounded-2xl border border-[#222938] bg-[#10131A] animate-pulse" />
+            <div className="h-52 sm:h-60 rounded-2xl border border-[#222938] bg-[#10131A] animate-pulse" />
+          </div>
+        ) : (
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <Link
             to="/browse/paid"
@@ -353,6 +370,7 @@ export function LobbyPage() {
             </div>
           </Link>
         </div>
+        )}
       </section>
 
       {/* Popular Formats (Structured Esports Mode Tiles) */}
@@ -369,6 +387,16 @@ export function LobbyPage() {
           </Link>
         </div>
 
+        {configLoading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
+            {[0, 1, 2, 3, 4].map((slot) => (
+              <div
+                key={slot}
+                className="aspect-[4/3] rounded-xl border border-[#222938] bg-[#10131A] animate-pulse"
+              />
+            ))}
+          </div>
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5 sm:gap-3">
           {popularModes.map((item) => (
             <Link
@@ -400,6 +428,7 @@ export function LobbyPage() {
             </Link>
           ))}
         </div>
+        )}
       </section>
 
       {/* Top Players Standings Preview */}

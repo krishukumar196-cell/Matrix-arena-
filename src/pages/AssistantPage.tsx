@@ -18,6 +18,7 @@ import {
   Trophy,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import {
   collection,
@@ -46,10 +47,13 @@ import {
   type QuickPromptId,
 } from '../lib/assistant';
 import {
+  addNativeVoiceStateListener,
+  cancelNativeAndroidVoiceRecognition,
   isNativeAndroid,
   speakNativeAndroid,
   startNativeAndroidVoiceRecognition,
   stopNativeAndroidSpeaking,
+  stopNativeAndroidVoiceRecognition,
 } from '../lib/matrixVoice';
 import type { MatchResult, Registration, Tournament } from '../types/models';
 
@@ -162,6 +166,9 @@ export function AssistantPage() {
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
   const [voiceMode, setVoiceMode] = useState<VoiceMode>('idle');
+  const [nativeListening, setNativeListening] = useState(false);
+  const [voiceLevel, setVoiceLevel] = useState(0.3);
+  const [partialVoiceText, setPartialVoiceText] = useState('');
   const [recordingSec, setRecordingSec] = useState(0);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [autoSpeak, setAutoSpeak] = useState(true);
@@ -181,6 +188,44 @@ export function AssistantPage() {
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  useEffect(() => {
+    if (!isNativeAndroid()) return;
+    let cleanup: (() => void) | null = null;
+    let cancelled = false;
+    void addNativeVoiceStateListener((event) => {
+      if (cancelled) return;
+      if (event.state === 'listening' || event.state === 'speaking') {
+        setNativeListening(true);
+        setVoiceMode('speech');
+        if (typeof event.level === 'number') setVoiceLevel(event.level);
+        setVoiceNotice(null);
+      } else if (event.state === 'rms') {
+        if (typeof event.level === 'number') setVoiceLevel(event.level);
+      } else if (event.state === 'partial') {
+        const txt = event.transcript?.trim() || '';
+        if (txt) {
+          setPartialVoiceText(txt);
+          setInputText(txt);
+        }
+        setVoiceLevel(0.75);
+      } else if (event.state === 'processing') {
+        setVoiceMode('processing');
+        setVoiceLevel(0.25);
+      } else if (event.state === 'idle') {
+        setNativeListening(false);
+        setVoiceLevel(0.3);
+      }
+    }).then((unsub) => {
+      if (cancelled) unsub();
+      else cleanup = unsub;
+    });
+
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!authReady || !db || !user) {
@@ -312,6 +357,9 @@ export function AssistantPage() {
   useEffect(() => {
     return () => {
       cancelRecordingRef.current = true;
+      if (isNativeAndroid()) {
+        void cancelNativeAndroidVoiceRecognition();
+      }
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         try {
           mediaRecorderRef.current.stop();
@@ -655,10 +703,13 @@ export function AssistantPage() {
         const cleaned = fullTranscript.trim();
         if (cleaned) {
           interimTranscriptRef.current = cleaned;
+          setPartialVoiceText(cleaned);
+          setVoiceLevel(hasFinal ? 0.4 : 0.78);
           setInputText(cleaned);
           if (hasFinal && !finalVoiceSentRef.current) {
             finalVoiceSentRef.current = true;
             setVoiceMode('idle');
+            setPartialVoiceText('');
             try {
               recognition.stop();
             } catch {
@@ -714,6 +765,7 @@ export function AssistantPage() {
 
       recognition.onend = () => {
         recognitionRef.current = null;
+        setPartialVoiceText('');
         setVoiceMode((prev) => (prev === 'speech' ? 'idle' : prev));
         if (!finalVoiceSentRef.current && interimTranscriptRef.current) {
           const spoken = interimTranscriptRef.current;
@@ -724,23 +776,39 @@ export function AssistantPage() {
       };
 
       recognitionRef.current = recognition;
+      setPartialVoiceText('');
+      setVoiceLevel(0.4);
       setVoiceMode('speech');
-      setVoiceNotice(
-        language === 'hi' ? 'Sun raha hu... apna sawal boliye' : 'Listening... speak your question',
-      );
+      setVoiceNotice(null);
       recognition.start();
     },
     [language, sendQuery, startMediaRecording],
   );
 
   const stopAndSendRecording = useCallback(() => {
+    if (isNativeAndroid() && nativeListening) {
+      void stopNativeAndroidVoiceRecognition();
+      return;
+    }
+    if (voiceMode === 'speech' && recognitionRef.current) {
+      recognitionRef.current.stop();
+      return;
+    }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
       cancelRecordingRef.current = false;
       mediaRecorderRef.current.stop();
     }
-  }, []);
+  }, [nativeListening, voiceMode]);
 
   const cancelVoiceCapture = useCallback(() => {
+    setPartialVoiceText('');
+    if (isNativeAndroid() && (nativeListening || voiceMode === 'requesting' || voiceMode === 'speech')) {
+      setNativeListening(false);
+      setVoiceMode('idle');
+      setVoiceNotice(null);
+      void cancelNativeAndroidVoiceRecognition();
+      return;
+    }
     if (voiceMode === 'recording' && mediaRecorderRef.current) {
       cancelRecordingRef.current = true;
       if (mediaRecorderRef.current.state !== 'inactive') {
@@ -756,11 +824,17 @@ export function AssistantPage() {
       setVoiceMode('idle');
       setVoiceNotice(null);
     }
-  }, [voiceMode]);
+  }, [nativeListening, voiceMode]);
 
   const handleMicTap = useCallback(async () => {
     stopSpeaking();
     setVoiceNotice(null);
+    setPartialVoiceText('');
+
+    if (isNativeAndroid() && (nativeListening || voiceMode === 'speech')) {
+      void stopNativeAndroidVoiceRecognition();
+      return;
+    }
 
     if (voiceMode === 'speech' && recognitionRef.current) {
       recognitionRef.current.stop();
@@ -776,17 +850,16 @@ export function AssistantPage() {
       return;
     }
 
-    // Native Android APK: Use Android's built-in Mic permission + Google Speech Recognizer (zero Failed to fetch!)
+    // Native Android APK: Headless SpeechRecognizer + custom lime-green MATRIX listener UI (no Google logo modal!)
     if (isNativeAndroid()) {
       setVoiceMode('requesting');
-      setVoiceNotice(
-        language === 'hi'
-          ? 'Mic permission Allow karein aur apna sawal boliye...'
-          : 'Allow Microphone permission and speak your question...',
-      );
+      setPartialVoiceText('');
+      setVoiceLevel(0.35);
       try {
         const res = await startNativeAndroidVoiceRecognition(language);
+        setNativeListening(false);
         setVoiceMode('idle');
+        setPartialVoiceText('');
         if (res && res.transcript.trim()) {
           void sendQuery(res.transcript.trim(), true);
           return;
@@ -802,7 +875,9 @@ export function AssistantPage() {
         );
         return;
       } catch (err) {
+        setNativeListening(false);
         setVoiceMode('idle');
+        setPartialVoiceText('');
         const msg = err instanceof Error ? err.message : '';
         if (msg.includes('PERMISSION_DENIED')) {
           setVoiceNotice(
@@ -956,7 +1031,20 @@ export function AssistantPage() {
   }, [location.search, language]);
 
   const returnTo = (location.state as { from?: string } | null)?.from || '/profile';
-  const isListening = voiceMode === 'speech' || voiceMode === 'recording';
+  const isListening =
+    nativeListening || voiceMode === 'speech' || voiceMode === 'recording';
+  const showMatrixListener = isListening || voiceMode === 'requesting';
+  const barClasses = useMemo(() => {
+    const level = Math.max(0.2, Math.min(1, voiceLevel));
+    const weights = [0.45, 0.75, 1.0, 0.85, 0.55];
+    return weights.map((w) => {
+      const h = level * w;
+      if (h > 0.78) return 'h-9';
+      if (h > 0.58) return 'h-7';
+      if (h > 0.4) return 'h-5';
+      return 'h-3';
+    });
+  }, [voiceLevel]);
 
   return (
     <div className="max-w-2xl mx-auto h-[100dvh] md:h-[calc(100vh-8rem)] flex flex-col bg-[#07080A] md:bg-[#0C0E13] md:border md:border-[#242A37] md:rounded-3xl md:overflow-hidden">
@@ -1129,9 +1217,81 @@ export function AssistantPage() {
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Matrix Lime-Green In-App Voice Listener Modal (Replaces Google Popup) */}
+      {showMatrixListener && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Matrix Voice Listener"
+          className="fixed inset-0 z-50 bg-[#07080A]/85 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm rounded-3xl bg-[#0C0F16] border border-[#C6FF2E]/65 shadow-[0_0_48px_rgba(198,255,46,0.18)] p-6 text-center space-y-5">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#C6FF2E]/12 border border-[#C6FF2E]/60 shadow-[0_0_24px_rgba(198,255,46,0.3)] mx-auto animate-pulse">
+                <Mic className="w-7 h-7 text-[#C6FF2E]" aria-hidden="true" />
+              </div>
+              <div className="font-display text-4xl font-bold tracking-[0.24em] text-[#C6FF2E] drop-shadow-[0_0_16px_rgba(198,255,46,0.4)]">
+                MATRIX
+              </div>
+              <p className="text-xs font-medium text-slate-300">
+                {voiceMode === 'requesting' && !nativeListening
+                  ? language === 'hi'
+                    ? 'Mic ready ho raha hai...'
+                    : 'Starting microphone...'
+                  : language === 'hi'
+                    ? 'Sun raha hu... apna sawal boliye'
+                    : 'Listening... speak your question'}
+              </p>
+            </div>
+
+            {/* Reactive Lime-Green Equalizer Bars */}
+            <div
+              aria-hidden="true"
+              className="h-11 flex items-center justify-center gap-2"
+            >
+              {barClasses.map((heightCls, idx) => (
+                <span
+                  key={idx}
+                  className={`w-2 rounded-full bg-[#C6FF2E] transition-all duration-150 ${heightCls}`}
+                />
+              ))}
+            </div>
+
+            {partialVoiceText ? (
+              <div className="rounded-2xl bg-[#131822] border border-[#C6FF2E]/35 px-4 py-2.5 text-sm font-medium text-white min-h-[44px] flex items-center justify-center">
+                {partialVoiceText}
+              </div>
+            ) : voiceMode === 'recording' ? (
+              <div className="text-xs font-mono tabular-nums text-[#C6FF2E]">
+                0:{String(recordingSec).padStart(2, '0')}
+              </div>
+            ) : null}
+
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={cancelVoiceCapture}
+                className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#161B25] hover:bg-[#1F2634] border border-[#2C3547] text-xs font-semibold text-slate-200 inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+                <span>Cancel</span>
+              </button>
+              <button
+                type="button"
+                onClick={stopAndSendRecording}
+                className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all"
+              >
+                <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{language === 'hi' ? 'Bhejein' : 'Send'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Bottom Composer Bar */}
       <div className="shrink-0 z-20 bg-[#0C0E13]/96 backdrop-blur-md border-t border-[#242A37] px-3 pt-2.5 pb-[calc(env(safe-area-inset-bottom)+0.65rem)] space-y-2">
-        {voiceNotice && (
+        {voiceNotice && !showMatrixListener && (
           <p
             role="status"
             className={`text-[11px] px-2 font-medium ${
@@ -1142,92 +1302,59 @@ export function AssistantPage() {
           </p>
         )}
 
-        {voiceMode === 'recording' ? (
-          <div className="flex items-center justify-between gap-2 rounded-full bg-[#17121D] border border-rose-500/60 px-3 py-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-3 h-3 rounded-full bg-rose-500 animate-pulse shrink-0" />
-              <span className="text-xs font-mono tabular-nums text-white">
-                0:{String(recordingSec).padStart(2, '0')}
-              </span>
-              <span className="text-xs text-rose-200 truncate">
-                {language === 'hi' ? 'Sun raha hu...' : 'Listening...'}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={cancelVoiceCapture}
-                aria-label="Cancel recording"
-                className="h-9 px-3 rounded-full bg-[#1F2430] hover:bg-[#2A3142] text-xs font-semibold text-slate-300"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={stopAndSendRecording}
-                aria-label="Send voice recording"
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#C6FF2E] text-[#07080A] text-xs font-bold"
-              >
-                <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Send</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleLanguage}
-              aria-label={
-                language === 'hi' ? 'Switch language to English' : 'Switch language to Hinglish'
-              }
-              className="w-11 h-11 rounded-full bg-[#191E28] hover:bg-[#222835] border border-[#343D50] text-xs font-bold text-white flex items-center justify-center shrink-0 transition-colors"
-            >
-              {language === 'hi' ? 'हि' : 'EN'}
-            </button>
+        <form onSubmit={handleSubmit} className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            aria-label={
+              language === 'hi' ? 'Switch language to English' : 'Switch language to Hinglish'
+            }
+            className="w-11 h-11 rounded-full bg-[#191E28] hover:bg-[#222835] border border-[#343D50] text-xs font-bold text-white flex items-center justify-center shrink-0 transition-colors"
+          >
+            {language === 'hi' ? 'हि' : 'EN'}
+          </button>
 
-            <button
-              type="button"
-              onClick={() => void handleMicTap()}
-              disabled={voiceMode === 'processing' || sending}
-              aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-              className={`w-11 h-11 rounded-full border flex items-center justify-center shrink-0 transition-colors disabled:opacity-50 ${
-                voiceMode === 'speech'
-                  ? 'bg-rose-600 border-rose-400 text-white animate-pulse'
-                  : voiceMode === 'requesting' || voiceMode === 'processing'
-                    ? 'bg-amber-500/20 border-amber-400 text-amber-300'
-                    : 'bg-[#191E28] hover:bg-[#222835] border-[#343D50] text-[#C6FF2E]'
-              }`}
-            >
-              {voiceMode === 'requesting' || voiceMode === 'processing' ? (
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              ) : voiceMode === 'speech' ? (
-                <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-              ) : (
-                <Mic className="w-4 h-4" aria-hidden="true" />
-              )}
-            </button>
+          <button
+            type="button"
+            onClick={() => void handleMicTap()}
+            disabled={voiceMode === 'processing' || sending}
+            aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
+            className={`w-11 h-11 rounded-full border flex items-center justify-center shrink-0 transition-colors disabled:opacity-50 ${
+              isListening
+                ? 'bg-[#C6FF2E] border-[#C6FF2E] text-[#07080A] animate-pulse'
+                : voiceMode === 'requesting' || voiceMode === 'processing'
+                  ? 'bg-[#C6FF2E]/20 border-[#C6FF2E] text-[#C6FF2E]'
+                  : 'bg-[#191E28] hover:bg-[#222835] border-[#343D50] text-[#C6FF2E]'
+            }`}
+          >
+            {voiceMode === 'requesting' || voiceMode === 'processing' ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : isListening ? (
+              <Square className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+            ) : (
+              <Mic className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
 
-            <input
-              type="text"
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              disabled={sending}
-              placeholder={language === 'hi' ? 'Boliye ya likhiye...' : 'Speak or type...'}
-              aria-label="Ask Matrix Arena Assistant"
-              className="flex-1 min-w-0 h-11 px-4 rounded-full bg-[#131722] border border-[#31394A] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-400"
-            />
+          <input
+            type="text"
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            disabled={sending}
+            placeholder={language === 'hi' ? 'Boliye ya likhiye...' : 'Speak or type...'}
+            aria-label="Ask Matrix Arena Assistant"
+            className="flex-1 min-w-0 h-11 px-4 rounded-full bg-[#131722] border border-[#31394A] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-400"
+          />
 
-            <button
-              type="submit"
-              disabled={sending || !inputText.trim()}
-              aria-label="Send message"
-              className="w-11 h-11 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] hover:brightness-110 disabled:opacity-45 text-[#07080A] font-bold flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(198,255,46,0.35)] transition-all active:scale-95"
-            >
-              <ChevronRight className="w-5 h-5 stroke-[2.5]" aria-hidden="true" />
-            </button>
-          </form>
-        )}
+          <button
+            type="submit"
+            disabled={sending || !inputText.trim()}
+            aria-label="Send message"
+            className="w-11 h-11 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] hover:brightness-110 disabled:opacity-45 text-[#07080A] font-bold flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(198,255,46,0.35)] transition-all active:scale-95"
+          >
+            <ChevronRight className="w-5 h-5 stroke-[2.5]" aria-hidden="true" />
+          </button>
+        </form>
       </div>
     </div>
   );
