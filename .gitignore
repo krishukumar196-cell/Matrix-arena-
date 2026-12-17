@@ -12,3 +12,5 @@ android-apk/app/build/
 android-apk/app/src/main/assets/
 MatrixArena.apk
 public/assets/aistudio/
+.aistudio/
+dev-dist/

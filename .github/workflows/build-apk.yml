@@ -408,7 +408,7 @@ jobs:
           }
           EOF
 
-          # 1c. Create clean monochrome vector notification small icon for tray & FCM lockscreen notifications
+          # 1c. Create clean monochrome vector notification small icons for MatrixVoice & OneSignal lockscreen alerts
           mkdir -p android/app/src/main/res/drawable
           cat << 'EOF' > android/app/src/main/res/drawable/ic_stat_matrix.xml
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -421,6 +421,7 @@ jobs:
                   android:pathData="M12,2L4,6V12C4,17.25 7.4,22.05 12,23.5C16.6,22.05 20,17.25 20,12V6L12,2ZM10.5,16.5L7,13L8.41,11.59L10.5,13.67L15.59,8.59L17,10L10.5,16.5Z" />
           </vector>
           EOF
+          cp android/app/src/main/res/drawable/ic_stat_matrix.xml android/app/src/main/res/drawable/ic_stat_onesignal_default.xml
 
           cat << 'EOF' > "$JAVA_DIR/MainActivity.java"
           package com.matrixarena.player;

@@ -1,13 +1,14 @@
-import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
-import {
-  PushNotifications,
-  type ActionPerformed,
-  type PushNotificationSchema,
-  type Token,
-} from '@capacitor/push-notifications';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { Capacitor } from '@capacitor/core';
+import OneSignal, {
+  type NotificationClickEvent,
+  type NotificationWillDisplayEvent,
+  type PushSubscriptionChangedState,
+} from 'onesignal-cordova-plugin';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
 import { requestNativeAndroidNotificationPermission } from './matrixVoice';
+
+export const DEFAULT_ONESIGNAL_APP_ID = '15f9540c-33b6-4929-9cf9-867219974190';
 
 export interface NativePushAlert {
   id: string;
@@ -22,6 +23,8 @@ export interface NativePushHandlers {
   onStatusChange?: (status: 'syncing' | 'synced' | 'denied' | 'error', detail?: string) => void;
 }
 
+let oneSignalInitializedAppId: string | null = null;
+
 export function isNativeCapacitorApp(): boolean {
   try {
     return Capacitor.isNativePlatform();
@@ -30,49 +33,70 @@ export function isNativeCapacitorApp(): boolean {
   }
 }
 
+async function resolveOneSignalAppId(): Promise<string> {
+  const envId = import.meta.env.VITE_ONESIGNAL_APP_ID?.trim();
+  if (db) {
+    try {
+      const snap = await getDoc(doc(db, 'app_config', 'push_settings'));
+      if (snap.exists()) {
+        const data = snap.data() as Record<string, unknown>;
+        if (typeof data.oneSignalAppId === 'string' && data.oneSignalAppId.trim()) {
+          return data.oneSignalAppId.trim();
+        }
+      }
+    } catch {
+      // Ignore optional config lookup error
+    }
+  }
+  return envId || DEFAULT_ONESIGNAL_APP_ID;
+}
+
+function ensureOneSignalInitialized(appId: string): void {
+  if (!appId || oneSignalInitializedAppId === appId) return;
+  OneSignal.initialize(appId);
+  oneSignalInitializedAppId = appId;
+}
+
 export async function requestNativePushPermissionOnLaunch(): Promise<'granted' | 'denied' | 'default'> {
   if (!isNativeCapacitorApp()) {
     return 'default';
   }
 
-  // Ensure default high-importance Android notification channel exists right away
-  if (Capacitor.getPlatform() === 'android') {
-    try {
-      await PushNotifications.createChannel({
-        id: 'default',
-        name: 'Matrix Arena Alerts',
-        description: 'Room IDs, tournament reminders, wallet updates, and admin announcements.',
-        importance: 4,
-        visibility: 1,
-        vibration: true,
-        lights: true,
-      });
-    } catch {
-      // Non-fatal if channel already exists
-    }
-  }
-
-  // First try Capacitor PushNotifications permission prompt
   try {
-    let permStatus = await PushNotifications.checkPermissions();
-    if (permStatus.receive === 'granted') {
+    const appId = await resolveOneSignalAppId();
+    ensureOneSignalInitialized(appId);
+
+    const alreadyGranted = await OneSignal.Notifications.getPermissionAsync();
+    if (alreadyGranted) {
+      OneSignal.User.pushSubscription.optIn();
       return 'granted';
     }
-    permStatus = await PushNotifications.requestPermissions();
-    if (permStatus.receive === 'granted') {
+
+    const granted = await OneSignal.Notifications.requestPermission(true);
+    if (granted) {
+      OneSignal.User.pushSubscription.optIn();
       return 'granted';
     }
   } catch {
-    // Fall through to direct Android 13+ runtime permission bridge
+    // Fall through to Android 13+ direct permission bridge
   }
 
-  // Backup direct Android 13+ POST_NOTIFICATIONS runtime request via MatrixVoice plugin
   const grantedViaNative = await requestNativeAndroidNotificationPermission();
-  return grantedViaNative ? 'granted' : 'denied';
+  if (grantedViaNative) {
+    try {
+      OneSignal.User.pushSubscription.optIn();
+    } catch {
+      // Ignore if OneSignal not initialized yet
+    }
+    return 'granted';
+  }
+  return 'denied';
 }
 
-function resolveNotificationLink(data?: Record<string, unknown>): string {
+function resolveNotificationLink(data?: Record<string, unknown>, launchUrl?: string): string {
+  if (launchUrl && launchUrl.startsWith('/')) return launchUrl;
   if (!data) return '/notifications';
+
   const rawLink =
     (typeof data.url === 'string' && data.url) ||
     (typeof data.link === 'string' && data.link) ||
@@ -104,126 +128,154 @@ export async function initNativeAndroidPush(
     return () => {};
   }
 
-  // Never invoke FirebaseMessaging.getInstance() when the APK was built without a matching google-services.json
   if (import.meta.env.VITE_NATIVE_PUSH_ENABLED === 'false') {
-    handlers.onStatusChange?.('error');
+    handlers.onStatusChange?.('error', 'google-services.json missing in APK build');
     return () => {};
   }
 
-  const listenerHandles: PluginListenerHandle[] = [];
   let disposed = false;
+  let resolved = false;
+  let timeoutId: number | null = null;
+
+  const clearWaitTimeout = () => {
+    if (timeoutId !== null) {
+      window.clearTimeout(timeoutId);
+      timeoutId = null;
+    }
+  };
+
+  let onSubChange: ((event: PushSubscriptionChangedState) => void) | null = null;
+  let onWillDisplay: ((event: NotificationWillDisplayEvent) => void) | null = null;
+  let onClick: ((event: NotificationClickEvent) => void) | null = null;
 
   const cleanup = () => {
     disposed = true;
-    listenerHandles.forEach((handle) => {
-      void handle.remove().catch(() => {});
-    });
-    listenerHandles.length = 0;
+    clearWaitTimeout();
+    try {
+      if (onSubChange) {
+        OneSignal.User.pushSubscription.removeEventListener('change', onSubChange);
+      }
+      if (onWillDisplay) {
+        OneSignal.Notifications.removeEventListener('foregroundWillDisplay', onWillDisplay);
+      }
+      if (onClick) {
+        OneSignal.Notifications.removeEventListener('click', onClick);
+      }
+    } catch {
+      // Ignore cleanup errors
+    }
+  };
+
+  handlers.onStatusChange?.('syncing', 'Connecting OneSignal push...');
+
+  const syncSubscriptionToFirestore = async (subId: string | null | undefined, token: string | null | undefined) => {
+    const effectiveToken = (token && token.trim()) || (subId && subId.trim()) || '';
+    if (!effectiveToken || !db) return false;
+
+    resolved = true;
+    clearWaitTimeout();
+
+    try {
+      await setDoc(doc(db, 'push_tokens', uid), {
+        userId: uid,
+        token: effectiveToken.slice(0, 512),
+        role: 'player',
+        platform: 'android-apk',
+        updatedAt: serverTimestamp(),
+      });
+      if (!disposed) {
+        handlers.onStatusChange?.('synced', 'Active (OneSignal Registered)');
+      }
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed saving device subscription';
+      if (!disposed) {
+        handlers.onStatusChange?.('error', msg);
+      }
+      return false;
+    }
   };
 
   try {
-    // Ensure high-importance Android notification channel "default" exists for lock-screen sound + vibration
-    // Use importance: 4 (IMPORTANCE_HIGH) and omit custom sound string so Android uses the system default ringtone
-    if (Capacitor.getPlatform() === 'android') {
-      try {
-        await PushNotifications.createChannel({
-          id: 'default',
-          name: 'Matrix Arena Alerts',
-          description: 'Room IDs, tournament reminders, wallet updates, and admin announcements.',
-          importance: 4,
-          visibility: 1,
-          vibration: true,
-          lights: true,
-        });
-      } catch {
-        // Non-fatal if channel already exists or unsupported on older Android versions
+    const appId = await resolveOneSignalAppId();
+    ensureOneSignalInitialized(appId);
+
+    OneSignal.login(uid);
+    OneSignal.User.addTag('role', 'player');
+    OneSignal.User.addTag('userId', uid);
+    OneSignal.User.pushSubscription.optIn();
+
+    onSubChange = (event: PushSubscriptionChangedState) => {
+      if (disposed) return;
+      const cur = event?.current;
+      if (cur?.id || cur?.token) {
+        void syncSubscriptionToFirestore(cur.id, cur.token);
       }
+    };
+    OneSignal.User.pushSubscription.addEventListener('change', onSubChange);
+
+    onWillDisplay = (event: NotificationWillDisplayEvent) => {
+      if (disposed) return;
+      const notif = event.getNotification();
+      const data = (notif.additionalData || {}) as Record<string, unknown>;
+      const link = resolveNotificationLink(data, notif.launchURL);
+
+      handlers.onReceived({
+        id: notif.notificationId || `onesignal-${Date.now()}`,
+        title: notif.title || 'Matrix Arena Alert',
+        body: notif.body || 'Tap to view your latest update.',
+        link,
+      });
+
+      // Let Android display the heads-up notification tray banner as well
+      notif.display();
+    };
+    OneSignal.Notifications.addEventListener('foregroundWillDisplay', onWillDisplay);
+
+    onClick = (event: NotificationClickEvent) => {
+      if (disposed) return;
+      const notif = event.notification;
+      const data = (notif?.additionalData || {}) as Record<string, unknown>;
+      const link = resolveNotificationLink(data, event.result?.url || notif?.launchURL);
+      handlers.onActionPerformed(link);
+    };
+    OneSignal.Notifications.addEventListener('click', onClick);
+
+    // Request permission if not granted yet
+    const hasPerm = await OneSignal.Notifications.getPermissionAsync();
+    if (!hasPerm) {
+      await OneSignal.Notifications.requestPermission(true);
     }
 
-    let permStatus = await PushNotifications.checkPermissions();
-    let granted = permStatus.receive === 'granted';
-    if (!granted && (permStatus.receive === 'prompt' || permStatus.receive === 'prompt-with-rationale')) {
-      permStatus = await PushNotifications.requestPermissions();
-      granted = permStatus.receive === 'granted';
-    }
-    if (!granted) {
-      granted = await requestNativeAndroidNotificationPermission();
-    }
+    // Check current subscription right away (it may already exist before listener fires)
+    const [existingId, existingToken] = await Promise.all([
+      OneSignal.User.pushSubscription.getIdAsync().catch(() => null),
+      OneSignal.User.pushSubscription.getTokenAsync().catch(() => null),
+    ]);
 
-    if (disposed) return cleanup;
-
-    handlers.onStatusChange?.(granted ? 'syncing' : 'denied');
-
-    const regHandle = await PushNotifications.addListener('registration', async (token: Token) => {
-      if (!db || !token?.value) return;
-      try {
-        await setDoc(doc(db, 'push_tokens', uid), {
-          userId: uid,
-          token: token.value,
-          role: 'player',
-          platform: 'android-apk',
-          updatedAt: serverTimestamp(),
-        });
-        if (!disposed) {
-          handlers.onStatusChange?.('synced', 'Device token saved');
+    if (existingId || existingToken) {
+      await syncSubscriptionToFirestore(existingId, existingToken);
+    } else if (!disposed) {
+      timeoutId = window.setTimeout(async () => {
+        if (disposed || resolved) return;
+        const [retryId, retryToken] = await Promise.all([
+          OneSignal.User.pushSubscription.getIdAsync().catch(() => null),
+          OneSignal.User.pushSubscription.getTokenAsync().catch(() => null),
+        ]);
+        if (retryId || retryToken) {
+          await syncSubscriptionToFirestore(retryId, retryToken);
+        } else if (!disposed) {
+          handlers.onStatusChange?.(
+            'error',
+            'OneSignal token pending — verify google-services.json & FCM JSON in OneSignal',
+          );
         }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Failed saving push_tokens';
-        if (!disposed) {
-          handlers.onStatusChange?.('error', msg);
-        }
-      }
-    });
-    listenerHandles.push(regHandle);
-
-    const errHandle = await PushNotifications.addListener('registrationError', (err) => {
-      if (!disposed) {
-        const msg = typeof err?.error === 'string' && err.error ? err.error : 'FCM registration error';
-        handlers.onStatusChange?.('error', msg);
-      }
-    });
-    listenerHandles.push(errHandle);
-
-    const recvHandle = await PushNotifications.addListener(
-      'pushNotificationReceived',
-      (notification: PushNotificationSchema) => {
-        if (disposed) return;
-        const data = (notification.data || {}) as Record<string, unknown>;
-        const title =
-          notification.title ||
-          (typeof data.title === 'string' ? data.title : '') ||
-          'Matrix Arena Alert';
-        const body =
-          notification.body ||
-          (typeof data.body === 'string' ? data.body : '') ||
-          'Tap to view your latest update.';
-        const link = resolveNotificationLink(data);
-
-        handlers.onReceived({
-          id: notification.id || `native-push-${Date.now()}`,
-          title,
-          body,
-          link,
-        });
-      },
-    );
-    listenerHandles.push(recvHandle);
-
-    const actionHandle = await PushNotifications.addListener(
-      'pushNotificationActionPerformed',
-      (action: ActionPerformed) => {
-        if (disposed) return;
-        const data = (action.notification?.data || {}) as Record<string, unknown>;
-        const link = resolveNotificationLink(data);
-        handlers.onActionPerformed(link);
-      },
-    );
-    listenerHandles.push(actionHandle);
-
-    await PushNotifications.register();
+      }, 12000);
+    }
   } catch (err) {
+    clearWaitTimeout();
     if (!disposed) {
-      const msg = err instanceof Error ? err.message : 'Native push init failed';
+      const msg = err instanceof Error ? err.message : 'OneSignal init failed';
       handlers.onStatusChange?.('error', msg);
     }
   }

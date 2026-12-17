@@ -262,13 +262,15 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     const perm = getBrowserPermission();
     if (!isNativeApp) {
       setBrowserPermission(perm);
+      setFcmSyncStatus('idle');
     }
-    setFcmSyncStatus('idle');
 
     if (!user) {
       shownTrayIdsRef.current = new Set();
       setReadIds(new Set());
       setBrowserAlertsEnabled(false);
+      setFcmSyncStatus('idle');
+      setFcmErrorDetail(null);
       return;
     }
 
