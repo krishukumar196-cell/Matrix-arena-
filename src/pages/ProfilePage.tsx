@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   Save,
+  ScrollText,
   Trash2,
   UserRound,
   X,
@@ -594,6 +595,22 @@ export function ProfilePage() {
           </Link>
         </div>
       </div>
+
+      {/* Terms & Conditions Folder Shortcut */}
+      <Link
+        to="/terms"
+        className="bg-[#10131A] border border-[#222938] hover:border-[#C6FF2E]/50 rounded-2xl px-4 py-3.5 flex items-center justify-between gap-2.5 transition-colors group"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#171C26] border border-[#2C3446] flex items-center justify-center text-[#C6FF2E] shrink-0">
+            <ScrollText className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <span className="text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+            Terms &amp; Conditions
+          </span>
+        </div>
+        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+      </Link>
     </div>
   );
 }

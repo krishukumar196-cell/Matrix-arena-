@@ -124,7 +124,7 @@ export function AuthPage() {
       <div className="w-full max-w-md bg-[#10131A] border border-[#222938] rounded-2xl px-6 py-7 sm:px-8 space-y-6 shadow-2xl">
         {/* Brand Header */}
         <div className="text-center space-y-2">
-          <ArenaEmblem size="xl" className="mx-auto" />
+          <ArenaEmblem size="xl" shape="square" className="mx-auto" />
           <div className="pt-1">
             <div className="font-display text-xs font-bold tracking-[0.2em] text-[#C6FF2E] uppercase">
               {customization.appName}

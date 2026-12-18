@@ -826,6 +826,10 @@ jobs:
                   registerPlugin(MatrixVoicePlugin.class);
                   super.onCreate(savedInstanceState);
 
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+                  }
+
                   int bgColor = Color.parseColor("#07080A");
                   WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
                   getWindow().setStatusBarColor(bgColor);

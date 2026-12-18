@@ -2,6 +2,7 @@ import { useOptionalPlayerConfig } from '../hooks/usePlayerConfig';
 
 interface ArenaEmblemProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
+  shape?: 'circle' | 'square';
   loading?: boolean;
   className?: string;
   src?: string;
@@ -17,6 +18,7 @@ const SIZE_MAP = {
 
 export function ArenaEmblem({
   size = 'md',
+  shape = 'circle',
   loading = false,
   className = '',
   src,
@@ -25,6 +27,8 @@ export function ArenaEmblem({
   const config = useOptionalPlayerConfig();
   const resolvedSrc = src || config?.customization.logoUrl || '/matrix-logo.png';
   const resolvedAlt = alt || `${config?.customization.appName || 'Matrix Arena'} Logo`;
+  const outerShape = shape === 'square' ? 'rounded-[22px]' : 'rounded-full';
+  const innerShape = shape === 'square' ? 'rounded-[16px]' : 'rounded-full';
 
   return (
     <div
@@ -32,13 +36,20 @@ export function ArenaEmblem({
       aria-hidden="true"
     >
       {loading && (
-        <span className="absolute -inset-2 rounded-full border-2 border-transparent border-t-[#C6FF2E] border-r-[#9BE814] animate-spin" />
+        <span
+          className={`absolute -inset-2 ${outerShape} border-2 border-transparent border-t-[#C6FF2E] border-r-[#9BE814] animate-spin`}
+        />
       )}
-      <div className="w-full h-full rounded-full bg-black border-2 border-[#C6FF2E]/85 shadow-[0_0_24px_rgba(198,255,46,0.28)] overflow-hidden p-0.5">
+      <div
+        className={`w-full h-full ${outerShape} bg-black border-2 border-[#C6FF2E]/85 shadow-[0_0_24px_rgba(198,255,46,0.32)] overflow-hidden ${
+          shape === 'square' ? 'p-1.5' : 'p-0.5'
+        }`}
+      >
         <img
           src={resolvedSrc}
           alt={resolvedAlt}
-          className="w-full h-full object-contain rounded-full"
+          referrerPolicy="no-referrer"
+          className={`w-full h-full object-contain ${innerShape}`}
         />
       </div>
     </div>
