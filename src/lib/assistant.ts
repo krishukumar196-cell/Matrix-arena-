@@ -147,175 +147,365 @@ type AssistantIntent =
   | 'ff_tips'
   | 'notifications_help'
   | 'support'
+  | 'account_summary'
   | 'unknown';
+
+function hasAny(text: string, keywords: readonly string[]): boolean {
+  return keywords.some((kw) => text.includes(kw));
+}
 
 function detectIntent(rawQuery: string): AssistantIntent {
   const q = rawQuery.toLowerCase().trim();
   if (!q) return 'unknown';
 
   if (
-    q.includes('add money pending') ||
-    q.includes('pending topup') ||
-    q.includes('pending deposit') ||
-    q.includes('topup pending') ||
-    (q.includes('add point') && q.includes('pending')) ||
-    q.includes('deposit status') ||
-    q.includes('utr pending')
+    hasAny(q, [
+      'add money pending',
+      'pending topup',
+      'pending deposit',
+      'topup pending',
+      'deposit status',
+      'utr pending',
+      'पेंडिंग टॉपअप',
+      'पेंडिंग डिपॉजिट',
+      'ऐड मनी पेंडिंग',
+      'डिपॉजिट स्टेटस',
+      'यूटीआर स्टेटस',
+    ]) ||
+    (hasAny(q, ['add point', 'ऐड पॉइंट', 'पैसे डाले', 'पैसा डाला', 'टॉपअप', 'रिचार्ज', 'डिपॉजिट']) &&
+      hasAny(q, ['pending', 'status', 'पेंडिंग', 'स्टेटस', 'कब', 'चेक']))
   ) {
     return 'pending_topups';
   }
 
   if (
-    q.includes('transaction') ||
-    q.includes('history') ||
-    q.includes('last 5') ||
-    q.includes('passbook') ||
-    q.includes('ledger') ||
-    q.includes('statement')
+    hasAny(q, [
+      'transaction',
+      'history',
+      'last 5',
+      'passbook',
+      'ledger',
+      'statement',
+      'ट्रांजेक्शन',
+      'ट्रांजैक्शन',
+      'हिस्ट्री',
+      'पासबुक',
+      'स्टेटमेंट',
+      'लेनदेन',
+      'लेन देन',
+      'पिछले 5',
+      'पिछला पेमेंट',
+    ])
   ) {
     return 'transactions';
   }
 
   if (
-    q.includes('withdraw') ||
-    q.includes('payout status') ||
-    q.includes('nikal') ||
-    q.includes('cashout') ||
-    q.includes('paisa aaya') ||
-    q.includes('paise nikal')
+    hasAny(q, [
+      'withdraw',
+      'withdrawal',
+      'withdrew',
+      'payout status',
+      'nikal',
+      'cashout',
+      'paisa aaya',
+      'paise nikal',
+      'विथड्रॉ',
+      'विड्रॉ',
+      'विड्रॉल',
+      'विड्रोल',
+      'विथड्रॉल',
+      'विड्रॉवल',
+      'वीडियो स्टेटस',
+      'निकासी',
+      'पेआउट',
+      'पैसे निकाल',
+      'पैसा निकाल',
+      'पैसे कब आएंगे',
+      'पैसा कब आएगा',
+    ])
   ) {
     return 'withdraw_status';
   }
 
   if (
-    q.includes('balance') ||
-    (q.includes('kitna') &&
-      (q.includes('point') || q.includes('coin') || q.includes('paisa') || q.includes('paise') || q.includes('bal'))) ||
-    q.includes('my points') ||
-    q.includes('wallet bal') ||
-    q.includes('mere paas kitne') ||
-    q.includes('wallet me kitna')
+    hasAny(q, [
+      'balance',
+      'my points',
+      'wallet bal',
+      'mere paas kitne',
+      'wallet me kitna',
+      'बैलेंस',
+      'बैलेन्स',
+      'वॉलेट',
+      'कितने पॉइंट',
+      'कितने पैसे',
+      'कितना पैसा',
+      'मेरे पॉइंट्स',
+      'मेरे पॉइंट',
+    ]) ||
+    (hasAny(q, ['kitna', 'kitne', 'कितना', 'कितने']) &&
+      hasAny(q, ['point', 'coin', 'paisa', 'paise', 'bal', 'पॉइंट', 'कॉइन', 'पैसा', 'पैसे']))
   ) {
     return 'balance';
   }
 
   if (
-    (q.includes('room') && (q.includes('id') || q.includes('pass') || q.includes('password') || q.includes('kahan') || q.includes('kab'))) ||
-    q.includes('custom room')
+    (hasAny(q, ['room', 'रूम', 'कस्टम']) &&
+      hasAny(q, ['id', 'pass', 'password', 'kahan', 'kab', 'आईडी', 'पासवर्ड', 'कहां', 'कब', 'मिलेगा'])) ||
+    hasAny(q, ['custom room', 'कस्टम रूम', 'रूम आईडी', 'रूम पासवर्ड', 'आईडी पासवर्ड'])
   ) {
     return 'room_id';
   }
 
   if (
-    q.includes('upcoming') ||
-    q.includes('match') ||
-    q.includes('room') ||
-    q.includes('slot') ||
-    q.includes('tournament') ||
-    q.includes('booked') ||
-    q.includes('khel')
+    hasAny(q, [
+      'upcoming',
+      'match',
+      'room',
+      'slot',
+      'tournament',
+      'booked',
+      'khel',
+      'मैच',
+      'मैचेस',
+      'टूर्नामेंट',
+      'अपकमिंग',
+      'बुक्ड',
+      'स्लॉट',
+      'कब शुरू',
+      'मेरा गेम',
+    ])
   ) {
     return 'upcoming_matches';
   }
 
   if (
-    q.includes('prize') ||
-    q.includes('winning') ||
-    q.includes('jeeta') ||
-    q.includes('kill') ||
-    q.includes('rank') ||
-    q.includes('earned') ||
-    q.includes('booyah') ||
-    q.includes('leaderboard')
+    hasAny(q, [
+      'prize',
+      'winning',
+      'jeeta',
+      'kill',
+      'rank',
+      'earned',
+      'booyah',
+      'leaderboard',
+      'प्राइज',
+      'प्राइज़',
+      'इनाम',
+      'विनिंग',
+      'विनिंग्स',
+      'जीता',
+      'जीते',
+      'जीत',
+      'किल',
+      'किल्स',
+      'बूयाह',
+      'लीडरबोर्ड',
+      'रैंक',
+      'कमाई',
+    ]) &&
+    !hasAny(q, ['rank push', 'रैंक पुश', 'रैंक कैसे'])
   ) {
     return 'winnings';
   }
 
   if (
-    q.includes('pending') &&
-    (q.includes('add') || q.includes('deposit') || q.includes('topup') || q.includes('money'))
+    hasAny(q, ['pending', 'पेंडिंग']) &&
+    hasAny(q, ['add', 'deposit', 'topup', 'money', 'ऐड', 'डिपॉजिट', 'टॉपअप', 'पैसे', 'पैसा', 'पॉइंट'])
   ) {
     return 'pending_topups';
   }
 
   if (
-    q.includes('add money') ||
-    q.includes('add point') ||
-    q.includes('paise kaise dale') ||
-    q.includes('paisa kaise') ||
-    q.includes('deposit kaise') ||
-    q.includes('recharge') ||
-    q.includes('qr code')
+    hasAny(q, [
+      'add money',
+      'add point',
+      'paise kaise dale',
+      'paisa kaise',
+      'deposit kaise',
+      'recharge',
+      'qr code',
+      'पैसे कैसे डालें',
+      'पैसा कैसे डालें',
+      'पैसे कैसे जोड़ें',
+      'पॉइंट कैसे जोड़ें',
+      'पॉइंट कैसे लें',
+      'ऐड कैसे करें',
+      'क्यूआर कोड',
+      'यूपीआई से',
+    ])
   ) {
     return 'add_money_guide';
   }
 
   if (
-    q.includes('headshot') ||
-    q.includes('sensitivity') ||
-    q.includes('one tap') ||
-    q.includes('onetap') ||
-    q.includes('dpi') ||
-    q.includes('gloo wall') ||
-    q.includes('best gun') ||
-    q.includes('gun combo') ||
-    q.includes('character skill') ||
-    q.includes('lag') ||
-    q.includes('ping') ||
-    q.includes('free fire tip') ||
-    q.includes('pro player') ||
-    q.includes('tips')
+    hasAny(q, [
+      'free fire',
+      'freefire',
+      'headshot',
+      'sensitivity',
+      'one tap',
+      'onetap',
+      'dpi',
+      'gloo wall',
+      'best gun',
+      'gun combo',
+      'character skill',
+      'lag',
+      'ping',
+      'rank push',
+      'pro player',
+      'tips',
+      'tricks',
+      'clash squad',
+      'lone wolf',
+      'bermuda',
+      'purgatory',
+      'kalahari',
+      'nexterra',
+      'alpine',
+      'फ्री फायर',
+      'फ्रीफायर',
+      'टिप्स',
+      'टिप',
+      'ट्रिक',
+      'ट्रिक्स',
+      'हेडशॉट',
+      'सेंसिटिविटी',
+      'सेंसटिविटी',
+      'सेंसिविटी',
+      'ग्लू वॉल',
+      'ग्लूवॉल',
+      'कैरेक्टर',
+      'किरदार',
+      'स्किल',
+      'बेस्ट गन',
+      'हथियार',
+      'रैंक पुश',
+      'लैग',
+      'पिंग',
+      'डीपीआई',
+      'क्लैश स्क्वाड',
+      'लोन वुल्फ',
+      'बर्मूडा',
+      'प्रो प्लेयर',
+      'वन टैप',
+      'वनटैप',
+    ])
   ) {
     return 'ff_tips';
   }
 
   if (
-    q.includes('notification') ||
-    q.includes('alert') ||
-    q.includes('lock screen')
+    hasAny(q, [
+      'notification',
+      'alert',
+      'lock screen',
+      'नोटिफिकेशन',
+      'अलर्ट',
+      'मैसेज नहीं',
+      'आवाज नहीं',
+    ])
   ) {
     return 'notifications_help';
   }
 
   if (
-    q.includes('mera naam') ||
-    q.includes('my name') ||
-    q.includes('profile') ||
-    q.includes('photo') ||
-    q.includes('avatar') ||
-    q.includes('ign') ||
-    q.includes('meri id')
+    hasAny(q, [
+      'mera naam',
+      'my name',
+      'profile',
+      'photo',
+      'avatar',
+      'ign',
+      'meri id',
+      'मेरा नाम',
+      'प्रोफाइल',
+      'प्रोफ़ाइल',
+      'फोटो',
+      'डीपी',
+      'यूआईडी',
+      'मेरी आईडी',
+    ])
   ) {
     return 'profile_info';
   }
 
   if (
-    q.includes('problem') ||
-    q.includes('issue') ||
-    q.includes('complaint') ||
-    q.includes('refund') ||
-    q.includes('admin') ||
-    q.includes('support') ||
-    q.includes('contact')
+    hasAny(q, [
+      'problem',
+      'issue',
+      'complaint',
+      'refund',
+      'admin',
+      'support',
+      'contact',
+      'telegram',
+      'whatsapp',
+      'प्रॉब्लम',
+      'समस्या',
+      'दिक्कत',
+      'शिकायत',
+      'रिफंड',
+      'एडमिन',
+      'सपोर्ट',
+      'मदद',
+      'हेल्प',
+      'टेलीग्राम',
+      'व्हाट्सएप',
+      'संपर्क',
+      'बात करनी',
+    ])
   ) {
     return 'support';
   }
 
+  if (hasAny(q, ['status', 'स्टेटस'])) {
+    return 'account_summary';
+  }
+
   if (
-    q.includes('how') ||
-    q.includes('kaise') ||
-    q.includes('help') ||
-    q.includes('rule') ||
-    q.includes('utr') ||
-    q.includes('app') ||
-    q.includes('join')
+    hasAny(q, [
+      'how',
+      'kaise',
+      'help',
+      'rule',
+      'utr',
+      'app',
+      'join',
+      'matrix arena',
+      'entry fee',
+      'solo',
+      'duo',
+      'squad',
+      'कैसे',
+      'नियम',
+      'रूल',
+      'रिव्यू',
+      'ज्वाइन',
+      'जॉइन',
+      'ऐप',
+      'खेलें',
+      'खेला जाता',
+      'मैट्रिक्स एरीना',
+      'एंट्री फीस',
+      'सोलो',
+      'डुओ',
+      'स्क्वाड',
+    ])
   ) {
     if (
-      q.includes('kaise ho') ||
-      q.includes('how are you') ||
-      q.includes('kya haal') ||
-      q.includes('kya hal') ||
-      q.includes('sab badhiya')
+      hasAny(q, [
+        'kaise ho',
+        'how are you',
+        'kya haal',
+        'kya hal',
+        'sab badhiya',
+        'कैसे हो',
+        'क्या हाल',
+        'कैसे हैं',
+      ])
     ) {
       return 'how_are_you';
     }
@@ -323,31 +513,49 @@ function detectIntent(rawQuery: string): AssistantIntent {
   }
 
   if (
-    q.includes('kaun ho') ||
-    q.includes('kon ho') ||
-    q.includes('who are you') ||
-    q.includes('tumhara naam') ||
-    q.includes('your name') ||
-    q.includes('what can you do') ||
-    q.includes('kya kar sakte')
+    hasAny(q, [
+      'kaun ho',
+      'kon ho',
+      'who are you',
+      'tumhara naam',
+      'your name',
+      'what can you do',
+      'kya kar sakte',
+      'कौन हो',
+      'तुम्हारा नाम',
+      'तुम क्या कर सकते',
+      'क्या कर सकते हो',
+    ])
   ) {
     return 'identity';
   }
 
   if (
-    q.includes('thank') ||
-    q.includes('shukriya') ||
-    q.includes('dhanyawad') ||
-    q.includes('thx')
+    hasAny(q, [
+      'thank',
+      'shukriya',
+      'dhanyawad',
+      'thx',
+      'थैंक',
+      'थैंक्स',
+      'शुक्रिया',
+      'धन्यवाद',
+    ])
   ) {
     return 'thanks';
   }
 
   if (
-    q.includes('bye') ||
-    q.includes('good night') ||
-    q.includes('alvida') ||
-    q.includes('baad me')
+    hasAny(q, [
+      'bye',
+      'good night',
+      'alvida',
+      'baad me',
+      'बाय',
+      'गुड नाइट',
+      'अलविदा',
+      'बाद में',
+    ])
   ) {
     return 'goodbye';
   }
@@ -355,7 +563,8 @@ function detectIntent(rawQuery: string): AssistantIntent {
   if (
     /^(hi|hii+|hey|hello|helo|namaste|namaskar|salam|yo|bhai|bro|good morning|good afternoon|good evening|hlo|ok|okay|accha|acha|nice|mast|haan|ha)\b/.test(
       q,
-    )
+    ) ||
+    hasAny(q, ['नमस्ते', 'नमस्कार', 'सलाम', 'हेलो', 'हाय', 'भाई'])
   ) {
     return 'greeting';
   }
@@ -414,9 +623,25 @@ export function generateAssistantReply(
   }
 
   if (intent === 'ff_tips') {
+    const qLower = rawQuery.toLowerCase();
+    if (hasAny(qLower, ['sensitivity', 'headshot', 'one tap', 'onetap', 'dpi', 'सेंसिटिविटी', 'हेडशॉट', 'वन टैप', 'डीपीआई'])) {
+      return lang === 'en'
+        ? 'Free Fire MAX Headshot & Sensitivity Setup: General 96–100, Red Dot 88–94, 2x Scope 82–88, 4x Scope 76–82. Drag fire button smoothly upward toward chest-to-head and keep fire button size around 42–48% for crisp one-taps!'
+        : 'Free Fire MAX Headshot & Sensitivity Setup: General 96–100, Red Dot 88–94, 2x Scope 82–88 aur 4x Scope 76–82 rakhein. Fire button size 42–48% par set karke chest se upar smooth drag karein, one-tap headshot aasani se lagenge!';
+    }
+    if (hasAny(qLower, ['gun', 'weapon', 'character', 'skill', 'गन', 'हथियार', 'कैरेक्टर', 'किरदार', 'स्किल'])) {
+      return lang === 'en'
+        ? 'Best Free Fire MAX Combos: Use M1887 + MP40/UMP for close-range Clash Squad or SCAR/Woodpecker + MP40 for BR tournaments. Strong character setup: Tatsuya or Orion + Kelly + Hayato + Moco!'
+        : 'Best Free Fire MAX Loadout & Character Combo: Clash Squad me M1887 + MP40/UMP aur BR tournament me Woodpecker/SCAR + MP40 best rehta hai. Character skills me Tatsuya ya Orion ke saath Kelly + Hayato + Moco lagayein!';
+    }
+    if (hasAny(qLower, ['gloo', 'lag', 'ping', 'rank push', 'ग्लू', 'लैग', 'पिंग', 'रैंक पुश'])) {
+      return lang === 'en'
+        ? 'Pro Survival & Lag Fix Tips: Turn on Smooth graphics + High FPS before custom rooms so there is zero frame drop. Carry 4+ gloo walls for final zone cover, practice fast crouch gloo wall, and hold high ground with your squad!'
+        : 'Pro Survival & Lag Fix Tips: Custom room se pehle Graphics Smooth + High FPS par rakhein taaki bilkul lag na ho. Final zone ke liye kam se kam 4 Gloo Walls rakhein, fast sit-up gloo wall use karein aur squad ke saath high-ground cover pakdein!';
+    }
     return lang === 'en'
-      ? 'Free Fire MAX Pro Tips: Keep General sensitivity at 95–100 and Red Dot at 85–90 for smooth one-tap headshots. In Clash Squad, pair M1887 or MP40 with Orion/Tatsuya + Kelly + Hayato, place fast crouch gloo walls, and play with Squad voice comms!'
-      : 'Free Fire MAX Pro Tips: Smooth headshot ke liye General sensitivity 95–100 aur Red Dot 85–90 rakhein. Clash Squad me M1887 ya MP40 ke saath Tatsuya/Orion + Kelly + Hayato skill combo best rehta hai, aur fast crouch gloo wall practice karein!';
+      ? 'Free Fire MAX Pro Tips: Keep General sensitivity at 95–100 and Red Dot at 85–90 for smooth headshots. Use Smooth graphics + High FPS for lag-free custom rooms, pair Tatsuya/Orion + Kelly + Hayato, and stay with your squad for Booyah points!'
+      : 'Free Fire MAX Pro Tips:\n1. Sensitivity: General 96–100 aur Red Dot 88–94 rakhein smooth headshot ke liye.\n2. Guns & Skills: M1887/MP40 ke saath Tatsuya ya Orion + Kelly + Hayato combo best hai.\n3. Lag-Free Room: Match se pehle Smooth graphics + High FPS on karein aur final zone me gloo wall cover ke saath khelein!';
   }
 
   if (intent === 'notifications_help') {
@@ -427,8 +652,8 @@ export function generateAssistantReply(
 
   if (intent === 'support') {
     return lang === 'en'
-      ? 'If you have a payment, UTR, withdrawal, or match result issue, double-check your UTR/screenshot in Wallet or My Matches, and check Notifications for any admin note on your request.'
-      : 'Agar payment, UTR, withdraw ya match result me koi dikkat hai, to Wallet ya My Matches me apna status aur admin note check karein. Pending requests admin panel se turant verify hoti hain.';
+      ? 'For instant admin support on any payment, UTR, withdrawal, or match issue, open Profile → Help & Support and tap Telegram or WhatsApp to message us directly!'
+      : 'Agar payment, UTR, withdraw ya match result me koi dikkat hai, to Profile → Help kholein aur wahan se sidha Telegram ya WhatsApp par admin ko message kar dein!';
   }
 
   if (intent === 'how_to_app') {
@@ -642,10 +867,41 @@ export function generateAssistantReply(
     return [header, ...lines].join('\n');
   }
 
-  const activeCount = snapshot.registrations.filter((r) => r.paymentStatus !== 'rejected').length;
+  if (intent === 'account_summary') {
+    const activeCount = snapshot.registrations.filter((r) => r.paymentStatus !== 'rejected').length;
+    const pendingTopupsCount = snapshot.topups.filter((t) => t.status === 'pending').length;
+    const latestWd = [...snapshot.withdrawals].sort(
+      (a, b) =>
+        (getTimestampMillis(b.createdAt) || Number.MAX_SAFE_INTEGER) -
+        (getTimestampMillis(a.createdAt) || Number.MAX_SAFE_INTEGER),
+    )[0];
+
+    if (lang === 'en') {
+      return [
+        `Live Account Status for ${name}:`,
+        `• Wallet Balance: ${formatPoints(snapshot.balance)} Pts`,
+        `• Active Booked Matches: ${activeCount}`,
+        `• Pending Add Money Requests: ${pendingTopupsCount}`,
+        latestWd
+          ? `• Latest Withdrawal: ${formatPoints(latestWd.points)} Pts (${latestWd.status.toUpperCase()})`
+          : '• Latest Withdrawal: None submitted yet',
+      ].join('\n');
+    }
+
+    return [
+      `${name}, aapka Live Account Status:`,
+      `• Wallet Balance: ${formatPoints(snapshot.balance)} Pts`,
+      `• Active Booked Matches: ${activeCount}`,
+      `• Pending Add Money Requests: ${pendingTopupsCount}`,
+      latestWd
+        ? `• Latest Withdraw Status: ${formatPoints(latestWd.points)} Pts (${latestWd.status.toUpperCase()})`
+        : '• Latest Withdraw Status: Abhi koi withdrawal request nahi hai',
+    ].join('\n');
+  }
+
   return lang === 'en'
-    ? `I heard "${rawQuery}". Right now your Wallet has ${formatPoints(snapshot.balance)} Pts and ${activeCount} booked match(es). Ask me about your balance, transactions, upcoming matches, room ID, withdraw status, prizes, or Free Fire MAX tips!`
-    : `Maine suna: "${rawQuery}". Abhi aapke wallet me ${formatPoints(snapshot.balance)} Pts aur ${activeCount} booked match hain. Aap mujhse balance, transactions, upcoming matches, Room ID, withdraw status, prizes ya Free Fire MAX tips kuch bhi pooch sakte hain!`;
+    ? 'Sorry, I cannot provide information about other topics. I am the Matrix Arena assistant, so please ask me about Free Fire or this tournament app — and if you have any problem, please contact the admin via Profile → Help.'
+    : 'Maaf kijiye, main ye sab chij ki jankari nahi de sakti. Main Matrix Arena ki assistant hu, to aap mujhse Free Fire ya tournament app ke baare me kuch bhi poochiye — aur agar koi problem hai to Profile → Help me jaakar admin se contact karein.';
 }
 
 export function buildAssistantContextSummary(snapshot: AssistantDataSnapshot): string {

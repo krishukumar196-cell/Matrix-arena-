@@ -187,3 +187,32 @@ test('generateAssistantReply blocks personal data queries when signed out', () =
   const appGuide = generateAssistantReply('App kaise kaam karta hai?', signedOut, 'hi');
   assert.match(appGuide, /Room ID & Password/);
 });
+
+test('generateAssistantReply handles Devanagari Hindi voice queries accurately', () => {
+  const ffReply = generateAssistantReply('मुझे फ्री फायर की कुछ टिप्स दो', sampleSnapshot, 'hi');
+  assert.match(ffReply, /Free Fire MAX Pro Tips/);
+  assert.match(ffReply, /Sensitivity/);
+
+  const withdrawMisheardReply = generateAssistantReply('मेरा वीडियो स्टेटस क्या है', sampleSnapshot, 'hi');
+  assert.match(withdrawMisheardReply, /Withdrawal status/);
+  assert.match(withdrawMisheardReply, /krishu@okaxis/);
+
+  const withdrawHindiReply = generateAssistantReply('मेरा विथड्रॉ स्टेटस क्या है', sampleSnapshot, 'hi');
+  assert.match(withdrawHindiReply, /krishu@okaxis/);
+
+  const balHindiReply = generateAssistantReply('मेरा बैलेंस कितना है', sampleSnapshot, 'hi');
+  assert.match(balHindiReply, /550 Pts/);
+
+  const roomHindiReply = generateAssistantReply('रूम आईडी कब मिलेगा', sampleSnapshot, 'hi');
+  assert.match(roomHindiReply, /15 minute/);
+});
+
+test('generateAssistantReply politely declines off-topic queries and directs users to admin', () => {
+  const hiOffTopic = generateAssistantReply('Aaj ka mausam kaisa hai?', sampleSnapshot, 'hi');
+  assert.match(hiOffTopic, /Matrix Arena ki assistant hu/i);
+  assert.match(hiOffTopic, /admin se contact karein/i);
+
+  const enOffTopic = generateAssistantReply('Tell me a pasta recipe', sampleSnapshot, 'en');
+  assert.match(enOffTopic, /Matrix Arena assistant/i);
+  assert.match(enOffTopic, /contact the admin/i);
+});

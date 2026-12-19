@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Coins,
+  Headphones,
   Loader2,
   LogOut,
   Mic,
@@ -136,6 +137,14 @@ export function ProfilePage() {
           >
             <Bot className="w-4 h-4" aria-hidden="true" />
             Matrix Assistant
+          </Link>
+          <Link
+            to="/help"
+            state={{ from: '/profile' }}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0C0E13] hover:bg-[#1B202B] border border-[#31394A] text-slate-200 hover:text-[#C6FF2E] text-sm font-semibold transition-colors"
+          >
+            <Headphones className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
+            Help
           </Link>
         </div>
       </div>
@@ -608,6 +617,27 @@ export function ProfilePage() {
           <span className="text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
             Terms &amp; Conditions
           </span>
+        </div>
+        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+      </Link>
+
+      {/* Help & Support Folder Bar (Very Bottom) */}
+      <Link
+        to="/help"
+        className="bg-[#10131A] border border-[#222938] hover:border-[#C6FF2E]/50 rounded-2xl px-4 py-3.5 flex items-center justify-between gap-2.5 transition-colors group"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#C6FF2E]/12 border border-[#C6FF2E]/35 flex items-center justify-center text-[#C6FF2E] shrink-0">
+            <Headphones className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div className="min-w-0">
+            <span className="block text-sm font-bold text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+              Help
+            </span>
+            <span className="block text-[11px] text-slate-400 truncate">
+              WhatsApp &amp; Telegram Support
+            </span>
+          </div>
         </div>
         <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
       </Link>

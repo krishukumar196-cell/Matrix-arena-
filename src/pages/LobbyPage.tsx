@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -47,6 +48,7 @@ export function LobbyPage() {
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [verifiedResults, setVerifiedResults] = useState<MatchResult[]>([]);
   const [bannerIndex, setBannerIndex] = useState(0);
+  const touchStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!db) return;
@@ -168,12 +170,11 @@ export function LobbyPage() {
     if (slides.length <= 1) return;
     const timer = window.setInterval(() => {
       setBannerIndex((prev) => (prev + 1) % slides.length);
-    }, 5500);
+    }, 2800);
     return () => window.clearInterval(timer);
-  }, [slides.length]);
+  }, [slides.length, bannerIndex]);
 
   const safeBannerIdx = slides.length > 0 ? bannerIndex % slides.length : 0;
-  const activeSlide = slides[safeBannerIdx] ?? slides[0];
 
   const popularModes = useMemo(() => {
     const activeConfigured = hasCustomModes
@@ -221,36 +222,73 @@ export function LobbyPage() {
         <div className="h-60 sm:h-72 rounded-2xl border border-[#222938] bg-[#10131A] animate-pulse" />
       ) : (
       <section className="relative overflow-hidden rounded-2xl border border-[#222938] bg-[#10131A]">
-        <div className="relative h-60 sm:h-72">
-          <Link to={activeSlide.to} className="block w-full h-full group">
-            <img
-              src={activeSlide.image}
-              alt={activeSlide.title}
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/50 to-[#07080A]/15" />
-            <div className="relative z-10 h-full p-4 sm:p-7 flex flex-col justify-end">
-              <div className="flex items-end justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#C6FF2E]">
-                    {activeSlide.kicker}
-                  </div>
-                  <h1 className="font-display text-2xl sm:text-5xl font-bold tracking-wide text-white leading-none mt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
-                    {activeSlide.title}
-                  </h1>
-                  <p className="text-[11px] sm:text-sm font-mono tabular-nums text-slate-200 mt-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
-                    {activeSlide.meta}
-                  </p>
-                </div>
+        <div
+          className="relative h-60 sm:h-72 overflow-hidden touch-pan-y"
+          onTouchStart={(e) => {
+            touchStartXRef.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (slides.length <= 1 || touchStartXRef.current === null) return;
+            const endX = e.changedTouches[0]?.clientX;
+            const startX = touchStartXRef.current;
+            touchStartXRef.current = null;
+            if (typeof endX !== 'number') return;
+            const deltaX = endX - startX;
+            if (Math.abs(deltaX) < 36) return;
+            if (deltaX < 0) {
+              setBannerIndex((prev) => (prev + 1) % slides.length);
+            } else {
+              setBannerIndex((prev) => (prev - 1 + slides.length) % slides.length);
+            }
+          }}
+        >
+          <motion.div
+            animate={{ x: `-${safeBannerIdx * 100}%` }}
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className="flex h-full w-full"
+          >
+            {slides.map((slide, idx) => (
+              <Link
+                key={`${slide.id}-${idx}`}
+                to={slide.to}
+                className="relative block w-full h-full shrink-0 group"
+              >
+                <img
+                  src={slide.image}
+                  alt={slide.title}
+                  referrerPolicy="no-referrer"
+                  className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/50 to-[#07080A]/15" />
+                <div className="relative z-10 h-full p-4 sm:p-7 flex flex-col justify-end">
+                  <div className="flex items-end justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#C6FF2E]">
+                        {slide.kicker}
+                      </div>
+                      {idx === 0 ? (
+                        <h1 className="font-display text-2xl sm:text-5xl font-bold tracking-wide text-white leading-none mt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                          {slide.title}
+                        </h1>
+                      ) : (
+                        <h2 className="font-display text-2xl sm:text-5xl font-bold tracking-wide text-white leading-none mt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                          {slide.title}
+                        </h2>
+                      )}
+                      <p className="text-[11px] sm:text-sm font-mono tabular-nums text-slate-200 mt-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+                        {slide.meta}
+                      </p>
+                    </div>
 
-                <span className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#C6FF2E] text-[#07080A] text-xs font-bold tracking-wide shrink-0 group-hover:brightness-110 transition-all">
-                  <span>{activeSlide.cta}</span>
-                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                </span>
-              </div>
-            </div>
-          </Link>
+                    <span className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#C6FF2E] text-[#07080A] text-xs font-bold tracking-wide shrink-0 group-hover:brightness-110 transition-all">
+                      <span>{slide.cta}</span>
+                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </motion.div>
 
           {/* Subtle Carousel Prev/Next Controls */}
           <button

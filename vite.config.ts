@@ -16,6 +16,7 @@ export default defineConfig(() => {
         injectRegister: false,
         filename: 'workbox-sw.js',
         includeAssets: [
+          'matrix-logo-hero.png',
           'matrix-logo.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
@@ -91,6 +92,25 @@ export default defineConfig(() => {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),
       },
+      dedupe: ['react', 'react-dom', 'react-router-dom', 'motion'],
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'react-dom',
+        'react-dom/client',
+        'react-router-dom',
+        'motion/react',
+        'lucide-react',
+        'firebase/app',
+        'firebase/auth',
+        'firebase/firestore',
+        'firebase/messaging',
+        '@capacitor/core',
+        'onesignal-cordova-plugin',
+      ],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

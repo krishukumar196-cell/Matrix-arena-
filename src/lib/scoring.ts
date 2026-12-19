@@ -71,7 +71,7 @@ export const ARENA_ARTWORK = {
   paidCard: '/src/assets/images/ff_paid_bundle_1797339894541.jpg',
   freeCard: '/src/assets/images/ff_free_bundle_1797339894033.jpg',
   clashMode: '/src/assets/images/ff_clash_bundle_1797339895290.jpg',
-  playerAvatar: '/matrix-logo.png',
+  playerAvatar: '/matrix-logo-hero.png',
 } as const;
 
 export interface ParsedTournamentRuleMeta {

@@ -25,7 +25,12 @@ export function ArenaEmblem({
   alt,
 }: ArenaEmblemProps) {
   const config = useOptionalPlayerConfig();
-  const resolvedSrc = src || config?.customization.logoUrl || '/matrix-logo.png';
+  const customLogo = config?.customization.logoUrl;
+  const resolvedSrc =
+    src ||
+    (customLogo && customLogo !== '/matrix-logo.png'
+      ? customLogo
+      : '/matrix-logo-hero.png');
   const resolvedAlt = alt || `${config?.customization.appName || 'Matrix Arena'} Logo`;
   const outerShape = shape === 'square' ? 'rounded-[22px]' : 'rounded-full';
   const innerShape = shape === 'square' ? 'rounded-[16px]' : 'rounded-full';

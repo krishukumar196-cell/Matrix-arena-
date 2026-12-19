@@ -2,7 +2,7 @@ type TapVariant = 'tap' | 'primary';
 
 const TAP_SAMPLE_RATE = 44100;
 const INTRO_SAMPLE_RATE = 24000;
-const INTRO_DURATION_SEC = 3.25;
+const INTRO_DURATION_SEC = 4.7;
 
 let sharedCtx: AudioContext | null = null;
 let tapPcmCache: Record<TapVariant, Float32Array> | null = null;
@@ -66,57 +66,46 @@ function encodeWavDataUrl(samples: Float32Array, sampleRate: number): string {
 }
 
 function buildTapPcm(variant: TapVariant): Float32Array {
-  const duration = variant === 'primary' ? 0.026 : 0.019;
+  // Smooth rising pitch sweep creates an authentic soft "water-drop / bubbly" touch feel
+  const duration = variant === 'primary' ? 0.064 : 0.046;
   const len = Math.floor(TAP_SAMPLE_RATE * duration);
   const out = new Float32Array(len);
 
   let phase1 = 0;
   let phase2 = 0;
-  let phase3 = 0;
-  let prng = variant === 'primary' ? 9137 : 4821;
-  let lpNoise = 0;
 
   for (let i = 0; i < len; i++) {
     const t = i / TAP_SAMPLE_RATE;
-    const attack = Math.min(1, t / 0.0007);
-    const tailFade = i > len - 110 ? (len - i) / 110 : 1;
-
-    // Deterministic short glass click impulse
-    prng = (prng * 1664525 + 1013904223) >>> 0;
-    const white = (prng / 0xffffffff) * 2 - 1;
-    lpNoise = lpNoise * 0.45 + white * 0.55;
-    const clickEnv = Math.exp(-t * 480);
+    // Soft raised-cosine onset (zero harsh click) + clean tail fade
+    const attack = t < 0.0035 ? 0.5 - 0.5 * Math.cos((Math.PI * t) / 0.0035) : 1;
+    const tailFade = i > len - 180 ? (len - i) / 180 : 1;
 
     if (variant === 'primary') {
-      const f1 = 68 + 130 * Math.exp(-t * 145);
-      const f2 = 270 + 380 * Math.exp(-t * 210);
+      // Main soft bubble rising 410 Hz -> 860 Hz
+      const f1 = 410 + 450 * (1 - Math.exp(-t * 88));
       phase1 += (2 * Math.PI * f1) / TAP_SAMPLE_RATE;
-      phase2 += (2 * Math.PI * f2) / TAP_SAMPLE_RATE;
+      const mainBubble =
+        (Math.sin(phase1) * 0.21 + Math.sin(phase1 * 2) * 0.025) * Math.exp(-t * 68);
 
-      const body = Math.sin(phase1) * Math.exp(-t * 125) * 0.36;
-      const wood = Math.sin(phase2) * Math.exp(-t * 220) * 0.14;
-      const tick = lpNoise * clickEnv * 0.18;
-
-      let confirmPing = 0;
-      if (t >= 0.0045) {
-        const dt = t - 0.0045;
-        const f3 = 960 + 340 * Math.min(1, dt / 0.02);
-        phase3 += (2 * Math.PI * f3) / TAP_SAMPLE_RATE;
-        confirmPing = Math.sin(phase3) * Math.exp(-dt * 115) * 0.11;
+      // Gentle second mini-bubble sparkle at 20ms rising 640 Hz -> 1060 Hz
+      let miniBubble = 0;
+      if (t >= 0.02) {
+        const dt = t - 0.02;
+        const f2 = 640 + 420 * (1 - Math.exp(-dt * 110));
+        phase2 += (2 * Math.PI * f2) / TAP_SAMPLE_RATE;
+        const attack2 = dt < 0.003 ? 0.5 - 0.5 * Math.cos((Math.PI * dt) / 0.003) : 1;
+        miniBubble = Math.sin(phase2) * Math.exp(-dt * 92) * attack2 * 0.11;
       }
 
-      out[i] = clampSample((body + wood + tick + confirmPing) * attack * tailFade);
+      out[i] = clampSample((mainBubble + miniBubble) * attack * tailFade);
     } else {
-      const f1 = 58 + 112 * Math.exp(-t * 185);
-      const f2 = 240 + 320 * Math.exp(-t * 260);
+      // Feather-soft single bubble pop rising 350 Hz -> 760 Hz
+      const f1 = 350 + 410 * (1 - Math.exp(-t * 95));
       phase1 += (2 * Math.PI * f1) / TAP_SAMPLE_RATE;
-      phase2 += (2 * Math.PI * f2) / TAP_SAMPLE_RATE;
+      const bubble =
+        (Math.sin(phase1) * 0.2 + Math.sin(phase1 * 2) * 0.022) * Math.exp(-t * 78);
 
-      const body = Math.sin(phase1) * Math.exp(-t * 165) * 0.34;
-      const wood = Math.sin(phase2) * Math.exp(-t * 260) * 0.11;
-      const tick = lpNoise * clickEnv * 0.16;
-
-      out[i] = clampSample((body + wood + tick) * attack * tailFade);
+      out[i] = clampSample(bubble * attack * tailFade);
     }
   }
 
@@ -148,7 +137,7 @@ function ensureTapWavPool(): Record<TapVariant, HTMLAudioElement[]> | null {
   const makeEl = (src: string) => {
     const el = new Audio(src);
     el.preload = 'auto';
-    el.volume = 0.85;
+    el.volume = 0.72;
     return el;
   };
 
@@ -200,18 +189,42 @@ function ensureTapBuffers(ctx: AudioContext): Record<TapVariant, AudioBuffer> {
   return tapBufferCache;
 }
 
+function addMechanicalSnap(
+  t: number,
+  triggerTime: number,
+  baseHz: number,
+  gain: number,
+  noiseSample: number,
+): number {
+  if (t < triggerTime || t > triggerTime + 0.14) return 0;
+  const dt = t - triggerTime;
+  const attack = Math.min(1, dt / 0.004);
+  const decay = Math.exp(-dt * 34);
+  const tone =
+    Math.sin(2 * Math.PI * (baseHz + baseHz * 1.4 * Math.exp(-dt * 45)) * dt) *
+    0.72 +
+    Math.sin(2 * Math.PI * (baseHz * 3.1) * dt) * Math.exp(-dt * 55) * 0.28;
+  const crunch = noiseSample * Math.exp(-dt * 75) * 0.42;
+  return (tone + crunch) * attack * decay * gain;
+}
+
 function buildIntroPcm(): Float32Array {
   const len = Math.floor(INTRO_SAMPLE_RATE * INTRO_DURATION_SEC);
   const out = new Float32Array(len);
 
   let prng = 13579;
-  let airyBp = 0;
+  let lpNoise = 0;
+  let hpPrev = 0;
   let subPhase = 0;
-  let beamPhase = 0;
+  let flashSubPhase = 0;
+  let zapPhase = 0;
+  let sweepPhase = 0;
+  let slicePhase = 0;
   let chordP1 = 0;
   let chordP2 = 0;
   let chordP3 = 0;
-  let endChimePhase = 0;
+
+  const letterHits = [1.75, 1.825, 1.9, 1.975, 2.05, 2.125];
 
   for (let i = 0; i < len; i++) {
     const t = i / INTRO_SAMPLE_RATE;
@@ -219,53 +232,91 @@ function buildIntroPcm(): Float32Array {
 
     prng = (prng * 1664525 + 1013904223) >>> 0;
     const white = (prng / 0xffffffff) * 2 - 1;
-    airyBp = airyBp * 0.72 + white * 0.28;
+    lpNoise = lpNoise * 0.78 + white * 0.22;
+    const crispNoise = white - hpPrev;
+    hpPrev = hpPrev * 0.7 + white * 0.3;
 
-    // 0.00s–0.65s: Clean rounded-square logo entrance (warm low thump + subtle tone)
-    if (t < 0.65) {
-      const f = 54 + 62 * Math.exp(-t * 9);
-      subPhase += (2 * Math.PI * f) / INTRO_SAMPLE_RATE;
-      const env = Math.min(1, t / 0.018) * Math.exp(-t * 6.5);
-      sample += Math.sin(subPhase) * env * 0.26;
-      sample += Math.sin(2 * Math.PI * 392 * t) * Math.min(1, t / 0.03) * Math.exp(-t * 7.5) * 0.07;
+    // Scene 1 (0.00s - 1.45s): Deep dark atmospheric drone & energy pulse
+    if (t < 1.55) {
+      const pulseHz = 44 + 18 * Math.min(1, t / 1.2);
+      subPhase += (2 * Math.PI * pulseHz) / INTRO_SAMPLE_RATE;
+      const swell = Math.min(1, t / 0.24) * (t > 1.2 ? Math.max(0, 1 - (t - 1.2) / 0.35) : 1);
+      sample += Math.sin(subPhase) * swell * 0.14;
+      sample += lpNoise * swell * 0.025;
     }
 
-    // 0.62s–1.52s: Neon lime halo + bokeh bloom
-    if (t >= 0.62 && t < 1.56) {
-      const dt = t - 0.62;
-      const bloomEnv = Math.min(1, dt / 0.16) * Math.exp(-dt * 2.2);
-      sample += airyBp * bloomEnv * 0.065;
-      sample += Math.sin(2 * Math.PI * 293.66 * dt) * bloomEnv * 0.075;
-      sample += Math.sin(2 * Math.PI * 440 * dt) * bloomEnv * 0.065;
+    // Scene 2 (0.45s - 1.15s): Mechanical lock snaps (cheek wings, skull halves, jaw fangs)
+    sample += addMechanicalSnap(t, 0.45, 165, 0.22, crispNoise);
+    sample += addMechanicalSnap(t, 0.68, 128, 0.26, crispNoise);
+    sample += addMechanicalSnap(t, 0.92, 92, 0.32, crispNoise);
+
+    // Scene 2 (1.16s - 1.52s): Intense neon-green eye ignition + electrical arc crackle
+    if (t >= 1.16 && t < 1.58) {
+      const dt = t - 1.16;
+      const zapEnv = Math.min(1, dt / 0.015) * Math.exp(-dt * 8.5);
+      const zapFreq = 520 + 1350 * (1 - Math.exp(-dt * 9)) + Math.sin(dt * 190) * 140;
+      zapPhase += (2 * Math.PI * zapFreq) / INTRO_SAMPLE_RATE;
+      const crackle = Math.abs(crispNoise) > 0.55 ? crispNoise * 0.25 : crispNoise * 0.06;
+      sample += (Math.sin(zapPhase) * 0.14 + crackle) * zapEnv;
     }
 
-    // 1.50s–2.68s: Sleek horizontal light streak + MATRIX ARENA reveal chord
-    if (t >= 1.48 && t < 2.75) {
-      const dt = t - 1.48;
-      const whooshEnv = Math.min(1, dt / 0.06) * Math.exp(-dt * 7.5);
-      const beamSubFreq = 64 + 84 * Math.exp(-dt * 9.5);
-      beamPhase += (2 * Math.PI * beamSubFreq) / INTRO_SAMPLE_RATE;
-      sample += Math.sin(beamPhase) * Math.min(1, dt / 0.012) * Math.exp(-dt * 5.2) * 0.28;
-      sample += airyBp * whooshEnv * 0.11;
-
-      const chordEnv = Math.min(1, dt / 0.035) * Math.exp(-dt * 2.35);
-      chordP1 += (2 * Math.PI * 293.66) / INTRO_SAMPLE_RATE;
-      chordP2 += (2 * Math.PI * 440) / INTRO_SAMPLE_RATE;
-      chordP3 += (2 * Math.PI * 659.25) / INTRO_SAMPLE_RATE;
-      sample += (Math.sin(chordP1) * 0.11 + Math.sin(chordP2) * 0.085 + Math.sin(chordP3) * 0.075) * chordEnv;
+    // Scene 2 (1.46s - 2.05s): Complete wolf/predator emblem energy flash impact
+    if (t >= 1.46 && t < 2.25) {
+      const dt = t - 1.46;
+      const subF = 112 * Math.exp(-dt * 9.5) + 40;
+      flashSubPhase += (2 * Math.PI * subF) / INTRO_SAMPLE_RATE;
+      const boomEnv = Math.min(1, dt / 0.01) * Math.exp(-dt * 4.6);
+      sample += Math.sin(flashSubPhase) * boomEnv * 0.34;
+      sample += lpNoise * Math.min(1, dt / 0.025) * Math.exp(-dt * 7.2) * 0.12;
     }
 
-    // 2.62s–3.22s: Floating sparkle dissolve tail
-    if (t >= 2.62) {
-      const dt = t - 2.62;
-      const f = 659.25 - 210 * Math.min(1, dt / 0.45);
-      endChimePhase += (2 * Math.PI * f) / INTRO_SAMPLE_RATE;
-      const env = Math.min(1, dt / 0.02) * Math.exp(-dt * 6.0);
-      sample += Math.sin(endChimePhase) * env * 0.085;
-      sample += airyBp * env * 0.04;
+    // Scene 3 (1.75s - 2.24s): 6 sequential mechanical metallic letter hits (M-A-T-R-I-X)
+    for (let li = 0; li < letterHits.length; li++) {
+      sample += addMechanicalSnap(t, letterHits[li], 260 + li * 38, 0.16, crispNoise);
     }
 
-    const masterFadeOut = t > INTRO_DURATION_SEC - 0.12 ? (INTRO_DURATION_SEC - t) / 0.12 : 1;
+    // Scene 3 (2.18s - 2.58s): Sleek neon-green metallic light sweep across MATRIX
+    if (t >= 2.18 && t < 2.62) {
+      const dt = t - 2.18;
+      const sweepEnv = Math.sin(Math.PI * Math.min(1, dt / 0.42));
+      const sf = 340 + 980 * (dt / 0.42);
+      sweepPhase += (2 * Math.PI * sf) / INTRO_SAMPLE_RATE;
+      sample += (Math.sin(sweepPhase) * 0.06 + crispNoise * 0.045) * sweepEnv;
+    }
+
+    // Scene 4 (2.55s - 3.12s): ARENA razor downward slice + neon energy burst
+    if (t >= 2.55 && t < 3.2) {
+      const dt = t - 2.55;
+      const sliceF = 1650 * Math.exp(-dt * 12) + 210;
+      slicePhase += (2 * Math.PI * sliceF) / INTRO_SAMPLE_RATE;
+      const sliceEnv = Math.min(1, dt / 0.012) * Math.exp(-dt * 9.5);
+      sample += (Math.sin(slicePhase) * 0.11 + crispNoise * 0.14) * sliceEnv;
+
+      if (dt >= 0.24) {
+        const bdt = dt - 0.24;
+        const dropEnv = Math.min(1, bdt / 0.012) * Math.exp(-bdt * 4.8);
+        sample += Math.sin(2 * Math.PI * (52 + 65 * Math.exp(-bdt * 12)) * bdt) * dropEnv * 0.3;
+        sample += lpNoise * dropEnv * 0.09;
+      }
+    }
+
+    // Scene 4 -> Scene 5 (2.80s - 4.65s): Heroic dark esports power chord & clean tail
+    if (t >= 2.8) {
+      const dt = t - 2.8;
+      const chordEnv = Math.min(1, dt / 0.045) * Math.exp(-dt * 1.45);
+      chordP1 += (2 * Math.PI * 146.83) / INTRO_SAMPLE_RATE; // D3
+      chordP2 += (2 * Math.PI * 220.0) / INTRO_SAMPLE_RATE; // A3
+      chordP3 += (2 * Math.PI * 440.0) / INTRO_SAMPLE_RATE; // A4
+      sample +=
+        (Math.sin(chordP1) * 0.13 +
+          Math.sin(chordP2) * 0.095 +
+          Math.sin(chordP3) * 0.055) *
+        chordEnv;
+      sample += lpNoise * chordEnv * 0.025;
+    }
+
+    const masterFadeOut =
+      t > INTRO_DURATION_SEC - 0.24 ? (INTRO_DURATION_SEC - t) / 0.24 : 1;
     out[i] = clampSample(sample * Math.max(0, masterFadeOut));
   }
 
@@ -516,9 +567,7 @@ export function isPrimaryInteractiveElement(el: Element): boolean {
 
 function findInteractiveElement(target: EventTarget | null): Element | null {
   if (!(target instanceof Element)) return null;
-  const interactive = target.closest(
-    'button, a, [role="button"], [role="tab"], input[type="submit"], input[type="button"], summary',
-  );
+  const interactive = target.closest('[data-tap-sound="true"]');
   if (!interactive) return null;
   if (
     (interactive as HTMLButtonElement).disabled ||
@@ -530,7 +579,7 @@ function findInteractiveElement(target: EventTarget | null): Element | null {
 }
 
 /**
- * Installs pre-warmed, zero-lag global tap sound listeners across the entire app.
+ * Installs pre-warmed, zero-lag tap sound listeners for bottom navigation bar buttons.
  */
 export function installGlobalTapSound(): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined') {

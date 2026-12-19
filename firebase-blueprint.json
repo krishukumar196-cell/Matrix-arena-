@@ -734,6 +734,20 @@
         "allMatchesFolderImageUrl": { "type": "string", "maxLength": 350000 },
         "topPlayersTitle": { "type": "string", "maxLength": 60 },
         "mapPosters": { "type": "object" },
+        "supportTelegram": { "type": "string", "maxLength": 100 },
+        "supportWhatsapp": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "SupportSettings": {
+      "title": "SupportSettings",
+      "description": "Admin-managed Telegram ID and WhatsApp contact details displayed in the Player App Help folder.",
+      "type": "object",
+      "properties": {
+        "telegramId": { "type": "string", "maxLength": 100 },
+        "whatsappNumber": { "type": "string", "maxLength": 32 },
+        "supportNote": { "type": "string", "maxLength": 300 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["updatedAt"]
@@ -817,6 +831,10 @@
     "/app_config/player_customization": {
       "schema": { "$ref": "#/entities/PlayerCustomization" },
       "description": "Admin-managed app branding, division posters, announcement strip, and map visuals."
+    },
+    "/app_config/support_settings": {
+      "schema": { "$ref": "#/entities/SupportSettings" },
+      "description": "Admin-managed Telegram ID and WhatsApp support number for player Help folder."
     },
     "/player_banners/{bannerId}": {
       "schema": { "$ref": "#/entities/PlayerBanner" },

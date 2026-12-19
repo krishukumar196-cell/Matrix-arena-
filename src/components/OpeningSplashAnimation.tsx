@@ -12,60 +12,157 @@ interface OpeningSplashAnimationProps {
   onComplete: () => void;
 }
 
-type SplashStage =
-  | 'square-enter'
-  | 'square-glow'
-  | 'wordmark'
-  | 'sparkle-fade'
+type IntroScene =
+  | 'dark-opening'
+  | 'assemble-wings'
+  | 'assemble-skull'
+  | 'assemble-core'
+  | 'eyes-ignite'
+  | 'emblem-flash'
+  | 'matrix-reveal'
+  | 'arena-slice'
+  | 'final-hold'
   | 'exiting';
 
-interface CanvasMote {
+interface Mote {
   xRatio: number;
   yRatio: number;
   size: number;
-  tone: 0 | 1 | 2;
-  peakOpacity: number;
   vx: number;
   vy: number;
-  delayMs: number;
+  phase: number;
+  tone: 0 | 1 | 2;
 }
 
-const EASE_SNAPPY = [0.16, 1, 0.3, 1] as const;
+interface BurstSpark {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  bornAt: number;
+  lifeMs: number;
+  color: string;
+}
 
-const MOTES: CanvasMote[] = Array.from({ length: 34 }, (_, i) => {
-  const s1 = Math.sin(i * 19.37 + 1.1) * 43758.5453;
-  const s2 = Math.sin(i * 73.19 + 4.7) * 24634.6345;
-  const s3 = Math.sin(i * 41.83 + 2.3) * 19283.4712;
+const EASE_MECH = [0.16, 1, 0.3, 1] as const;
+const EASE_SHARP = [0.22, 1, 0.36, 1] as const;
+
+const SCENE_ORDER: Record<IntroScene, number> = {
+  'dark-opening': 0,
+  'assemble-wings': 1,
+  'assemble-skull': 2,
+  'assemble-core': 3,
+  'eyes-ignite': 4,
+  'emblem-flash': 5,
+  'matrix-reveal': 6,
+  'arena-slice': 7,
+  'final-hold': 8,
+  exiting: 9,
+};
+
+const MATRIX_LETTER_CLIPS = [
+  {
+    key: 'M',
+    delay: 0,
+    clipClass:
+      '[clip-path:polygon(20.5%_41.0%,25.0%_41.0%,25.0%_43.4%,34.2%_43.4%,34.2%_55.6%,20.5%_55.6%)]',
+  },
+  {
+    key: 'A',
+    delay: 0.075,
+    clipClass:
+      '[clip-path:polygon(34.2%_43.4%,43.4%_43.4%,48.0%_47.6%,48.0%_55.6%,34.2%_55.6%)]',
+  },
+  {
+    key: 'T',
+    delay: 0.15,
+    clipClass:
+      '[clip-path:polygon(43.4%_43.4%,55.4%_43.4%,54.0%_47.1%,54.0%_55.6%,48.0%_55.6%,48.0%_47.6%)]',
+  },
+  {
+    key: 'R',
+    delay: 0.225,
+    clipClass:
+      '[clip-path:polygon(55.4%_43.4%,65.0%_43.4%,65.0%_51.5%,65.8%_53.0%,65.8%_55.6%,63.2%_55.6%,62.0%_54.3%,60.5%_54.3%,59.5%_55.6%,54.0%_55.6%,54.0%_47.1%)]',
+  },
+  {
+    key: 'I',
+    delay: 0.3,
+    clipClass:
+      '[clip-path:polygon(65.0%_43.4%,68.4%_43.4%,68.4%_52.0%,67.7%_55.6%,65.8%_55.6%,65.8%_53.0%,65.0%_51.5%)]',
+  },
+  {
+    key: 'X',
+    delay: 0.375,
+    clipClass:
+      '[clip-path:polygon(68.4%_43.4%,75.0%_43.4%,75.0%_41.0%,80.5%_41.0%,80.5%_55.6%,67.7%_55.6%,68.4%_52.0%)]',
+  },
+] as const;
+
+const AMBIENT_MOTES: Mote[] = Array.from({ length: 42 }, (_, i) => {
+  const s1 = Math.sin(i * 17.31 + 1.4) * 43758.5453;
+  const s2 = Math.sin(i * 67.83 + 3.2) * 24634.6345;
+  const s3 = Math.sin(i * 39.47 + 5.1) * 19283.4712;
   const r1 = s1 - Math.floor(s1);
   const r2 = s2 - Math.floor(s2);
   const r3 = s3 - Math.floor(s3);
-
   return {
-    xRatio: 0.06 + r1 * 0.88,
-    yRatio: 0.12 + r2 * 0.76,
-    size: i % 6 === 0 ? 4 : i % 3 === 0 ? 3 : 2,
-    tone: (i % 3 === 0 ? 0 : i % 2 === 0 ? 1 : 2) as 0 | 1 | 2,
-    peakOpacity: i % 3 === 0 ? 0.88 : 0.74,
-    vx: (r2 - 0.5) * 8,
-    vy: -(10 + r3 * 14),
-    delayMs: r1 * 320,
+    xRatio: 0.08 + r1 * 0.84,
+    yRatio: 0.14 + r2 * 0.72,
+    size: i % 5 === 0 ? 3.5 : i % 2 === 0 ? 2.4 : 1.7,
+    vx: (r3 - 0.5) * 14,
+    vy: -(12 + r1 * 22),
+    phase: r2 * Math.PI * 2,
+    tone: (i % 4 === 0 ? 0 : i % 2 === 0 ? 1 : 2) as 0 | 1 | 2,
   };
 });
 
 function createGlowSprite(rgb: string): HTMLCanvasElement {
   const sprite = document.createElement('canvas');
-  sprite.width = 24;
-  sprite.height = 24;
+  sprite.width = 28;
+  sprite.height = 28;
   const sctx = sprite.getContext('2d');
   if (sctx) {
-    const grad = sctx.createRadialGradient(12, 12, 1, 12, 12, 12);
+    const grad = sctx.createRadialGradient(14, 14, 1, 14, 14, 14);
     grad.addColorStop(0, `rgba(${rgb}, 1)`);
-    grad.addColorStop(0.32, `rgba(${rgb}, 0.75)`);
+    grad.addColorStop(0.28, `rgba(${rgb}, 0.78)`);
     grad.addColorStop(1, `rgba(${rgb}, 0)`);
     sctx.fillStyle = grad;
-    sctx.fillRect(0, 0, 24, 24);
+    sctx.fillRect(0, 0, 28, 28);
   }
   return sprite;
+}
+
+function makeRadialBurst(
+  cx: number,
+  cy: number,
+  count: number,
+  bornAt: number,
+  speedRange: [number, number],
+  lifeMs: number,
+  seed: number,
+): BurstSpark[] {
+  const list: BurstSpark[] = [];
+  for (let i = 0; i < count; i++) {
+    const rA = Math.sin((i + seed) * 29.73) * 43758.5453;
+    const rB = Math.sin((i + seed) * 71.19) * 24634.6345;
+    const fA = rA - Math.floor(rA);
+    const fB = rB - Math.floor(rB);
+    const angle = (i / count) * Math.PI * 2 + (fA - 0.5) * 0.45;
+    const speed = speedRange[0] + fB * (speedRange[1] - speedRange[0]);
+    list.push({
+      x: cx,
+      y: cy,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 1.6 + fA * 2.4,
+      bornAt,
+      lifeMs: lifeMs * (0.75 + fB * 0.5),
+      color: i % 5 === 0 ? '255, 255, 255' : i % 2 === 0 ? '60, 255, 0' : '198, 255, 46',
+    });
+  }
+  return list;
 }
 
 export function OpeningSplashAnimation({
@@ -74,23 +171,25 @@ export function OpeningSplashAnimation({
 }: OpeningSplashAnimationProps) {
   const prefersReducedMotion = useReducedMotion();
   const config = useOptionalPlayerConfig();
-  const logoSrc = config?.customization.logoUrl || '/matrix-logo.png';
-  const appName = config?.customization.appName || 'Matrix Arena';
+  const rawLogo = config?.customization.logoUrl;
+  const logoSrc =
+    rawLogo && rawLogo !== '/matrix-logo.png' ? rawLogo : '/matrix-logo-hero.png';
+  const appName = config?.customization.appName || 'MATRIX ARENA';
 
-  const [stage, setStage] = useState<SplashStage>(
-    prefersReducedMotion ? 'wordmark' : 'square-enter',
+  const [scene, setScene] = useState<IntroScene>(
+    prefersReducedMotion ? 'final-hold' : 'dark-opening',
   );
   const [sequenceFinished, setSequenceFinished] = useState(Boolean(prefersReducedMotion));
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stageRef = useRef<SplashStage>(stage);
-  stageRef.current = stage;
+  const sceneRef = useRef<IntroScene>(scene);
+  sceneRef.current = scene;
   const startedAtRef = useRef<number>(0);
   const completedRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
-  // Snappy, fluid ~3.6s rhythm matching the reference video (00:01 -> 00:05)
+  // 6-scene exact esports reveal timeline (~4.6s animation + ~0.48s transition into app)
   useEffect(() => {
     if (prefersReducedMotion) {
       setSequenceFinished(true);
@@ -102,19 +201,34 @@ export function OpeningSplashAnimation({
     startIntroSound(startTime);
 
     const timers = [
-      window.setTimeout(() => setStage('square-glow'), 650),
-      window.setTimeout(() => setStage('wordmark'), 1500),
-      window.setTimeout(() => setStage('sparkle-fade'), 2650),
-      window.setTimeout(() => setSequenceFinished(true), 3200),
+      // Scene 2: Wolf/predator piece-by-piece mechanical assembly
+      window.setTimeout(() => setScene('assemble-wings'), 450),
+      window.setTimeout(() => setScene('assemble-skull'), 680),
+      window.setTimeout(() => setScene('assemble-core'), 920),
+      window.setTimeout(() => setScene('eyes-ignite'), 1160),
+      window.setTimeout(() => setScene('emblem-flash'), 1460),
+      // Scene 3: Individual white MATRIX letters + neon-green light sweep
+      window.setTimeout(() => setScene('matrix-reveal'), 1750),
+      // Scene 4: Sharp downward slicing ARENA + energy burst
+      window.setTimeout(() => setScene('arena-slice'), 2550),
+      // Scene 5: Complete final logo center hold (~1.55s)
+      window.setTimeout(() => setScene('final-hold'), 3050),
+      window.setTimeout(() => setSequenceFinished(true), 4600),
     ];
 
     return () => {
-      timers.forEach((t) => window.clearTimeout(t));
+      timers.forEach((id) => window.clearTimeout(id));
       stopIntroSound();
     };
   }, [prefersReducedMotion]);
 
-  // Single 60fps Canvas bokeh renderer — zero DOM layer bloat, zero mobile lag
+  // Preload official hero bitmap so every polygon slice renders synchronously on frame 1
+  useEffect(() => {
+    const img = new Image();
+    img.src = logoSrc;
+  }, [logoSrc]);
+
+  // 60fps Canvas energy particles, mechanical impact sparks, and radial shockwaves
   useEffect(() => {
     if (prefersReducedMotion) return;
     const canvas = canvasRef.current;
@@ -131,73 +245,138 @@ export function OpeningSplashAnimation({
     window.addEventListener('resize', resize);
 
     const sprites = [
-      createGlowSprite('255, 255, 255'),
+      createGlowSprite('60, 255, 0'),
       createGlowSprite('198, 255, 46'),
-      createGlowSprite('132, 204, 22'),
+      createGlowSprite('255, 255, 255'),
     ];
 
+    const burstsFired = new Set<number>();
+    const activeSparks: BurstSpark[] = [];
+
     let rafId = 0;
-    const draw = () => {
+    const render = () => {
       const now = performance.now();
       const elapsed = now - (startedAtRef.current || now);
 
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const w = window.innerWidth;
       const h = window.innerHeight;
-      ctx.clearRect(0, 0, w, h);
+      const cx = w * 0.5;
+      const cy = h * 0.5;
 
-      if (elapsed >= 620) {
-        const activeMs = elapsed - 620;
-        const exitFade =
-          stageRef.current === 'exiting'
-            ? Math.max(0, 1 - Math.max(0, elapsed - 3200) / 360)
-            : 1;
-
-        for (let i = 0; i < MOTES.length; i++) {
-          const m = MOTES[i];
-          const t = activeMs - m.delayMs;
-          if (t <= 0) continue;
-
-          const sec = t / 1000;
-          const fadeIn = Math.min(1, sec / 0.45);
-          const twinkle = 0.7 + 0.3 * Math.sin(sec * 2.8 + i);
-          const alpha = m.peakOpacity * fadeIn * twinkle * exitFade;
-          if (alpha <= 0.01) continue;
-
-          const x = m.xRatio * w + m.vx * sec;
-          const y = m.yRatio * h + m.vy * sec;
-          const drawSize = m.size * 4.5;
-
-          ctx.globalAlpha = alpha;
-          ctx.drawImage(
-            sprites[m.tone],
-            x - drawSize * 0.5,
-            y - drawSize * 0.5,
-            drawSize,
-            drawSize,
-          );
-        }
-        ctx.globalAlpha = 1;
+      // Trigger crisp spark bursts on key mechanical assembly & burst moments
+      if (elapsed >= 680 && !burstsFired.has(1)) {
+        burstsFired.add(1);
+        activeSparks.push(...makeRadialBurst(cx, cy - 36, 16, elapsed, [70, 180], 460, 11));
+      }
+      if (elapsed >= 1160 && !burstsFired.has(2)) {
+        burstsFired.add(2);
+        activeSparks.push(...makeRadialBurst(cx - 42, cy - 48, 12, elapsed, [55, 145], 420, 23));
+        activeSparks.push(...makeRadialBurst(cx + 42, cy - 48, 12, elapsed, [55, 145], 420, 37));
+      }
+      if (elapsed >= 1460 && !burstsFired.has(3)) {
+        burstsFired.add(3);
+        activeSparks.push(...makeRadialBurst(cx, cy - 22, 26, elapsed, [120, 290], 620, 53));
+      }
+      if (elapsed >= 2800 && !burstsFired.has(4)) {
+        burstsFired.add(4);
+        activeSparks.push(...makeRadialBurst(cx, cy + 28, 24, elapsed, [110, 280], 640, 79));
       }
 
-      if (stageRef.current !== 'exiting' || elapsed < 3650) {
-        rafId = window.requestAnimationFrame(draw);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const exitFade =
+        sceneRef.current === 'exiting'
+          ? Math.max(0, 1 - Math.max(0, elapsed - 4600) / 420)
+          : 1;
+
+      // Scene 1+: Subtle green energy particles emerging in deep black darkness
+      const holdFadeOut = elapsed > 3600 ? Math.max(0.28, 1 - (elapsed - 3600) / 1400) : 1;
+      for (let i = 0; i < AMBIENT_MOTES.length; i++) {
+        const m = AMBIENT_MOTES[i];
+        const delay = i * 24;
+        const t = elapsed - delay;
+        if (t <= 0) continue;
+        const sec = t / 1000;
+        const fadeIn = Math.min(1, sec / 0.45);
+        const flicker = 0.65 + 0.35 * Math.sin(sec * 3.8 + m.phase);
+        const alpha = 0.68 * fadeIn * flicker * holdFadeOut * exitFade;
+        if (alpha <= 0.015) continue;
+
+        const px = ((m.xRatio * w + m.vx * sec + w) % w);
+        const py = ((m.yRatio * h + m.vy * sec + h * 1.1) % (h * 1.1));
+        const size = m.size * 4.2;
+
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(sprites[m.tone], px - size * 0.5, py - size * 0.5, size, size);
+      }
+
+      // Draw expanding shockwave rings at Emblem Flash (1.46s), Arena Burst (2.80s), Final Impact (3.08s)
+      const ringTriggers = [
+        { at: 1460, dur: 620, maxR: Math.min(w, h) * 0.38, yOff: -18, alpha: 0.65 },
+        { at: 2800, dur: 580, maxR: Math.min(w, h) * 0.34, yOff: 26, alpha: 0.55 },
+        { at: 3080, dur: 950, maxR: Math.min(w, h) * 0.44, yOff: 0, alpha: 0.35 },
+      ];
+      for (const ring of ringTriggers) {
+        const dt = elapsed - ring.at;
+        if (dt >= 0 && dt <= ring.dur) {
+          const p = dt / ring.dur;
+          const easeOut = 1 - Math.pow(1 - p, 3);
+          const radius = 24 + ring.maxR * easeOut;
+          ctx.globalAlpha = ring.alpha * (1 - p) * exitFade;
+          ctx.strokeStyle = '#3CFF00';
+          ctx.lineWidth = Math.max(1, 2.8 * (1 - p));
+          ctx.beginPath();
+          ctx.arc(cx, cy + ring.yOff, radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      // Draw radial mechanical / energy sparks
+      for (let i = activeSparks.length - 1; i >= 0; i--) {
+        const sp = activeSparks[i];
+        const age = elapsed - sp.bornAt;
+        if (age < 0) continue;
+        if (age >= sp.lifeMs) {
+          activeSparks.splice(i, 1);
+          continue;
+        }
+        const progress = age / sp.lifeMs;
+        const sec = age / 1000;
+        const drag = 1 - progress * 0.45;
+        const px = sp.x + sp.vx * sec * drag;
+        const py = sp.y + sp.vy * sec * drag;
+        const alpha = (1 - progress) * 0.92 * exitFade;
+        const sz = sp.size * (1 - progress * 0.4);
+
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = `rgb(${sp.color})`;
+        ctx.beginPath();
+        ctx.arc(px, py, sz, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.globalAlpha = 1;
+
+      if (sceneRef.current !== 'exiting' || elapsed < 5150) {
+        rafId = window.requestAnimationFrame(render);
       }
     };
 
-    rafId = window.requestAnimationFrame(draw);
+    rafId = window.requestAnimationFrame(render);
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
     };
   }, [prefersReducedMotion]);
 
+  // Smooth Scene 6 exit once both animation sequence & auth state are ready
   useEffect(() => {
     if (!sequenceFinished || !authReady || completedRef.current) return;
     completedRef.current = true;
-    setStage('exiting');
+    setScene('exiting');
 
-    const exitDelay = prefersReducedMotion ? 120 : 420;
+    const exitDelay = prefersReducedMotion ? 160 : 480;
     const timer = window.setTimeout(() => {
       stopIntroSound();
       onCompleteRef.current();
@@ -206,7 +385,6 @@ export function OpeningSplashAnimation({
     return () => window.clearTimeout(timer);
   }, [sequenceFinished, authReady, prefersReducedMotion]);
 
-  // Any tap during splash unlocks & syncs intro audio at exact elapsed frame without lag
   const handleWakeSound = () => {
     if (startedAtRef.current > 0) {
       syncIntroSoundOnGesture(startedAtRef.current);
@@ -217,29 +395,32 @@ export function OpeningSplashAnimation({
     return (
       <motion.div
         role="status"
-        aria-label={`${appName} opening`}
+        aria-label={`${appName} loading`}
         initial={{ opacity: 1 }}
-        animate={{ opacity: stage === 'exiting' ? 0 : 1 }}
-        transition={{ duration: 0.14 }}
-        className="fixed inset-0 z-[100] bg-[#030503] flex items-center justify-center px-4"
+        animate={{ opacity: scene === 'exiting' ? 0 : 1 }}
+        transition={{ duration: 0.16 }}
+        className="fixed inset-0 z-[100] bg-black flex items-center justify-center px-6"
       >
-        <div className="flex items-center gap-3 whitespace-nowrap">
-          <span className="font-sans text-2xl font-extrabold uppercase tracking-[0.22em] text-[#040507] [-webkit-text-stroke:1.4px_rgba(226,232,240,0.9)] [paint-order:stroke_fill]">
-            MATRIX
-          </span>
-          <span className="font-sans text-2xl font-extrabold uppercase tracking-[0.22em] text-[#C6FF2E]">
-            ARENA
-          </span>
-        </div>
+        <img
+          src={logoSrc}
+          alt={appName}
+          referrerPolicy="no-referrer"
+          className="w-64 h-64 sm:w-80 sm:h-80 object-contain drop-shadow-[0_0_24px_rgba(60,255,0,0.45)]"
+        />
       </motion.div>
     );
   }
 
-  const isSquareEnter = stage === 'square-enter';
-  const isSquareGlow = stage === 'square-glow';
-  const showLogoCard = isSquareEnter || isSquareGlow;
-  const showWordmark = stage === 'wordmark';
-  const isExiting = stage === 'exiting';
+  const step = SCENE_ORDER[scene];
+  const wingsReady = step >= SCENE_ORDER['assemble-wings'];
+  const skullReady = step >= SCENE_ORDER['assemble-skull'];
+  const coreReady = step >= SCENE_ORDER['assemble-core'];
+  const eyesLit = step >= SCENE_ORDER['eyes-ignite'];
+  const emblemFlashed = step >= SCENE_ORDER['emblem-flash'];
+  const matrixReady = step >= SCENE_ORDER['matrix-reveal'];
+  const arenaReady = step >= SCENE_ORDER['arena-slice'];
+  const finalHold = step >= SCENE_ORDER['final-hold'];
+  const isExiting = scene === 'exiting';
 
   return (
     <motion.div
@@ -247,122 +428,426 @@ export function OpeningSplashAnimation({
       aria-label={`${appName} opening animation`}
       onPointerDown={handleWakeSound}
       onClick={handleWakeSound}
-      initial={{ opacity: 1 }}
-      animate={{ opacity: isExiting ? 0 : 1 }}
-      transition={{ duration: 0.42, ease: EASE_SNAPPY }}
-      className="fixed inset-0 z-[100] bg-[radial-gradient(ellipse_at_center,#0C1706_0%,#050904_54%,#020302_100%)] flex items-center justify-center overflow-hidden select-none px-4"
+      initial={{ opacity: 1, scale: 1 }}
+      animate={
+        isExiting
+          ? { opacity: 0, scale: 1.035 }
+          : { opacity: 1, scale: 1 }
+      }
+      transition={{ duration: 0.48, ease: EASE_MECH }}
+      className="fixed inset-0 z-[100] bg-black flex items-center justify-center overflow-hidden select-none px-4"
     >
-      {/* Hardware-light 60fps Bokeh Canvas */}
+      {/* 60fps Canvas: Particles, Sparks & Shockwaves on pure #000000 */}
       <canvas
         ref={canvasRef}
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 w-full h-full"
       />
 
-      {/* Atmospheric Center Radial Glow */}
+      {/* Scene 1 -> Scene 5 Atmospheric Neon-Green Radial Core Pulse */}
       <motion.div
         aria-hidden="true"
-        initial={{ opacity: 0.12, scale: 0.78 }}
+        initial={{ opacity: 0.08, scale: 0.52 }}
         animate={{
-          scale: isSquareEnter ? 0.84 : isSquareGlow ? 1.18 : showWordmark ? 1.3 : 0.95,
+          scale: isExiting
+            ? 1.45
+            : finalHold
+              ? [1.14, 1.24, 1.16]
+              : emblemFlashed
+                ? 1.22
+                : wingsReady
+                  ? 0.92
+                  : [0.52, 0.68, 0.56],
           opacity: isExiting
             ? 0
-            : isSquareEnter
-              ? 0.16
-              : isSquareGlow
-                ? 0.52
-                : showWordmark
+            : emblemFlashed && !matrixReady
+              ? 0.65
+              : finalHold
+                ? [0.34, 0.48, 0.36]
+                : eyesLit
                   ? 0.42
-                  : 0.2,
+                  : wingsReady
+                    ? 0.24
+                    : [0.1, 0.22, 0.12],
         }}
-        transition={{ duration: 0.5, ease: EASE_SNAPPY }}
-        className="pointer-events-none absolute w-[280px] h-[280px] sm:w-[380px] sm:h-[380px] rounded-full bg-[radial-gradient(circle,rgba(198,255,46,0.42)_0%,rgba(132,204,22,0.12)_45%,transparent_72%)]"
+        transition={
+          finalHold || !wingsReady
+            ? { duration: 1.6, repeat: Infinity, repeatType: 'mirror', ease: 'easeInOut' }
+            : { duration: 0.42, ease: EASE_MECH }
+        }
+        className="pointer-events-none absolute w-[320px] h-[320px] sm:w-[440px] sm:h-[440px] rounded-full bg-[radial-gradient(circle,rgba(60,255,0,0.34)_0%,rgba(198,255,46,0.11)_44%,transparent_72%)]"
       />
 
-      {/* Central Stage */}
-      <div className="relative flex items-center justify-center w-full max-w-2xl h-56">
-        {/* Beats 1 & 2 (00:01 -> 00:02): Rounded-Square App Icon Badge */}
-        <motion.div
-          initial={{ opacity: 0, scale: 0.84 }}
-          animate={
-            showLogoCard
-              ? { opacity: 1, scale: isSquareEnter ? 0.95 : 1.03 }
-              : { opacity: 0, scale: 0.86 }
-          }
-          transition={{ duration: 0.42, ease: EASE_SNAPPY }}
-          className="relative flex items-center justify-center pointer-events-none"
-        >
-          <span
+      {/* Scene 5 Expanding Subtle Energy Wave Rings around Center Logo */}
+      {finalHold && !isExiting && (
+        <>
+          <motion.div
             aria-hidden="true"
-            className={`pointer-events-none absolute -inset-4 rounded-[34px] bg-[radial-gradient(circle,rgba(198,255,46,0.46)_0%,transparent_72%)] transition-opacity duration-400 ${
-              isSquareGlow ? 'opacity-85' : 'opacity-20'
-            }`}
+            initial={{ scale: 0.72, opacity: 0.52 }}
+            animate={{ scale: 1.55, opacity: 0 }}
+            transition={{ duration: 1.35, ease: EASE_SHARP }}
+            className="pointer-events-none absolute w-[260px] h-[260px] sm:w-[340px] sm:h-[340px] rounded-full border border-[#3CFF00]/70"
           />
+          <motion.div
+            aria-hidden="true"
+            initial={{ scale: 0.65, opacity: 0.4 }}
+            animate={{ scale: 1.75, opacity: 0 }}
+            transition={{ duration: 1.5, delay: 0.22, ease: EASE_SHARP }}
+            className="pointer-events-none absolute w-[260px] h-[260px] sm:w-[340px] sm:h-[340px] rounded-full border border-[#C6FF2E]/45"
+          />
+        </>
+      )}
 
-          <div
-            className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-[24px] bg-[#040704] p-2.5 flex items-center justify-center overflow-hidden transition-[border-color,box-shadow] duration-400 ${
-              isSquareGlow
-                ? 'border-2 border-[#C6FF2E] shadow-[0_0_36px_rgba(198,255,46,0.5)]'
-                : 'border border-[#C6FF2E]/55 shadow-[0_0_16px_rgba(198,255,46,0.18)]'
-            }`}
-          >
-            <img
-              src={logoSrc}
-              alt={`${appName} Logo`}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-contain rounded-xl"
-            />
-          </div>
-        </motion.div>
-
-        {/* Beat 3 (00:03): Sleek Horizontal Optical Streak + Wide Capital MATRIX ARENA */}
-        <motion.div
+      {/* Centered Responsive Logo Construction Stage (Exact 512x512 Aspect Ratios) */}
+      <div className="relative w-[276px] h-[276px] sm:w-[336px] sm:h-[336px] md:w-[376px] md:h-[376px] flex items-center justify-center">
+        {/* Scene 2 Geometric Neon-Green Wireframe Fragments converging from darkness */}
+        <motion.svg
           aria-hidden="true"
-          initial={{ scaleX: 0, opacity: 0 }}
+          viewBox="0 0 512 512"
+          initial={{ opacity: 0, scale: 1.18 }}
           animate={
-            showWordmark
-              ? { scaleX: 1, opacity: 0.85 }
-              : { scaleX: 0.25, opacity: 0 }
+            emblemFlashed
+              ? { opacity: 0, scale: 1 }
+              : wingsReady
+                ? { opacity: 0.75, scale: 1 }
+                : { opacity: 0.22, scale: 1.08 }
           }
-          transition={{ duration: 0.42, ease: EASE_SNAPPY }}
-          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[86vw] max-w-[460px] h-[2px] bg-gradient-to-r from-transparent via-[#C6FF2E] to-transparent shadow-[0_0_18px_rgba(198,255,46,0.7)]"
-        />
-
-        <motion.div
-          aria-hidden="true"
-          initial={{ opacity: 0, scale: 0.78 }}
-          animate={
-            showWordmark
-              ? { opacity: 0.65, scale: 1 }
-              : { opacity: 0, scale: 0.78 }
-          }
-          transition={{ duration: 0.42, ease: EASE_SNAPPY }}
-          className="pointer-events-none absolute -translate-x-16 sm:-translate-x-24 w-56 sm:w-72 h-20 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(198,255,46,0.34)_0%,rgba(198,255,46,0.09)_48%,transparent_72%)]"
-        />
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={
-            showWordmark
-              ? { opacity: 1, scale: 1 }
-              : { opacity: 0, scale: 1.04 }
-          }
-          transition={{
-            duration: showWordmark ? 0.42 : 0.36,
-            delay: showWordmark ? 0.08 : 0,
-            ease: EASE_SNAPPY,
-          }}
-          className="absolute inset-0 flex items-center justify-center pointer-events-none"
+          transition={{ duration: 0.36, ease: EASE_MECH }}
+          className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
         >
-          <div className="flex items-center justify-center gap-3.5 sm:gap-5 whitespace-nowrap tracking-[0.24em] sm:tracking-[0.3em]">
-            <span className="font-sans text-[1.5rem] sm:text-[2.25rem] font-extrabold uppercase leading-none text-[#030405] [-webkit-text-stroke:1.4px_rgba(226,245,204,0.92)] [paint-order:stroke_fill] drop-shadow-[0_0_14px_rgba(198,255,46,0.3)]">
-              MATRIX
-            </span>
-            <span className="font-sans text-[1.5rem] sm:text-[2.25rem] font-extrabold uppercase leading-none text-[#C6FF2E] drop-shadow-[0_0_18px_rgba(198,255,46,0.62)]">
-              ARENA
-            </span>
-          </div>
+          <polygon
+            points="146,94 218,108 190,118 124,116"
+            fill="none"
+            stroke="#3CFF00"
+            strokeWidth="2"
+          />
+          <polygon
+            points="366,94 294,108 322,118 388,116"
+            fill="none"
+            stroke="#3CFF00"
+            strokeWidth="2"
+          />
+          <polyline
+            points="96,154 148,186 196,198 256,216 316,198 364,186 416,154"
+            fill="none"
+            stroke="#C6FF2E"
+            strokeWidth="1.6"
+            strokeDasharray="10 6"
+          />
+          <polyline
+            points="178,354 208,402 256,422 304,402 334,354"
+            fill="none"
+            stroke="#3CFF00"
+            strokeWidth="1.8"
+          />
+        </motion.svg>
+
+        {/* LAYERED PIECE-BY-PIECE ASSEMBLY (Active until finalHold crossfade) */}
+        <motion.div
+          aria-hidden="true"
+          initial={{ opacity: 1 }}
+          animate={{ opacity: finalHold ? 0 : 1 }}
+          transition={{ duration: 0.18, delay: finalHold ? 0.12 : 0 }}
+          className="absolute inset-0 z-10 pointer-events-none"
+        >
+          {/* 1. Left Cheek Wing Blade */}
+          <motion.div
+            initial={{ opacity: 0, x: -56, y: 12, scale: 0.82 }}
+            animate={
+              wingsReady
+                ? { opacity: 1, x: 0, y: 0, scale: 1 }
+                : { opacity: 0, x: -56, y: 12, scale: 0.82 }
+            }
+            transition={{ duration: 0.28, ease: EASE_MECH }}
+            className="absolute inset-0 [clip-path:polygon(0%_33.2%,30.8%_33.2%,30.8%_43.4%,25.0%_43.4%,25.0%_41.0%,0%_41.0%)]"
+          >
+            <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+          </motion.div>
+
+          {/* 2. Right Cheek Wing Blade */}
+          <motion.div
+            initial={{ opacity: 0, x: 56, y: 12, scale: 0.82 }}
+            animate={
+              wingsReady
+                ? { opacity: 1, x: 0, y: 0, scale: 1 }
+                : { opacity: 0, x: 56, y: 12, scale: 0.82 }
+            }
+            transition={{ duration: 0.28, ease: EASE_MECH }}
+            className="absolute inset-0 [clip-path:polygon(69.2%_33.2%,100%_33.2%,100%_41.0%,75.0%_41.0%,75.0%_43.4%,69.2%_43.4%)]"
+          >
+            <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+          </motion.div>
+
+          {/* 3. Left Side Jaw Spike */}
+          <motion.div
+            initial={{ opacity: 0, x: -42, y: 10 }}
+            animate={wingsReady ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: -42, y: 10 }}
+            transition={{ duration: 0.28, delay: 0.06, ease: EASE_MECH }}
+            className="absolute inset-0 [clip-path:polygon(24.0%_55.6%,33.2%_55.6%,33.2%_64.5%,24.0%_64.5%)]"
+          >
+            <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+          </motion.div>
+
+          {/* 4. Right Side Jaw Spike */}
+          <motion.div
+            initial={{ opacity: 0, x: 42, y: 10 }}
+            animate={wingsReady ? { opacity: 1, x: 0, y: 0 } : { opacity: 0, x: 42, y: 10 }}
+            transition={{ duration: 0.28, delay: 0.06, ease: EASE_MECH }}
+            className="absolute inset-0 [clip-path:polygon(69.2%_55.6%,76.5%_55.6%,76.5%_64.5%,69.2%_64.5%)]"
+          >
+            <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+          </motion.div>
+
+          {/* 5. Left Upper Skull / Brow Section */}
+          <motion.div
+            initial={{ opacity: 0, x: -44, y: -24, rotate: -5, scale: 0.9 }}
+            animate={
+              skullReady
+                ? { opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }
+                : { opacity: 0, x: -44, y: -24, rotate: -5, scale: 0.9 }
+            }
+            transition={{ duration: 0.3, ease: EASE_MECH }}
+            className="absolute inset-0 [clip-path:polygon(0%_0%,42.5%_0%,42.5%_43.4%,30.8%_43.4%,30.8%_33.2%,0%_33.2%)]"
+          >
+            <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+          </motion.div>
+
+          {/* 6. Right Upper Skull / Brow Section */}
+          <motion.div
+            initial={{ opacity: 0, x: 44, y: -24, rotate: 5, scale: 0.9 }}
+            animate={
+              skullReady
+                ? { opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }
+                : { opacity: 0, x: 44, y: -24, rotate: 5, scale: 0.9 }
+            }
+            transition={{ duration: 0.3, ease: EASE_MECH }}
+            className="absolute inset-0 [clip-path:polygon(57.5%_0%,100%_0%,100%_33.2%,69.2%_33.2%,69.2%_43.4%,57.5%_43.4%)]"
+          >
+            <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+          </motion.div>
+
+          {/* 7. Central Forehead Crown Core */}
+          <motion.div
+            initial={{ opacity: 0, y: -38, scale: 0.85 }}
+            animate={
+              coreReady
+                ? { opacity: 1, y: 0, scale: 1 }
+                : { opacity: 0, y: -38, scale: 0.85 }
+            }
+            transition={{ duration: 0.28, ease: EASE_MECH }}
+            className="absolute inset-0 [clip-path:polygon(42.5%_0%,57.5%_0%,57.5%_32.0%,42.5%_32.0%)]"
+          >
+            <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+          </motion.div>
+
+          {/* 8. Central Wolf/Predator Snout & Nostrils */}
+          <motion.div
+            initial={{ opacity: 0, y: 18, scale: 0.72 }}
+            animate={
+              coreReady
+                ? { opacity: 1, y: 0, scale: 1 }
+                : { opacity: 0, y: 18, scale: 0.72 }
+            }
+            transition={{ duration: 0.26, delay: 0.04, ease: EASE_MECH }}
+            className="absolute inset-0 [clip-path:polygon(42.5%_32.0%,57.5%_32.0%,57.5%_43.4%,42.5%_43.4%)]"
+          >
+            <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+          </motion.div>
+
+          {/* 9. Lower Chin & Upward Fangs Shield */}
+          <motion.div
+            initial={{ opacity: 0, y: 52, scale: 0.88 }}
+            animate={
+              coreReady
+                ? { opacity: 1, y: 0, scale: 1 }
+                : { opacity: 0, y: 52, scale: 0.88 }
+            }
+            transition={{ duration: 0.3, delay: 0.03, ease: EASE_MECH }}
+            className="absolute inset-0 [clip-path:polygon(30.0%_64.5%,37.5%_64.5%,37.5%_69.0%,64.2%_69.0%,64.2%_64.5%,70.0%_64.5%,70.0%_86.0%,30.0%_86.0%)]"
+          >
+            <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+          </motion.div>
+
+          {/* Scene 3: Individual WHITE "M A T R I X" letters with fast mechanical impacts */}
+          {MATRIX_LETTER_CLIPS.map((letter) => (
+            <motion.div
+              key={letter.key}
+              initial={{ opacity: 0, y: -18, scale: 1.26 }}
+              animate={
+                matrixReady
+                  ? { opacity: 1, y: 0, scale: 1 }
+                  : { opacity: 0, y: -18, scale: 1.26 }
+              }
+              transition={{
+                duration: 0.2,
+                delay: matrixReady ? letter.delay : 0,
+                ease: EASE_MECH,
+              }}
+              className={`absolute inset-0 ${letter.clipClass} drop-shadow-[0_0_12px_rgba(255,255,255,0.35)]`}
+            >
+              <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+            </motion.div>
+          ))}
+
+          {/* Scene 3: Sleek neon-green diagonal light sweep across MATRIX */}
+          {matrixReady && (
+            <div className="absolute inset-0 overflow-hidden [clip-path:polygon(20.5%_41.0%,80.5%_41.0%,80.5%_55.6%,20.5%_55.6%)]">
+              <motion.div
+                initial={{ x: '-45%', opacity: 0 }}
+                animate={{ x: '130%', opacity: [0, 0.95, 0.95, 0] }}
+                transition={{ duration: 0.48, delay: 0.38, ease: EASE_SHARP }}
+                className="w-1/3 h-full skew-x-[-24deg] bg-gradient-to-r from-transparent via-[#C6FF2E]/85 to-transparent mix-blend-screen"
+              />
+            </div>
+          )}
+
+          {/* Scene 4: Neon Lime "ARENA" sharp downward slicing reveal */}
+          <motion.div
+            initial={{ clipPath: 'inset(54.2% 0% 45.8% 0%)', y: -12, opacity: 0 }}
+            animate={
+              arenaReady
+                ? { clipPath: 'inset(0% 0% 0% 0%)', y: 0, opacity: 1 }
+                : { clipPath: 'inset(54.2% 0% 45.8% 0%)', y: -12, opacity: 0 }
+            }
+            transition={{ duration: 0.32, ease: EASE_SHARP }}
+            className="absolute inset-0"
+          >
+            <div className="w-full h-full [clip-path:polygon(33.2%_55.6%,59.5%_55.6%,60.5%_54.3%,62.0%_54.3%,63.2%_55.6%,69.2%_55.6%,69.2%_64.5%,64.2%_64.5%,64.2%_69.0%,37.5%_69.0%,37.5%_64.5%,33.2%_64.5%)] drop-shadow-[0_0_14px_rgba(60,255,0,0.5)]">
+              <img src={logoSrc} alt="" className="w-full h-full object-contain" />
+            </div>
+          </motion.div>
+
+          {/* Scene 4: Razor Downward Slice Beam + Brief Green Energy Burst */}
+          {arenaReady && (
+            <>
+              <motion.div
+                initial={{ top: '53.5%', opacity: 0, scaleX: 0.4 }}
+                animate={{
+                  top: ['53.5%', '68.8%'],
+                  opacity: [0, 1, 0],
+                  scaleX: [0.65, 1.15, 0.9],
+                }}
+                transition={{ duration: 0.32, ease: EASE_SHARP }}
+                className="pointer-events-none absolute left-[28%] right-[28%] h-[2.5px] rounded-full bg-gradient-to-r from-transparent via-[#C6FF2E] to-transparent shadow-[0_0_16px_#3CFF00]"
+              />
+              <motion.div
+                initial={{ scaleX: 0.25, opacity: 0 }}
+                animate={{ scaleX: [0.25, 1.35, 1.1], opacity: [0, 0.95, 0] }}
+                transition={{ duration: 0.42, delay: 0.22, ease: EASE_SHARP }}
+                className="pointer-events-none absolute left-[16%] right-[16%] top-[61%] h-3 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(198,255,46,0.92)_0%,rgba(60,255,0,0.35)_45%,transparent_75%)]"
+              />
+            </>
+          )}
         </motion.div>
+
+        {/* Scene 2 Eyes Ignition & Electrical Energy Arcs (Exact 512x512 eye & seam coordinates) */}
+        <motion.svg
+          aria-hidden="true"
+          viewBox="0 0 512 512"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: eyesLit && !isExiting ? 1 : 0 }}
+          transition={{ duration: 0.2 }}
+          className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+        >
+          <defs>
+            <filter id="matrix-eye-glow" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="5.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+
+          {/* Left & Right Glowing Slanted Neon-Green Eyes inside exact cutout vertices */}
+          <motion.g
+            filter="url(#matrix-eye-glow)"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{
+              opacity: finalHold ? 0 : eyesLit ? 1 : 0,
+              scale: emblemFlashed ? 1.04 : 1,
+            }}
+            transition={{ duration: finalHold ? 0.32 : 0.24, ease: EASE_MECH }}
+          >
+            <polygon points="145,118 206,144 147,149" fill="#3CFF00" />
+            <polygon points="151,123 196,143 152,145" fill="#EAFFC2" />
+            <polygon points="367,118 306,144 365,149" fill="#3CFF00" />
+            <polygon points="361,123 316,143 360,145" fill="#EAFFC2" />
+          </motion.g>
+
+          {/* Electrical Lightning Arcs crackling across armor seams during eyes-ignite / flash */}
+          {eyesLit && !matrixReady && (
+            <motion.g
+              initial={{ opacity: 0 }}
+              animate={{ opacity: [0, 1, 0.35, 0.95, 0] }}
+              transition={{ duration: 0.56, ease: 'easeOut' }}
+              fill="none"
+              strokeLinecap="round"
+            >
+              <path
+                d="M 102 152 L 136 168 L 128 182 L 166 206"
+                stroke="#C6FF2E"
+                strokeWidth="2.4"
+              />
+              <path
+                d="M 410 152 L 376 168 L 384 182 L 346 206"
+                stroke="#C6FF2E"
+                strokeWidth="2.4"
+              />
+              <path
+                d="M 206 102 L 236 112 L 256 98 L 278 112 L 306 102"
+                stroke="#3CFF00"
+                strokeWidth="2"
+              />
+              <path
+                d="M 184 368 L 214 396 L 236 382 L 256 416 L 278 384 L 298 398 L 328 368"
+                stroke="#C6FF2E"
+                strokeWidth="2.2"
+              />
+            </motion.g>
+          )}
+        </motion.svg>
+
+        {/* Scene 2 Full Emblem Flash Overlay (1.46s) */}
+        {emblemFlashed && !matrixReady && (
+          <motion.div
+            aria-hidden="true"
+            initial={{ opacity: 0, scale: 0.55 }}
+            animate={{ opacity: [0, 0.95, 0], scale: [0.55, 1.25, 1.45] }}
+            transition={{ duration: 0.34, ease: EASE_SHARP }}
+            className="pointer-events-none absolute w-56 h-56 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.8)_0%,rgba(60,255,0,0.6)_34%,transparent_72%)]"
+          />
+        )}
+
+        {/* Scene 5 Final Clean Unified Official MATRIX (White) ARENA (Lime) Logo Hold */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.99 }}
+          animate={
+            finalHold
+              ? { opacity: 1, scale: isExiting ? 1.03 : 1 }
+              : { opacity: 0, scale: 0.99 }
+          }
+          transition={{ duration: 0.14, ease: EASE_MECH }}
+          className="relative z-0 w-full h-full flex items-center justify-center"
+        >
+          <img
+            src={logoSrc}
+            alt={appName}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-contain drop-shadow-[0_0_24px_rgba(60,255,0,0.48)]"
+          />
+        </motion.div>
+
+        {/* Scene 5 Brief Clean Finishing Impact Sweep across complete logo */}
+        {finalHold && !isExiting && (
+          <motion.div
+            aria-hidden="true"
+            initial={{ opacity: 0, scale: 0.85 }}
+            animate={{ opacity: [0, 0.55, 0], scale: [0.85, 1.18, 1.32] }}
+            transition={{ duration: 0.55, ease: EASE_SHARP }}
+            className="pointer-events-none absolute inset-4 rounded-full bg-[radial-gradient(circle,rgba(198,255,46,0.38)_0%,transparent_70%)]"
+          />
+        )}
       </div>
     </motion.div>
   );

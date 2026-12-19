@@ -23,6 +23,7 @@ import type {
   PlayerBannerDoc,
   PlayerCustomization,
   PlayerModeDoc,
+  SupportSettings,
 } from '../types/models';
 
 export interface ResolvedPlayerCustomization {
@@ -47,7 +48,7 @@ export interface ResolvedPlayerCustomization {
 export const DEFAULT_PLAYER_CUSTOMIZATION: ResolvedPlayerCustomization = {
   appName: 'MATRIX ARENA',
   appTagline: 'FREE FIRE ESPORTS',
-  logoUrl: '/matrix-logo.png',
+  logoUrl: '/matrix-logo-hero.png',
   announcementEnabled: false,
   announcementText: '',
   announcementLink: '/browse/all',
@@ -212,8 +213,15 @@ export const DEFAULT_MODE_TEMPLATES: Omit<PlayerModeDoc, 'updatedAt'>[] = [
   },
 ];
 
+export interface ResolvedSupportSettings {
+  telegramId: string;
+  whatsappNumber: string;
+  supportNote: string;
+}
+
 interface PlayerConfigContextValue {
   customization: ResolvedPlayerCustomization;
+  support: ResolvedSupportSettings;
   hasCustomBanners: boolean;
   banners: PlayerBannerDoc[];
   hasCustomModes: boolean;
@@ -231,6 +239,7 @@ const PLAYER_CONFIG_IDB_KEY = 'latest';
 
 interface CachedPlayerConfig {
   custom: PlayerCustomization | null;
+  support?: SupportSettings | null;
   banners: PlayerBannerDoc[];
   modes: PlayerModeDoc[];
   customKnown?: boolean;
@@ -256,10 +265,12 @@ function sanitizeConfigCache(
 ): CachedPlayerConfig {
   if (!input || typeof input !== 'object') return emptyConfigCache();
   const custom = input.custom && typeof input.custom === 'object' ? input.custom : null;
+  const support = input.support && typeof input.support === 'object' ? input.support : null;
   const banners = Array.isArray(input.banners) ? input.banners : [];
   const modes = Array.isArray(input.modes) ? input.modes : [];
   return {
     custom,
+    support,
     banners,
     modes,
     customKnown: input.customKnown === true || Boolean(custom),
@@ -357,6 +368,7 @@ function writePlayerConfigCache(next: Omit<CachedPlayerConfig, 'savedAt'>): void
   if (typeof window === 'undefined') return;
   const payload: CachedPlayerConfig = {
     custom: next.custom ? { ...next.custom, updatedAt: null } : null,
+    support: next.support ? { ...next.support, updatedAt: null } : null,
     banners: next.banners.map((b) => ({ ...b, updatedAt: null })),
     modes: next.modes.map((m) => ({ ...m, updatedAt: null })),
     customKnown: next.customKnown,
@@ -378,6 +390,7 @@ function writePlayerConfigCache(next: Omit<CachedPlayerConfig, 'savedAt'>): void
         PLAYER_CONFIG_CACHE_KEY,
         JSON.stringify({
           custom: payload.custom,
+          support: payload.support,
           banners: payload.banners.length === 0 ? [] : [],
           modes: payload.modes.length === 0 ? [] : [],
           customKnown: payload.customKnown,
@@ -400,6 +413,7 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
   const hasWarmModes = Boolean(initialCache.modesKnown || initialCache.modes.length > 0);
 
   const [rawCustom, setRawCustom] = useState<PlayerCustomization | null>(initialCache.custom);
+  const [rawSupport, setRawSupport] = useState<SupportSettings | null>(initialCache.support ?? null);
   const [rawBanners, setRawBanners] = useState<PlayerBannerDoc[]>(initialCache.banners);
   const [rawModes, setRawModes] = useState<PlayerModeDoc[]>(initialCache.modes);
 
@@ -408,10 +422,12 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
   const [modesReady, setModesReady] = useState(!isFirebaseConfigured || hasWarmModes);
 
   const [customSynced, setCustomSynced] = useState(false);
+  const [supportSynced, setSupportSynced] = useState(false);
   const [bannersSynced, setBannersSynced] = useState(false);
   const [modesSynced, setModesSynced] = useState(false);
 
   const customSyncedRef = useRef(false);
+  const supportSyncedRef = useRef(false);
   const bannersSyncedRef = useRef(false);
   const modesSyncedRef = useRef(false);
 
@@ -431,6 +447,9 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
     let cancelled = false;
     void readPlayerConfigIdb().then((idbCache) => {
       if (cancelled || !idbCache) return;
+      if (idbCache.support && !supportSyncedRef.current) {
+        setRawSupport((prev) => prev ?? idbCache.support ?? null);
+      }
       if ((idbCache.custom || idbCache.customKnown) && !customSyncedRef.current) {
         if (idbCache.custom) {
           setRawCustom((prev) => prev ?? idbCache.custom);
@@ -457,9 +476,10 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
 
   // Persist live server-synced Admin config to IndexedDB & localStorage so future reloads never flash defaults
   useEffect(() => {
-    if (!customSynced && !bannersSynced && !modesSynced) return;
+    if (!customSynced && !supportSynced && !bannersSynced && !modesSynced) return;
     writePlayerConfigCache({
       custom: rawCustom,
+      support: rawSupport,
       banners: rawBanners,
       modes: rawModes,
       customKnown: customSynced || hasWarmCustom,
@@ -468,9 +488,11 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
     });
   }, [
     rawCustom,
+    rawSupport,
     rawBanners,
     rawModes,
     customSynced,
+    supportSynced,
     bannersSynced,
     modesSynced,
     hasWarmCustom,
@@ -478,14 +500,14 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
     hasWarmModes,
   ]);
 
-  // Public branding & customization document (works before & after sign-in)
+  // Public branding, customization, and support contact docs (work before & after sign-in)
   useEffect(() => {
     if (!db || !isFirebaseConfigured) {
       setCustomReady(true);
       return;
     }
 
-    const unsub = onSnapshot(
+    const unsubCustom = onSnapshot(
       doc(db, 'app_config', 'player_customization'),
       (snap) => {
         if (snap.exists()) {
@@ -502,7 +524,26 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
       },
     );
 
-    return unsub;
+    const unsubSupport = onSnapshot(
+      doc(db, 'app_config', 'support_settings'),
+      (snap) => {
+        if (snap.exists()) {
+          setRawSupport(snap.data() as SupportSettings);
+        } else {
+          setRawSupport(null);
+        }
+        supportSyncedRef.current = true;
+        setSupportSynced(true);
+      },
+      () => {
+        // Ignore offline/permission errors cleanly
+      },
+    );
+
+    return () => {
+      unsubCustom();
+      unsubSupport();
+    };
   }, []);
 
   // Dynamic banners & modes collections (live for all players before and after login)
@@ -571,10 +612,11 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
     const pick = (val: string | undefined, fallback: string) =>
       typeof val === 'string' && val.trim() ? val.trim() : fallback;
 
+    const rawLogo = pick(rawCustom?.logoUrl, DEFAULT_PLAYER_CUSTOMIZATION.logoUrl);
     return {
       appName: pick(rawCustom?.appName, DEFAULT_PLAYER_CUSTOMIZATION.appName),
       appTagline: pick(rawCustom?.appTagline, DEFAULT_PLAYER_CUSTOMIZATION.appTagline),
-      logoUrl: pick(rawCustom?.logoUrl, DEFAULT_PLAYER_CUSTOMIZATION.logoUrl),
+      logoUrl: rawLogo === '/matrix-logo.png' ? '/matrix-logo-hero.png' : rawLogo,
       announcementEnabled: Boolean(rawCustom?.announcementEnabled),
       announcementText: rawCustom?.announcementText?.trim() || '',
       announcementLink: pick(
@@ -612,6 +654,21 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
     };
   }, [rawCustom]);
 
+  const support = useMemo<ResolvedSupportSettings>(() => {
+    const telegramId =
+      rawSupport?.telegramId?.trim() || rawCustom?.supportTelegram?.trim() || '';
+    const whatsappNumber =
+      rawSupport?.whatsappNumber?.trim() || rawCustom?.supportWhatsapp?.trim() || '';
+    const supportNote =
+      rawSupport?.supportNote?.trim() ||
+      'Facing any issue with matches, room IDs, or wallet? Reach out directly on Telegram or WhatsApp.';
+    return {
+      telegramId,
+      whatsappNumber,
+      supportNote,
+    };
+  }, [rawSupport, rawCustom]);
+
   const value = useMemo<PlayerConfigContextValue>(() => {
     const getMapPosterUrl = (mapName: string): string | null => {
       const custom = customization.mapPosters[mapName]?.trim();
@@ -621,6 +678,7 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
 
     return {
       customization,
+      support,
       hasCustomBanners: rawBanners.length > 0,
       banners: rawBanners,
       hasCustomModes: rawModes.length > 0,
@@ -628,7 +686,7 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
       loading,
       getMapPosterUrl,
     };
-  }, [customization, rawBanners, rawModes, loading]);
+  }, [customization, support, rawBanners, rawModes, loading]);
 
   return (
     <PlayerConfigContext.Provider value={value}>{children}</PlayerConfigContext.Provider>

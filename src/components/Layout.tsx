@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { motion, useAnimate, useReducedMotion } from 'motion/react';
 import {
   Award,
   Bell,
@@ -78,9 +79,57 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [headerAvatarFailed, setHeaderAvatarFailed] = useState(false);
   const isAssistantMobileShell = location.pathname === '/assistant';
 
+  const prefersReducedMotion = useReducedMotion();
+  const [orbScope, animateOrb] = useAnimate<HTMLDivElement>();
+  const prevMobileIndexRef = useRef<number>(-1);
+
   useEffect(() => {
     setHeaderAvatarFailed(false);
   }, [userAvatarSrc]);
+
+  const mobileTabs = [
+    { to: '/leaderboard', label: 'Ranks', icon: Trophy, active: isActive('/leaderboard') },
+    { to: '/wallet', label: 'Wallet', icon: Wallet, active: isActive('/wallet') },
+    { to: '/', label: 'Lobby', icon: Home, active: isActive('/') },
+    { to: '/matches', label: 'Matches', icon: Swords, active: isActive('/matches') },
+    {
+      to: user ? '/profile' : '/auth',
+      label: user ? 'Profile' : 'Sign In',
+      icon: UserCircle2,
+      active: isActive('/profile') || isActive('/auth'),
+    },
+  ];
+  const activeMobileIndex = mobileTabs.findIndex((t) => t.active);
+  const ActiveMobileIcon = activeMobileIndex >= 0 ? mobileTabs[activeMobileIndex].icon : null;
+  const isLobbyActive = activeMobileIndex === 2;
+
+  useEffect(() => {
+    const prev = prevMobileIndexRef.current;
+    prevMobileIndexRef.current = activeMobileIndex;
+
+    if (activeMobileIndex < 0 || !orbScope.current) return;
+
+    const targetScale = activeMobileIndex === 2 ? 1.18 : 1;
+    const targetY = activeMobileIndex === 2 ? -2 : 0;
+
+    if (prev < 0 || prev === activeMobileIndex || prefersReducedMotion) {
+      animateOrb(orbScope.current, { y: targetY, scale: targetScale }, { duration: 0.14 });
+      return;
+    }
+
+    void animateOrb(
+      orbScope.current,
+      {
+        y: [targetY + 3, targetY - 10, targetY],
+        scale: [0.92, targetScale * 1.12, targetScale],
+      },
+      {
+        duration: 0.44,
+        times: [0, 0.42, 1],
+        ease: [0.22, 1, 0.36, 1],
+      },
+    );
+  }, [activeMobileIndex, prefersReducedMotion, animateOrb, orbScope]);
 
   return (
     <div className="min-h-screen bg-[#07080A] text-slate-100 flex flex-col">
@@ -294,7 +343,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         className={`flex-1 w-full max-w-7xl mx-auto ${
           isAssistantMobileShell
             ? 'px-0 pt-0 pb-0 md:px-6 md:py-8'
-            : 'px-3 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+5.25rem)] md:py-8'
+            : 'px-3 sm:px-6 pt-3 pb-[calc(env(safe-area-inset-bottom)+6.25rem)] md:py-8'
         }`}
       >
         {children}
@@ -317,80 +366,85 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </footer>
 
-      {/* Mobile Sleek Bottom Navigation Bar with Safe-Area Clearance */}
+      {/* Mobile Glass Bottom Navigation Bar — #3 Bounce Floating Orb Animation */}
       {!isAssistantMobileShell && (
         <nav
           aria-label="Mobile navigation"
-          className="md:hidden fixed bottom-0 left-0 right-0 z-40 pb-[env(safe-area-inset-bottom)] bg-[#0B0D12]/96 backdrop-blur-md border-t border-[#222938]"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-40 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none"
         >
-          <div className="h-[58px] grid grid-cols-5 items-center px-1">
-            <Link
-              to="/leaderboard"
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive('/leaderboard') ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Trophy className="w-[18px] h-[18px]" aria-hidden="true" />
-              <span className="text-[10px] font-medium leading-none whitespace-nowrap">Ranks</span>
-            </Link>
+          <div className="relative mx-auto max-w-md h-[60px] rounded-[24px] bg-[#0B0D12]/94 backdrop-blur-md border border-[#222938] shadow-[0_10px_28px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.06)] pointer-events-auto">
+            {/* Bouncing Floating Orb Track — persistent GPU layer for silky motion */}
+            {activeMobileIndex >= 0 && ActiveMobileIcon && (
+              <div className="pointer-events-none absolute inset-x-1 -top-[22px] z-20">
+                <motion.div
+                  aria-hidden="true"
+                  initial={false}
+                  animate={{ x: `${activeMobileIndex * 100}%` }}
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0.12 }
+                      : { type: 'spring', stiffness: 360, damping: 27, mass: 0.72 }
+                  }
+                  className="w-1/5 flex justify-center"
+                >
+                  <div
+                    ref={orbScope}
+                    className={`relative w-11 h-11 rounded-full bg-[#11151D] border-2 flex items-center justify-center text-[#C6FF2E] transition-[border-color,box-shadow] duration-200 ${
+                      isLobbyActive
+                        ? 'border-[#C6FF2E] shadow-[0_8px_24px_rgba(198,255,46,0.46),inset_0_1px_2px_rgba(255,255,255,0.18)]'
+                        : 'border-[#C6FF2E]/85 shadow-[0_6px_18px_rgba(198,255,46,0.32),inset_0_1px_2px_rgba(255,255,255,0.14)]'
+                    }`}
+                  >
+                    <motion.span
+                      key={activeMobileIndex}
+                      initial={prefersReducedMotion ? false : { opacity: 0.4, scale: 0.72 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                      className="flex items-center justify-center"
+                    >
+                      <ActiveMobileIcon
+                        className={isLobbyActive ? 'w-[21px] h-[21px]' : 'w-[19px] h-[19px]'}
+                      />
+                    </motion.span>
+                  </div>
+                </motion.div>
+              </div>
+            )}
 
-            <Link
-              to="/wallet"
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive('/wallet') ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Wallet className="w-[18px] h-[18px]" aria-hidden="true" />
-              <span className="text-[10px] font-medium leading-none whitespace-nowrap">Wallet</span>
-            </Link>
+            <div className="h-full grid grid-cols-5 items-center px-1">
+              {mobileTabs.map((tab, idx) => {
+                const Icon = tab.icon;
+                const active = idx === activeMobileIndex;
+                return (
+                  <Link
+                    key={tab.to}
+                    to={tab.to}
+                    data-tap-sound="true"
+                    aria-current={active ? 'page' : undefined}
+                    className={`relative min-h-[46px] flex flex-col items-center justify-end pb-2 transition-colors ${
+                      active ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`h-5 flex items-center justify-center transition-all duration-200 ${
+                        active ? 'opacity-0 scale-50 -translate-y-2' : 'opacity-100 scale-100 translate-y-0'
+                      }`}
+                    >
+                      <Icon className="w-[18px] h-[18px]" />
+                    </span>
 
-            {/* Center Sleek Raised Lobby Button */}
-            <Link
-              to="/"
-              aria-label="Home Lobby"
-              className="flex flex-col items-center justify-end pb-1 -mt-3.5"
-            >
-              <span
-                className={`w-10 h-10 rounded-xl flex items-center justify-center ring-[3px] ring-[#07080A] transition-transform active:scale-95 ${
-                  isActive('/')
-                    ? 'bg-[#C6FF2E] text-[#07080A] font-bold shadow-[0_4px_14px_rgba(198,255,46,0.3)]'
-                    : 'bg-[#171C26] border border-[#C6FF2E]/50 text-[#C6FF2E]'
-                }`}
-              >
-                <Home className="w-[18px] h-[18px]" aria-hidden="true" />
-              </span>
-              <span
-                className={`text-[10px] font-semibold leading-none mt-1 whitespace-nowrap ${
-                  isActive('/') ? 'text-[#C6FF2E]' : 'text-slate-300'
-                }`}
-              >
-                Lobby
-              </span>
-            </Link>
-
-            <Link
-              to="/matches"
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive('/matches') ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Swords className="w-[18px] h-[18px]" aria-hidden="true" />
-              <span className="text-[10px] font-medium leading-none whitespace-nowrap">Matches</span>
-            </Link>
-
-            <Link
-              to={user ? '/profile' : '/auth'}
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                isActive('/profile') || isActive('/auth')
-                  ? 'text-[#C6FF2E]'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <UserCircle2 className="w-[18px] h-[18px]" aria-hidden="true" />
-              <span className="text-[10px] font-medium leading-none whitespace-nowrap">
-                {user ? 'Profile' : 'Sign In'}
-              </span>
-            </Link>
+                    <span
+                      className={`text-[10px] leading-none whitespace-nowrap mt-1 transition-colors duration-200 ${
+                        active ? 'font-bold text-[#C6FF2E]' : 'font-medium text-slate-400'
+                      }`}
+                    >
+                      {tab.label}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </nav>
       )}

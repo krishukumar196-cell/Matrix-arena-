@@ -1,8 +1,9 @@
-const CACHE_NAME = 'matrix-arena-shell-v5';
+const CACHE_NAME = 'matrix-arena-shell-v6';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/matrix-logo-hero.png',
   '/matrix-logo.png',
   '/notif-badge.png',
   '/pwa-192x192.png',

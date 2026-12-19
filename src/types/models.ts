@@ -231,6 +231,15 @@ export interface PlayerCustomization {
   allMatchesFolderImageUrl?: string;
   topPlayersTitle?: string;
   mapPosters?: Record<string, string>;
+  supportTelegram?: string;
+  supportWhatsapp?: string;
+  updatedAt?: Timestamp | null;
+}
+
+export interface SupportSettings {
+  telegramId?: string;
+  whatsappNumber?: string;
+  supportNote?: string;
   updatedAt?: Timestamp | null;
 }
 
