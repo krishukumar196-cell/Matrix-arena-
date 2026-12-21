@@ -91,7 +91,7 @@ export function ImageUploader({
                 type="button"
                 onClick={() => onChange(null)}
                 aria-label="Remove screenshot"
-                className="inline-flex items-center gap-1 text-xs font-medium text-rose-400 hover:text-[#D9FF6E] px-2.5 py-2 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1 text-xs font-medium text-rose-400 hover:text-accent-bright px-2.5 py-2 rounded-lg transition-colors"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
                 Remove
@@ -104,11 +104,11 @@ export function ImageUploader({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={compressing}
-          className="w-full min-h-[116px] rounded-xl border border-dashed border-[#2E3646] hover:border-[#C6FF2E]/70 bg-[#0C0E13]/80 hover:bg-[#11141B] transition-colors p-5 flex flex-col items-center justify-center gap-2 text-center"
+          className="w-full min-h-[116px] rounded-xl border border-dashed border-[#2E3646] hover:border-accent/70 bg-[#0C0E13]/80 hover:bg-[#11141B] transition-colors p-5 flex flex-col items-center justify-center gap-2 text-center"
         >
           {compressing ? (
             <>
-              <Loader2 className="w-6 h-6 text-[#C6FF2E] animate-spin" aria-hidden="true" />
+              <Loader2 className="w-6 h-6 text-accent animate-spin" aria-hidden="true" />
               <span className="text-sm font-medium text-slate-200">
                 Compressing screenshot...
               </span>

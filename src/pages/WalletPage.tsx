@@ -89,7 +89,7 @@ function StepProgress({ activeStep }: { activeStep: 'amount' | 'payment' }) {
           className={`w-6 h-6 rounded-full flex items-center justify-center font-mono tabular-nums ${
             isPayment
               ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-              : 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
+              : 'bg-gradient-to-r from-accent to-accent-deep text-on-accent font-bold'
           }`}
         >
           {isPayment ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : '1'}
@@ -103,7 +103,7 @@ function StepProgress({ activeStep }: { activeStep: 'amount' | 'payment' }) {
         <span
           className={`w-6 h-6 rounded-full flex items-center justify-center font-mono tabular-nums ${
             isPayment
-              ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
+              ? 'bg-gradient-to-r from-accent to-accent-deep text-on-accent font-bold'
               : 'bg-[#11141B] text-slate-400 border border-[#2E3646]'
           }`}
         >
@@ -333,7 +333,7 @@ export function WalletPage() {
   if (authLoading) {
     return (
       <div className="max-w-4xl mx-auto py-16 flex justify-center">
-        <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading wallet" />
+        <Loader2 className="w-7 h-7 text-accent animate-spin" aria-label="Loading wallet" />
       </div>
     );
   }
@@ -341,8 +341,8 @@ export function WalletPage() {
   if (!user) {
     return (
       <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
-        <div className="w-12 h-12 mx-auto rounded-xl bg-[#C6FF2E]/10 border border-[#C6FF2E]/30 flex items-center justify-center">
-          <Coins className="w-6 h-6 text-[#C6FF2E]" aria-hidden="true" />
+        <div className="w-12 h-12 mx-auto rounded-xl bg-accent/10 border border-accent/30 flex items-center justify-center">
+          <Coins className="w-6 h-6 text-accent" aria-hidden="true" />
         </div>
         <h1 className="font-display text-3xl font-bold text-white">Wallet &amp; Payouts</h1>
         <p className="text-sm text-slate-400">
@@ -352,7 +352,7 @@ export function WalletPage() {
         <Link
           to="/auth"
           state={{ from: '/wallet' }}
-          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] text-sm font-bold transition-all whitespace-nowrap"
+          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-accent to-accent-deep text-on-accent text-sm font-bold transition-all whitespace-nowrap"
         >
           Sign In to Continue
         </Link>
@@ -377,7 +377,7 @@ export function WalletPage() {
           </button>
           <span className="text-xs font-mono text-slate-400 tabular-nums">
             Available:{' '}
-            <strong className="text-[#C6FF2E]">{formatPoints(availableToWithdraw)} Pts</strong>
+            <strong className="text-accent">{formatPoints(availableToWithdraw)} Pts</strong>
           </span>
         </div>
 
@@ -419,7 +419,7 @@ export function WalletPage() {
                       setWithdrawPointsInput(String(availableToWithdraw));
                       setFormError(null);
                     }}
-                    className="text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors"
+                    className="text-xs font-semibold text-accent hover:text-accent-bright transition-colors"
                   >
                     Withdraw Max ({formatPoints(availableToWithdraw)} Pts)
                   </button>
@@ -618,7 +618,7 @@ export function WalletPage() {
 
           {settingsLoading ? (
             <div className="py-10 flex items-center justify-center gap-3 text-sm text-slate-400">
-              <Loader2 className="w-5 h-5 text-[#C6FF2E] animate-spin" aria-hidden="true" />
+              <Loader2 className="w-5 h-5 text-accent animate-spin" aria-hidden="true" />
               Loading deposit options...
             </div>
           ) : settingsError ? (
@@ -661,7 +661,7 @@ export function WalletPage() {
                 </label>
                 <div className="relative">
                   <IndianRupee
-                    className="w-5 h-5 text-[#C6FF2E] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                    className="w-5 h-5 text-accent absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -678,7 +678,7 @@ export function WalletPage() {
                       setFormError(null);
                     }}
                     placeholder="0"
-                    className="w-full h-16 pl-11 pr-4 rounded-2xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-3xl font-bold font-mono tabular-nums text-white disabled:opacity-50"
+                    className="w-full h-16 pl-11 pr-4 rounded-2xl bg-[#0C0E13] border border-[#2E3646] focus:border-accent focus:outline-none text-3xl font-bold font-mono tabular-nums text-white disabled:opacity-50"
                   />
                 </div>
               </div>
@@ -699,14 +699,14 @@ export function WalletPage() {
                       }}
                       className={`min-h-[64px] px-4 py-3 rounded-xl border text-left transition-colors disabled:opacity-50 ${
                         selected
-                          ? 'bg-[#C6FF2E]/15 border-[#C6FF2E] text-[#07080A] font-bold'
+                          ? 'bg-accent/15 border-accent text-white font-bold'
                           : 'bg-[#0C0E13] border-[#2E3646] text-slate-200 hover:border-[#45516B]'
                       }`}
                     >
                       <span className="block font-mono text-lg font-bold tabular-nums leading-tight">
                         ₹{preset}
                       </span>
-                      <span className="block text-xs font-mono tabular-nums text-[#C6FF2E] mt-0.5">
+                      <span className="block text-xs font-mono tabular-nums text-accent mt-0.5">
                         +{formatPoints(presetPoints)} Pts
                       </span>
                     </button>
@@ -726,7 +726,7 @@ export function WalletPage() {
                   <span className="text-slate-400">Points you get</span>
                   <span
                     data-testid="calculated-points-preview"
-                    className="inline-flex items-center gap-1.5 font-mono tabular-nums font-bold text-[#C6FF2E]"
+                    className="inline-flex items-center gap-1.5 font-mono tabular-nums font-bold text-accent"
                   >
                     <Coins className="w-4 h-4" aria-hidden="true" />
                     {formatPoints(calculatedPoints)} Pts
@@ -747,7 +747,7 @@ export function WalletPage() {
               <button
                 type="submit"
                 disabled={!depositsOpen}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-accent to-accent-deep hover:brightness-110 text-on-accent text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
               >
                 {numericAmount > 0 && Number.isFinite(numericAmount)
                   ? `Proceed to Pay ₹${numericAmount}`
@@ -794,7 +794,7 @@ export function WalletPage() {
             <span className="hidden sm:block h-8 w-px bg-[#222938]" aria-hidden="true" />
             <div>
               <p className="text-xs text-slate-400">Points to Credit</p>
-              <p className="font-mono text-2xl font-bold text-[#C6FF2E] tabular-nums">
+              <p className="font-mono text-2xl font-bold text-accent tabular-nums">
                 +{formatPoints(calculatedPoints)} Pts
               </p>
             </div>
@@ -864,7 +864,7 @@ export function WalletPage() {
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
+                      <Copy className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                       Copy
                     </>
                   )}
@@ -875,7 +875,7 @@ export function WalletPage() {
             {settings.instructions && (
               <div className="rounded-xl bg-[#0C0E13] border border-[#202632] p-3.5 space-y-1.5">
                 <p className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                   Payment Instructions
                 </p>
                 <p className="text-xs text-slate-400 leading-relaxed whitespace-pre-line">
@@ -923,7 +923,7 @@ export function WalletPage() {
                     setFormError(null);
                   }}
                   placeholder="12-digit UTR number"
-                  className="w-full h-12 px-4 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-base font-mono tracking-widest tabular-nums text-white disabled:opacity-50"
+                  className="w-full h-12 px-4 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-accent focus:outline-none text-base font-mono tracking-widest tabular-nums text-white disabled:opacity-50"
                 />
               </div>
 
@@ -940,7 +940,7 @@ export function WalletPage() {
               <button
                 type="submit"
                 disabled={submitting || !depositsOpen}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-accent to-accent-deep hover:brightness-110 text-on-accent text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
               >
                 {submitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
@@ -968,7 +968,7 @@ export function WalletPage() {
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="space-y-1">
-            <p className="text-xs font-mono font-semibold tracking-wider text-[#C6FF2E] uppercase">
+            <p className="text-xs font-mono font-semibold tracking-wider text-accent uppercase">
               Wallet Balance
             </p>
             <h1
@@ -984,7 +984,7 @@ export function WalletPage() {
               type="button"
               onClick={handleOpenAddPoints}
               disabled={settingsLoading || (settings !== null && !settings.isEnabled)}
-              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Points
@@ -1019,7 +1019,7 @@ export function WalletPage() {
           </div>
           <Link
             to="/payouts"
-            className="text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
+            className="text-xs font-semibold text-accent hover:text-accent-bright transition-colors whitespace-nowrap"
           >
             Match Prizes →
           </Link>
@@ -1065,7 +1065,7 @@ export function WalletPage() {
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <ReceiptText className="w-5 h-5 text-[#C6FF2E]" aria-hidden="true" />
+            <ReceiptText className="w-5 h-5 text-accent" aria-hidden="true" />
             <h2 className="font-display text-2xl font-bold text-white">Wallet Activity</h2>
           </div>
 
@@ -1081,7 +1081,7 @@ export function WalletPage() {
               onClick={() => setHistoryTab('topups')}
               className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
                 historyTab === 'topups'
-                  ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
+                  ? 'bg-gradient-to-r from-accent to-accent-deep text-on-accent font-bold'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
@@ -1106,7 +1106,7 @@ export function WalletPage() {
         {historyTab === 'topups' ? (
           topupsLoading ? (
             <div className="py-8 flex justify-center">
-              <Loader2 className="w-5 h-5 text-[#C6FF2E] animate-spin" aria-label="Loading history" />
+              <Loader2 className="w-5 h-5 text-accent animate-spin" aria-label="Loading history" />
             </div>
           ) : topupsError ? (
             <div className="rounded-xl bg-rose-950/40 border border-rose-800/60 px-4 py-3 text-xs text-rose-200">
@@ -1128,7 +1128,7 @@ export function WalletPage() {
                       <span className="font-mono text-base font-bold text-white tabular-nums">
                         ₹{item.amount}
                       </span>
-                      <span className="text-xs font-semibold text-[#C6FF2E] font-mono tabular-nums">
+                      <span className="text-xs font-semibold text-accent font-mono tabular-nums">
                         +{formatPoints(item.points)} Pts
                       </span>
                       <span aria-hidden="true" className="text-slate-600">·</span>

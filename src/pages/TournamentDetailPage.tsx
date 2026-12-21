@@ -244,7 +244,7 @@ export function TournamentDetailPage() {
   if (loading || configLoading) {
     return (
       <div className="py-20 flex justify-center">
-        <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading tournament" />
+        <Loader2 className="w-7 h-7 text-accent animate-spin" aria-label="Loading tournament" />
       </div>
     );
   }
@@ -258,7 +258,7 @@ export function TournamentDetailPage() {
         </p>
         <Link
           to="/"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C6FF2E] text-[#07080A] text-sm font-bold"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-accent text-on-accent text-sm font-bold"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           Back to Lobby
@@ -327,7 +327,7 @@ export function TournamentDetailPage() {
             <span aria-hidden="true">·</span>
             <span>{modeLabel}</span>
             <span aria-hidden="true">·</span>
-            <span className="uppercase text-[#C6FF2E]">{tournament.status}</span>
+            <span className="uppercase text-accent">{tournament.status}</span>
           </div>
 
           <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-wide text-white leading-none">
@@ -347,7 +347,7 @@ export function TournamentDetailPage() {
                 </div>
                 <div>
                   <div className="text-xs text-slate-400">Winning Team Prize</div>
-                  <div className="font-mono tabular-nums text-xl font-bold text-[#C6FF2E]">
+                  <div className="font-mono tabular-nums text-xl font-bold text-accent">
                     {formatPoints(tournament.prizePool)} Pts
                   </div>
                 </div>
@@ -356,7 +356,7 @@ export function TournamentDetailPage() {
               <>
                 <div>
                   <div className="text-xs text-slate-400">Prize Pool</div>
-                  <div className="font-mono tabular-nums text-xl font-bold text-[#C6FF2E]">
+                  <div className="font-mono tabular-nums text-xl font-bold text-accent">
                     {formatInr(tournament.prizePool)}
                   </div>
                 </div>
@@ -397,7 +397,7 @@ export function TournamentDetailPage() {
               <div className="divide-y divide-[#1D222F] text-sm">
                 <div className="py-2.5 flex items-center justify-between">
                   <span className="text-slate-300">Winning Team Prize</span>
-                  <span className="font-mono tabular-nums font-semibold text-[#C6FF2E]">
+                  <span className="font-mono tabular-nums font-semibold text-accent">
                     {formatPoints(tournament.prizePool)} Pts
                   </span>
                 </div>
@@ -423,7 +423,7 @@ export function TournamentDetailPage() {
                   {sortedPrizes.map(([rank, amount]) => (
                     <div key={rank} className="py-2.5 flex items-center justify-between">
                       <span className="text-slate-300">{rank} Place</span>
-                      <span className="font-mono tabular-nums font-semibold text-[#C6FF2E]">
+                      <span className="font-mono tabular-nums font-semibold text-accent">
                         {formatInr(amount)}
                       </span>
                     </div>
@@ -468,7 +468,7 @@ export function TournamentDetailPage() {
             </h2>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-300 pb-3 border-b border-[#1D222F]">
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
+                <Clock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                 Start:{' '}
                 <strong className="font-mono">
                   {new Date(startMs).toLocaleString('en-IN')}
@@ -476,7 +476,7 @@ export function TournamentDetailPage() {
               </span>
               <span>
                 Room Reveal:{' '}
-                <strong className="font-mono text-[#D9FF6E]">
+                <strong className="font-mono text-accent-bright">
                   {new Date(revealMs).toLocaleString('en-IN')}
                 </strong>
               </span>
@@ -491,7 +491,7 @@ export function TournamentDetailPage() {
           <section className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-xl font-bold tracking-wide text-white flex items-center gap-2">
-                <Users className="w-5 h-5 text-[#C6FF2E]" aria-hidden="true" />
+                <Users className="w-5 h-5 text-accent" aria-hidden="true" />
                 Approved Slots ({tournament.filledSlots}/{tournament.maxSlots})
               </h2>
               <span className="text-xs font-mono tabular-nums text-slate-400">
@@ -511,7 +511,7 @@ export function TournamentDetailPage() {
                     className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="font-mono tabular-nums text-xs font-semibold text-[#C6FF2E] w-14 shrink-0">
+                      <span className="font-mono tabular-nums text-xs font-semibold text-accent w-14 shrink-0">
                         Slot #{reg.slotNumber ?? '—'}
                       </span>
                       <span className="text-sm font-semibold text-white">{reg.teamName}</span>
@@ -551,7 +551,7 @@ export function TournamentDetailPage() {
               <Link
                 to="/auth"
                 state={{ from: `/tournaments/${tournament.id}` }}
-                className="w-full min-h-[48px] rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold flex items-center justify-center transition-colors"
+                className="w-full min-h-[48px] rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold flex items-center justify-center transition-colors"
               >
                 Sign In to Register
               </Link>
@@ -596,7 +596,7 @@ export function TournamentDetailPage() {
               </div>
               <Link
                 to="/matches"
-                className="w-full min-h-[46px] rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold flex items-center justify-center transition-colors"
+                className="w-full min-h-[46px] rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold flex items-center justify-center transition-colors"
               >
                 Go to My Matches &amp; Room Credentials
               </Link>
@@ -609,7 +609,7 @@ export function TournamentDetailPage() {
               </p>
               <Link
                 to="/profile"
-                className="w-full min-h-[46px] rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold flex items-center justify-center transition-colors"
+                className="w-full min-h-[46px] rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold flex items-center justify-center transition-colors"
               >
                 Complete Profile
               </Link>
@@ -643,7 +643,7 @@ export function TournamentDetailPage() {
                       <span className="text-slate-300 font-medium">
                         Total Entry ({formatPoints(entryPoints)} × {squadSize})
                       </span>
-                      <span className="font-mono tabular-nums text-base font-bold text-[#C6FF2E]">
+                      <span className="font-mono tabular-nums text-base font-bold text-accent">
                         {formatPoints(totalEntryPoints)} Pts
                       </span>
                     </div>
@@ -653,7 +653,7 @@ export function TournamentDetailPage() {
                 {totalEntryPoints > 0 && (
                   <div className="flex items-center justify-between text-xs pt-2 border-t border-[#242A37]">
                     <span className="text-slate-400 flex items-center gap-1.5">
-                      <Wallet className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
+                      <Wallet className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                       Your Wallet Balance
                     </span>
                     <span
@@ -675,7 +675,7 @@ export function TournamentDetailPage() {
                     </p>
                     <Link
                       to="/wallet"
-                      className="w-full min-h-[38px] rounded-lg bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+                      className="w-full min-h-[38px] rounded-lg bg-accent hover:brightness-110 text-on-accent text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
                     >
                       <Wallet className="w-3.5 h-3.5" aria-hidden="true" />
                       Add Points in Wallet
@@ -698,7 +698,7 @@ export function TournamentDetailPage() {
                     value={teamName}
                     onChange={(e) => setTeamName(e.target.value)}
                     placeholder={squadSize === 1 ? 'Your IGN' : 'e.g. Inferno Esports'}
-                    className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white"
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-accent focus:outline-none text-sm text-white"
                   />
                 </div>
 
@@ -719,7 +719,7 @@ export function TournamentDetailPage() {
                         value={member.ign}
                         onChange={(e) => handleMemberChange(idx, 'ign', e.target.value)}
                         placeholder="IGN"
-                        className="w-full h-10 px-3 rounded-lg bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-xs text-white"
+                        className="w-full h-10 px-3 rounded-lg bg-[#0C0E13] border border-[#2E3646] focus:border-accent focus:outline-none text-xs text-white"
                       />
                     </div>
                     <div className="space-y-1">
@@ -738,7 +738,7 @@ export function TournamentDetailPage() {
                         value={member.uid}
                         onChange={(e) => handleMemberChange(idx, 'uid', e.target.value)}
                         placeholder="1948273645"
-                        className="w-full h-10 px-3 rounded-lg bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-xs font-mono tabular-nums text-white"
+                        className="w-full h-10 px-3 rounded-lg bg-[#0C0E13] border border-[#2E3646] focus:border-accent focus:outline-none text-xs font-mono tabular-nums text-white"
                       />
                     </div>
                   </div>
@@ -757,7 +757,7 @@ export function TournamentDetailPage() {
               <button
                 type="submit"
                 disabled={submitting || hasInsufficientBalance}
-                className="w-full min-h-[48px] rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
+                className="w-full min-h-[48px] rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                 {totalEntryPoints === 0

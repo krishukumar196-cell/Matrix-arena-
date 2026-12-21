@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { isFirebaseConfigured } from './lib/firebase';
 import { installGlobalTapSound } from './lib/soundEffects';
@@ -8,6 +8,7 @@ import { PlayerConfigProvider } from './hooks/usePlayerConfig';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './components/Layout';
 import { OpeningSplashAnimation } from './components/OpeningSplashAnimation';
+import { StayInGameModal } from './components/StayInGameModal';
 import { LobbyPage } from './pages/LobbyPage';
 import { AuthPage } from './pages/AuthPage';
 import { SetupGuidePage } from './pages/SetupGuidePage';
@@ -27,6 +28,17 @@ import { HelpPage } from './pages/HelpPage';
 function AppRoutes() {
   const { user, authReady } = useAuth();
   const [introComplete, setIntroComplete] = useState(false);
+  const [communityPopupOpen, setCommunityPopupOpen] = useState(false);
+  const popupShownRef = useRef(false);
+
+  useEffect(() => {
+    if (!authReady || !user || !introComplete || popupShownRef.current) return;
+    popupShownRef.current = true;
+    const timer = window.setTimeout(() => {
+      setCommunityPopupOpen(true);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [authReady, user, introComplete]);
 
   const mainContent = !authReady ? null : !user ? (
     <Routes>
@@ -86,6 +98,10 @@ function AppRoutes() {
           onComplete={() => setIntroComplete(true)}
         />
       )}
+      <StayInGameModal
+        open={communityPopupOpen}
+        onClose={() => setCommunityPopupOpen(false)}
+      />
     </>
   );
 }

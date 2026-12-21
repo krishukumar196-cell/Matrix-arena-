@@ -24,14 +24,14 @@ export function HelpPage() {
           to="/profile"
           className="inline-flex items-center gap-2 min-h-[42px] px-3.5 rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] text-xs font-semibold text-slate-200 transition-colors"
         >
-          <ArrowLeft className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
+          <ArrowLeft className="w-4 h-4 text-accent" aria-hidden="true" />
           Back to Profile
         </Link>
       </div>
 
       <section className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="flex items-start gap-3.5 border-b border-[#1D2330] pb-4">
-          <div className="w-11 h-11 rounded-xl bg-[#C6FF2E]/12 border border-[#C6FF2E]/35 flex items-center justify-center text-[#C6FF2E] shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-accent/12 border border-accent/35 flex items-center justify-center text-accent shrink-0">
             <Headphones className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -120,7 +120,7 @@ export function HelpPage() {
           <Link
             to="/assistant"
             state={{ from: '/help' }}
-            className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl bg-[#171C26] hover:bg-[#212836] border border-[#2E3646] text-[#C6FF2E] text-xs font-bold whitespace-nowrap transition-colors"
+            className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl bg-[#171C26] hover:bg-[#212836] border border-[#2E3646] text-accent text-xs font-bold whitespace-nowrap transition-colors"
           >
             <Bot className="w-4 h-4" aria-hidden="true" />
             Ask Matrix Assistant

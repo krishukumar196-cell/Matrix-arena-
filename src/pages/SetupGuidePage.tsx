@@ -42,7 +42,7 @@ export function SetupGuidePage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-6">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-[#9BE814] font-display text-xl font-bold tracking-wide">
+            <div className="flex items-center gap-2 text-accent-deep font-display text-xl font-bold tracking-wide">
               <Flame className="w-5 h-5" aria-hidden="true" />
               <span>MATRIX ARENA</span>
             </div>
@@ -57,7 +57,7 @@ export function SetupGuidePage() {
           {isFirebaseConfigured && (
             <Link
               to="/"
-              className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#9BE814] hover:bg-[#e55214] text-[#07080A] text-sm font-bold whitespace-nowrap shrink-0 transition-colors"
+              className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-accent-deep hover:bg-[#e55214] text-on-accent text-sm font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               Back to Lobby
             </Link>
@@ -95,7 +95,7 @@ export function SetupGuidePage() {
         <section className="bg-[#11141B] border border-slate-800 rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <Terminal className="w-5 h-5 text-[#9BE814] shrink-0" aria-hidden="true" />
+              <Terminal className="w-5 h-5 text-accent-deep shrink-0" aria-hidden="true" />
               <h2 className="font-display text-2xl font-bold tracking-wide text-white">
                 01. Paste Firebase Web Config into .env
               </h2>

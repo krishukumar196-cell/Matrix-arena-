@@ -190,14 +190,14 @@ function RoomCredentialsBox({
     return (
       <div className="rounded-2xl bg-[#0C0E13] border border-[#2E3646] p-4 space-y-3">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#C6FF2E]">
+          <div className="flex items-center gap-2 text-xs font-semibold text-accent">
             <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Room ID &amp; Password Not Released Yet</span>
           </div>
           <CountdownTimer
             targetMs={revealMs}
             pastLabel="Unlocking..."
-            className="text-base font-bold text-[#C6FF2E]"
+            className="text-base font-bold text-accent"
             onReachZero={() => setRevealUnlocked(true)}
           />
         </div>
@@ -314,7 +314,7 @@ function RoomCredentialsBox({
       <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#1E232E] text-xs">
         <span className="text-slate-400">
           Match Start:{' '}
-          <CountdownTimer targetMs={startMs} pastLabel="Live / Started" className="text-[#D9FF6E] font-semibold" />
+          <CountdownTimer targetMs={startMs} pastLabel="Live / Started" className="text-accent-bright font-semibold" />
         </span>
         <button
           type="button"
@@ -322,7 +322,7 @@ function RoomCredentialsBox({
           disabled={checkingRoom}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F2532] hover:bg-[#2E384B] text-xs font-semibold text-white disabled:opacity-50 transition-colors"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-[#C6FF2E] ${checkingRoom ? 'animate-spin' : ''}`} aria-hidden="true" />
+          <RefreshCw className={`w-3.5 h-3.5 text-accent ${checkingRoom ? 'animate-spin' : ''}`} aria-hidden="true" />
           Check Again
         </button>
       </div>
@@ -530,7 +530,7 @@ export function MyMatchesPage() {
   if (!user && authReady) {
     return (
       <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
-        <Swords className="w-10 h-10 text-[#C6FF2E] mx-auto" aria-hidden="true" />
+        <Swords className="w-10 h-10 text-accent mx-auto" aria-hidden="true" />
         <h1 className="font-display text-3xl font-bold text-white">Your Booked Matches</h1>
         <p className="text-sm text-slate-400">
           Sign in to view all your booked matches, live Room ID &amp; Password, and submit match
@@ -539,7 +539,7 @@ export function MyMatchesPage() {
         <Link
           to="/auth"
           state={{ from: '/matches' }}
-          className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors"
+          className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold transition-colors"
         >
           Sign In
         </Link>
@@ -575,12 +575,12 @@ export function MyMatchesPage() {
               aria-selected={active}
               onClick={() => setActiveTab(tab.value)}
               className={`relative min-h-[44px] py-2.5 text-xs font-bold tracking-wider transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                active ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
+                active ? 'text-accent' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
               <span>{tab.label}</span>
               <span className="font-mono tabular-nums text-[11px] opacity-80">({count})</span>
-              {active && <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#C6FF2E]" />}
+              {active && <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-accent" />}
             </button>
           );
         })}
@@ -588,7 +588,7 @@ export function MyMatchesPage() {
 
       {loading ? (
         <div className="py-16 flex justify-center">
-          <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading matches" />
+          <Loader2 className="w-7 h-7 text-accent animate-spin" aria-label="Loading matches" />
         </div>
       ) : visibleRegistrations.length === 0 ? (
         <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-8 text-center space-y-3">
@@ -598,7 +598,7 @@ export function MyMatchesPage() {
           </p>
           <Link
             to="/"
-            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold transition-colors"
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-accent hover:brightness-110 text-on-accent text-xs font-bold transition-colors"
           >
             Browse Open Matches
           </Link>
@@ -649,7 +649,7 @@ export function MyMatchesPage() {
                 key={reg.id}
                 type="button"
                 onClick={() => setSelectedRegId(reg.id)}
-                className="group w-full text-left bg-[#10131A] hover:bg-[#161B25] border border-[#222938] hover:border-[#C6FF2E]/70 rounded-2xl overflow-hidden transition-colors flex flex-col"
+                className="group w-full text-left bg-[#10131A] hover:bg-[#161B25] border border-[#222938] hover:border-accent/70 rounded-2xl overflow-hidden transition-colors flex flex-col"
               >
                 {/* Compact Header Strip */}
                 <div
@@ -685,11 +685,11 @@ export function MyMatchesPage() {
                 <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5 w-full">
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+                      <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-white group-hover:text-accent transition-colors truncate">
                         {tourney ? tourney.title : 'Tournament Match'}
                       </h2>
                       <ChevronRight
-                        className="w-4 h-4 text-slate-400 group-hover:text-[#C6FF2E] shrink-0 transition-transform group-hover:translate-x-0.5"
+                        className="w-4 h-4 text-slate-400 group-hover:text-accent shrink-0 transition-transform group-hover:translate-x-0.5"
                         aria-hidden="true"
                       />
                     </div>
@@ -718,12 +718,12 @@ export function MyMatchesPage() {
                             </>
                           ) : (
                             <>
-                              <Lock className="w-3.5 h-3.5 text-[#C6FF2E] shrink-0" aria-hidden="true" />
+                              <Lock className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
                               <span className="truncate">Room unlocks in</span>
                             </>
                           )}
                         </div>
-                        <div className="font-mono tabular-nums font-semibold text-[#C6FF2E] shrink-0">
+                        <div className="font-mono tabular-nums font-semibold text-accent shrink-0">
                           {isDone ? (
                             myResult ? (
                               <span className="text-emerald-400 capitalize">
@@ -733,7 +733,7 @@ export function MyMatchesPage() {
                               <span className="text-slate-400">Tap for Result</span>
                             )
                           ) : roomReadyByTime ? (
-                            <CountdownTimer targetMs={startMs} pastLabel="Live Now" className="text-[#D9FF6E]" />
+                            <CountdownTimer targetMs={startMs} pastLabel="Live Now" className="text-accent-bright" />
                           ) : (
                             <CountdownTimer targetMs={revealMs} pastLabel="Unlocking" />
                           )}
@@ -803,7 +803,7 @@ export function MyMatchesPage() {
                   {selectedTournament && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="capitalize font-semibold text-[#C6FF2E]">
+                      <span className="capitalize font-semibold text-accent">
                         {selectedTournament.status}
                       </span>
                     </>
@@ -834,7 +834,7 @@ export function MyMatchesPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div className="rounded-xl bg-[#0C0E13] border border-[#1E232E] p-3.5">
                     <div className="text-[11px] text-slate-400 flex items-center gap-1">
-                      <CalendarClock className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
+                      <CalendarClock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                       Match Time
                     </div>
                     <div className="text-xs font-mono font-semibold text-white mt-1">
@@ -845,7 +845,7 @@ export function MyMatchesPage() {
                         minute: '2-digit',
                       })}
                     </div>
-                    <div className="text-[11px] text-[#D9FF6E] mt-0.5">
+                    <div className="text-[11px] text-accent-bright mt-0.5">
                       <CountdownTimer
                         targetMs={getTournamentTiming(selectedTournament).startMs}
                         pastLabel="Started / Live"
@@ -855,12 +855,12 @@ export function MyMatchesPage() {
 
                   <div className="rounded-xl bg-[#0C0E13] border border-[#1E232E] p-3.5">
                     <div className="text-[11px] text-slate-400 flex items-center gap-1">
-                      <Trophy className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
+                      <Trophy className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                       {isCsOrLoneWolfMode(selectedTournament.mode, selectedTournament.rules)
                         ? 'Winning Team Prize'
                         : 'Prize Pool'}
                     </div>
-                    <div className="text-sm font-mono font-bold text-[#C6FF2E] mt-1">
+                    <div className="text-sm font-mono font-bold text-accent mt-1">
                       {isCsOrLoneWolfMode(selectedTournament.mode, selectedTournament.rules)
                         ? `${formatPoints(selectedTournament.prizePool)} Pts`
                         : formatInr(selectedTournament.prizePool)}
@@ -892,7 +892,7 @@ export function MyMatchesPage() {
               <section className="rounded-2xl bg-[#0C0E13] border border-[#1E232E] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                    <Users className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
+                    <Users className="w-4 h-4 text-accent" aria-hidden="true" />
                     <span>Team: {selectedRegistration.teamName}</span>
                   </div>
                   <span className="text-[11px] font-mono text-emerald-400 capitalize">
@@ -969,7 +969,7 @@ export function MyMatchesPage() {
                             setResultProof(null);
                             setSubmitError(null);
                           }}
-                          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-xs font-semibold text-[#07080A] font-bold whitespace-nowrap shrink-0 transition-all"
+                          className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl bg-accent hover:brightness-110 text-xs font-semibold text-on-accent font-bold whitespace-nowrap shrink-0 transition-all"
                         >
                           <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                           {selectedResult ? 'Resubmit Result' : 'Submit Match Result'}
@@ -1037,7 +1037,7 @@ export function MyMatchesPage() {
                     required
                     value={rankPosition}
                     onChange={(e) => setRankPosition(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white"
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-accent focus:outline-none text-sm font-mono tabular-nums text-white"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1055,7 +1055,7 @@ export function MyMatchesPage() {
                     required
                     value={kills}
                     onChange={(e) => setKills(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white"
+                    className="w-full h-11 px-3.5 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-accent focus:outline-none text-sm font-mono tabular-nums text-white"
                   />
                 </div>
               </div>
@@ -1087,7 +1087,7 @@ export function MyMatchesPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold disabled:opacity-60"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                   Submit Proof

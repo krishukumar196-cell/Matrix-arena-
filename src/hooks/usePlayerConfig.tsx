@@ -217,6 +217,12 @@ export interface ResolvedSupportSettings {
   telegramId: string;
   whatsappNumber: string;
   supportNote: string;
+  youtubeUrl: string;
+  instagramUrl: string;
+  telegramChannelUrl: string;
+  whatsappChannelUrl: string;
+  communityTitle: string;
+  communitySubtitle: string;
 }
 
 interface PlayerConfigContextValue {
@@ -662,10 +668,36 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
     const supportNote =
       rawSupport?.supportNote?.trim() ||
       'Facing any issue with matches, room IDs, or wallet? Reach out directly on Telegram or WhatsApp.';
+    const youtubeUrl =
+      rawSupport?.youtubeUrl?.trim() || rawCustom?.youtubeUrl?.trim() || '';
+    const instagramUrl =
+      rawSupport?.instagramUrl?.trim() || rawCustom?.instagramUrl?.trim() || '';
+    const telegramChannelUrl =
+      rawSupport?.telegramChannelUrl?.trim() ||
+      rawCustom?.telegramChannelUrl?.trim() ||
+      telegramId;
+    const whatsappChannelUrl =
+      rawSupport?.whatsappChannelUrl?.trim() ||
+      rawCustom?.whatsappChannelUrl?.trim() ||
+      whatsappNumber;
+    const communityTitle =
+      rawSupport?.communityTitle?.trim() ||
+      rawCustom?.communityTitle?.trim() ||
+      'Join us for updates and new information';
+    const communitySubtitle =
+      rawSupport?.communitySubtitle?.trim() ||
+      rawCustom?.communitySubtitle?.trim() ||
+      'Follow us to get room updates, giveaways and new tournaments first.';
     return {
       telegramId,
       whatsappNumber,
       supportNote,
+      youtubeUrl,
+      instagramUrl,
+      telegramChannelUrl,
+      whatsappChannelUrl,
+      communityTitle,
+      communitySubtitle,
     };
   }, [rawSupport, rawCustom]);
 

@@ -30,12 +30,12 @@ function getDrawerCategoryMeta(category: NotificationCategory) {
     case 'match':
       return {
         icon: Swords,
-        boxClass: 'bg-[#C6FF2E]/10 border-[#C6FF2E]/30 text-[#C6FF2E]',
+        boxClass: 'bg-accent/10 border-accent/30 text-accent',
       };
     case 'wallet':
       return {
         icon: Wallet,
-        boxClass: 'bg-[#C6FF2E]/10 border-[#C6FF2E]/30 text-[#C6FF2E]',
+        boxClass: 'bg-accent/10 border-accent/30 text-accent',
       };
     case 'prize':
       return {
@@ -86,14 +86,14 @@ export function NotificationDrawer({ open, onClose }: NotificationDrawerProps) {
         {/* Drawer Header */}
         <div className="px-4 py-3.5 border-b border-[#1E232E] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 rounded-lg bg-[#C6FF2E]/15 border border-[#C6FF2E]/40 flex items-center justify-center text-[#C6FF2E] shrink-0">
+            <span className="w-8 h-8 rounded-lg bg-accent/15 border border-accent/40 flex items-center justify-center text-accent shrink-0">
               <Bell className="w-4 h-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
               <div className="font-display text-xl font-bold text-white flex items-center gap-2">
                 <span>Notifications</span>
                 {unreadCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-[#C6FF2E] text-[#07080A] text-[10px] font-mono font-bold">
+                  <span className="px-1.5 py-0.5 rounded-md bg-accent text-on-accent text-[10px] font-mono font-bold">
                     {unreadCount}
                   </span>
                 )}
@@ -119,7 +119,7 @@ export function NotificationDrawer({ open, onClose }: NotificationDrawerProps) {
           <Link
             to="/notifications"
             onClick={onClose}
-            className="text-[11px] font-semibold text-slate-300 hover:text-[#C6FF2E]"
+            className="text-[11px] font-semibold text-slate-300 hover:text-accent"
           >
             Open Full Inbox →
           </Link>
@@ -130,7 +130,7 @@ export function NotificationDrawer({ open, onClose }: NotificationDrawerProps) {
               onClick={markAllAsRead}
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-300 hover:text-white"
             >
-              <CheckCheck className="w-3.5 h-3.5 text-[#C6FF2E]" aria-hidden="true" />
+              <CheckCheck className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
               <span>Mark all read</span>
             </button>
           )}
@@ -164,7 +164,7 @@ export function NotificationDrawer({ open, onClose }: NotificationDrawerProps) {
                   }}
                   className={`w-full text-left rounded-xl border p-3.5 flex items-start gap-3 transition-colors ${
                     isUnread
-                      ? 'bg-[#181C25] border-[#C6FF2E]/50 hover:bg-[#1F2532]'
+                      ? 'bg-[#181C25] border-accent/50 hover:bg-[#1F2532]'
                       : 'bg-[#11141B] border-[#242A37] hover:bg-[#181C25]'
                   }`}
                 >

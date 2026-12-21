@@ -1072,7 +1072,7 @@ export function AssistantPage() {
             aria-label={autoSpeak ? 'Mute voice replies' : 'Enable voice replies'}
             className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors ${
               autoSpeak
-                ? 'bg-[#191E28] border-[#C6FF2E]/50 text-[#C6FF2E]'
+                ? 'bg-[#191E28] border-accent/50 text-accent'
                 : 'bg-[#191E28] border-[#31394A] text-slate-400'
             }`}
           >
@@ -1086,7 +1086,7 @@ export function AssistantPage() {
             type="button"
             onClick={handleRefresh}
             aria-label="Refresh personal data"
-            className="w-9 h-9 rounded-full bg-[#191E28] hover:bg-[#232936] border border-[#31394A] flex items-center justify-center text-[#C6FF2E] shrink-0 transition-colors"
+            className="w-9 h-9 rounded-full bg-[#191E28] hover:bg-[#232936] border border-[#31394A] flex items-center justify-center text-accent shrink-0 transition-colors"
           >
             <RefreshCw
               className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`}
@@ -1111,19 +1111,19 @@ export function AssistantPage() {
         <div className="flex items-end gap-2.5">
           <div
             aria-hidden="true"
-            className="w-8 h-8 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] flex items-center justify-center text-[#07080A] font-bold shadow-[0_4px_14px_rgba(198,255,46,0.35)] shrink-0"
+            className="w-8 h-8 rounded-full bg-gradient-to-br from-accent to-accent-deep flex items-center justify-center text-on-accent font-bold shadow-[0_4px_14px_rgba(var(--matrix-accent-rgb),0.35)] shrink-0"
           >
             <Bot className="w-4 h-4" />
           </div>
           <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-[#161B26] border border-[#2B3344] px-4 py-3 text-sm leading-relaxed text-slate-100 shadow-sm">
             {language === 'hi' ? (
               <>
-                Namaste <span className="font-bold text-[#C6FF2E]">{playerName}</span>! Mic par tap
+                Namaste <span className="font-bold text-accent">{playerName}</span>! Mic par tap
                 karke ya likhkar apne wallet, matches, Free Fire tips ya kuch bhi poochiye.
               </>
             ) : (
               <>
-                Hello <span className="font-bold text-[#C6FF2E]">{playerName}</span>! Tap the Mic or
+                Hello <span className="font-bold text-accent">{playerName}</span>! Tap the Mic or
                 type to ask about your wallet, matches, Free Fire tips, or anything else.
               </>
             )}
@@ -1141,7 +1141,7 @@ export function AssistantPage() {
             <Link
               to="/auth"
               state={{ from: '/assistant' }}
-              className="inline-flex items-center justify-center min-h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] text-xs font-bold whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center min-h-[38px] px-4 rounded-xl bg-gradient-to-r from-accent to-accent-deep text-on-accent text-xs font-bold whitespace-nowrap shrink-0"
             >
               Sign In
             </Link>
@@ -1158,9 +1158,9 @@ export function AssistantPage() {
                 type="button"
                 disabled={sending}
                 onClick={() => void sendQuery(prompt.query, false)}
-                className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full bg-[#131722] hover:bg-[#1C2230] border border-[#2B3344] hover:border-[#C6FF2E]/60 text-xs sm:text-[13px] font-medium text-white transition-colors text-left disabled:opacity-50"
+                className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-full bg-[#131722] hover:bg-[#1C2230] border border-[#2B3344] hover:border-accent/60 text-xs sm:text-[13px] font-medium text-white transition-colors text-left disabled:opacity-50"
               >
-                <Icon className="w-3.5 h-3.5 text-[#C6FF2E] shrink-0" aria-hidden="true" />
+                <Icon className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
                 <span>{prompt.label}</span>
               </button>
             );
@@ -1171,7 +1171,7 @@ export function AssistantPage() {
         {messages.map((msg) =>
           msg.sender === 'user' ? (
             <div key={msg.id} className="flex justify-end">
-              <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-semibold px-4 py-2.5 text-sm shadow-sm whitespace-pre-line">
+              <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-gradient-to-r from-accent to-accent-deep text-on-accent font-semibold px-4 py-2.5 text-sm shadow-sm whitespace-pre-line">
                 {msg.text}
               </div>
             </div>
@@ -1179,7 +1179,7 @@ export function AssistantPage() {
             <div key={msg.id} className="flex items-end gap-2.5">
               <div
                 aria-hidden="true"
-                className="w-8 h-8 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] flex items-center justify-center text-[#07080A] font-bold shrink-0"
+                className="w-8 h-8 rounded-full bg-gradient-to-br from-accent to-accent-deep flex items-center justify-center text-on-accent font-bold shrink-0"
               >
                 <Bot className="w-4 h-4" />
               </div>
@@ -1189,7 +1189,7 @@ export function AssistantPage() {
                   type="button"
                   onClick={() => speakReply(msg.text)}
                   aria-label="Listen to reply"
-                  className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-[#C6FF2E] transition-colors"
+                  className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-accent transition-colors"
                 >
                   <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{language === 'hi' ? 'Sunein' : 'Listen'}</span>
@@ -1204,7 +1204,7 @@ export function AssistantPage() {
           <div className="flex items-end gap-2.5">
             <div
               aria-hidden="true"
-              className="w-8 h-8 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] flex items-center justify-center text-[#07080A] font-bold shrink-0"
+              className="w-8 h-8 rounded-full bg-gradient-to-br from-accent to-accent-deep flex items-center justify-center text-on-accent font-bold shrink-0"
             >
               <Loader2 className="w-4 h-4 animate-spin" />
             </div>
@@ -1225,12 +1225,12 @@ export function AssistantPage() {
           aria-label="Matrix Voice Listener"
           className="fixed inset-0 z-50 bg-[#07080A]/85 backdrop-blur-md flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-sm rounded-3xl bg-[#0C0F16] border border-[#C6FF2E]/65 shadow-[0_0_48px_rgba(198,255,46,0.18)] p-6 text-center space-y-5">
+          <div className="w-full max-w-sm rounded-3xl bg-[#0C0F16] border border-accent/65 shadow-[0_0_48px_rgba(var(--matrix-accent-rgb),0.18)] p-6 text-center space-y-5">
             <div className="space-y-1.5">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#C6FF2E]/12 border border-[#C6FF2E]/60 shadow-[0_0_24px_rgba(198,255,46,0.3)] mx-auto animate-pulse">
-                <Mic className="w-7 h-7 text-[#C6FF2E]" aria-hidden="true" />
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-accent/12 border border-accent/60 shadow-[0_0_24px_rgba(var(--matrix-accent-rgb),0.3)] mx-auto animate-pulse">
+                <Mic className="w-7 h-7 text-accent" aria-hidden="true" />
               </div>
-              <div className="font-display text-4xl font-bold tracking-[0.24em] text-[#C6FF2E] drop-shadow-[0_0_16px_rgba(198,255,46,0.4)]">
+              <div className="font-display text-4xl font-bold tracking-[0.24em] text-accent drop-shadow-[0_0_16px_rgba(var(--matrix-accent-rgb),0.4)]">
                 MATRIX
               </div>
               <p className="text-xs font-medium text-slate-300">
@@ -1252,17 +1252,17 @@ export function AssistantPage() {
               {barClasses.map((heightCls, idx) => (
                 <span
                   key={idx}
-                  className={`w-2 rounded-full bg-[#C6FF2E] transition-all duration-150 ${heightCls}`}
+                  className={`w-2 rounded-full bg-accent transition-all duration-150 ${heightCls}`}
                 />
               ))}
             </div>
 
             {partialVoiceText ? (
-              <div className="rounded-2xl bg-[#131822] border border-[#C6FF2E]/35 px-4 py-2.5 text-sm font-medium text-white min-h-[44px] flex items-center justify-center">
+              <div className="rounded-2xl bg-[#131822] border border-accent/35 px-4 py-2.5 text-sm font-medium text-white min-h-[44px] flex items-center justify-center">
                 {partialVoiceText}
               </div>
             ) : voiceMode === 'recording' ? (
-              <div className="text-xs font-mono tabular-nums text-[#C6FF2E]">
+              <div className="text-xs font-mono tabular-nums text-accent">
                 0:{String(recordingSec).padStart(2, '0')}
               </div>
             ) : null}
@@ -1279,7 +1279,7 @@ export function AssistantPage() {
               <button
                 type="button"
                 onClick={stopAndSendRecording}
-                className="flex-1 min-h-[44px] px-4 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all"
+                className="flex-1 min-h-[44px] px-4 rounded-xl bg-accent hover:brightness-110 text-on-accent text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all"
               >
                 <Send className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{language === 'hi' ? 'Bhejein' : 'Send'}</span>
@@ -1295,7 +1295,7 @@ export function AssistantPage() {
           <p
             role="status"
             className={`text-[11px] px-2 font-medium ${
-              isListening ? 'text-emerald-300' : 'text-[#D9FF6E]'
+              isListening ? 'text-emerald-300' : 'text-accent-bright'
             }`}
           >
             {voiceNotice}
@@ -1321,10 +1321,10 @@ export function AssistantPage() {
             aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
             className={`w-11 h-11 rounded-full border flex items-center justify-center shrink-0 transition-colors disabled:opacity-50 ${
               isListening
-                ? 'bg-[#C6FF2E] border-[#C6FF2E] text-[#07080A] animate-pulse'
+                ? 'bg-accent border-accent text-on-accent animate-pulse'
                 : voiceMode === 'requesting' || voiceMode === 'processing'
-                  ? 'bg-[#C6FF2E]/20 border-[#C6FF2E] text-[#C6FF2E]'
-                  : 'bg-[#191E28] hover:bg-[#222835] border-[#343D50] text-[#C6FF2E]'
+                  ? 'bg-accent/20 border-accent text-accent'
+                  : 'bg-[#191E28] hover:bg-[#222835] border-[#343D50] text-accent'
             }`}
           >
             {voiceMode === 'requesting' || voiceMode === 'processing' ? (
@@ -1343,14 +1343,14 @@ export function AssistantPage() {
             disabled={sending}
             placeholder={language === 'hi' ? 'Boliye ya likhiye...' : 'Speak or type...'}
             aria-label="Ask Matrix Arena Assistant"
-            className="flex-1 min-w-0 h-11 px-4 rounded-full bg-[#131722] border border-[#31394A] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-400"
+            className="flex-1 min-w-0 h-11 px-4 rounded-full bg-[#131722] border border-[#31394A] focus:border-accent focus:outline-none text-sm text-white placeholder:text-slate-400"
           />
 
           <button
             type="submit"
             disabled={sending || !inputText.trim()}
             aria-label="Send message"
-            className="w-11 h-11 rounded-full bg-gradient-to-br from-[#C6FF2E] to-[#9BE814] hover:brightness-110 disabled:opacity-45 text-[#07080A] font-bold flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(198,255,46,0.35)] transition-all active:scale-95"
+            className="w-11 h-11 rounded-full bg-gradient-to-br from-accent to-accent-deep hover:brightness-110 disabled:opacity-45 text-on-accent font-bold flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(var(--matrix-accent-rgb),0.35)] transition-all active:scale-95"
           >
             <ChevronRight className="w-5 h-5 stroke-[2.5]" aria-hidden="true" />
           </button>

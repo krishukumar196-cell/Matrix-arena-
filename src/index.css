@@ -1,9 +1,25 @@
 @import "tailwindcss";
 
-@theme {
+:root {
+  --matrix-accent: #C6FF2E;
+  --matrix-accent-bright: #D9FF6E;
+  --matrix-accent-deep: #9BE814;
+  --matrix-accent-rgb: 198, 255, 46;
+  --matrix-on-accent: #07080A;
+  --matrix-preview-accent: #C6FF2E;
+  --matrix-preview-deep: #9BE814;
+  --matrix-preview-rgb: 198, 255, 46;
+  --matrix-preview-on-accent: #07080A;
+}
+
+@theme inline {
   --font-display: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-accent: var(--matrix-accent);
+  --color-accent-bright: var(--matrix-accent-bright);
+  --color-accent-deep: var(--matrix-accent-deep);
+  --color-on-accent: var(--matrix-on-accent);
 }
 
 @layer base {
@@ -25,7 +41,7 @@
   body {
     background-color: #07080A;
     background-image:
-      radial-gradient(ellipse 80% 45% at 50% -12%, rgba(198, 255, 46, 0.065), transparent 65%),
+      radial-gradient(ellipse 80% 45% at 50% -12%, rgba(var(--matrix-accent-rgb), 0.07), transparent 65%),
       linear-gradient(180deg, rgba(16, 19, 26, 0.45) 0%, rgba(7, 8, 10, 0) 320px);
     background-attachment: fixed;
     color: #F8FAFC;
@@ -40,8 +56,8 @@
   }
 
   ::selection {
-    background-color: #C6FF2E;
-    color: #07080A;
+    background-color: var(--matrix-accent);
+    color: var(--matrix-on-accent);
   }
 
   a:focus-visible,
@@ -49,12 +65,20 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #C6FF2E;
+    outline: 2px solid var(--matrix-accent);
     outline-offset: 2px;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  .no-native-callout {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    touch-action: none;
   }
 }
 

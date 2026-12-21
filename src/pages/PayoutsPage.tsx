@@ -82,7 +82,7 @@ export function PayoutsPage() {
   if (!user && authReady) {
     return (
       <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
-        <Wallet className="w-10 h-10 text-[#C6FF2E] mx-auto" aria-hidden="true" />
+        <Wallet className="w-10 h-10 text-accent mx-auto" aria-hidden="true" />
         <h1 className="font-display text-3xl font-bold text-white">My Winnings &amp; Payouts</h1>
         <p className="text-sm text-slate-400">
           Sign in to track verified tournament prizes and UPI payout references.
@@ -90,7 +90,7 @@ export function PayoutsPage() {
         <Link
           to="/auth"
           state={{ from: '/payouts' }}
-          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors whitespace-nowrap"
+          className="inline-flex items-center justify-center min-h-[44px] px-5 py-2.5 rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold transition-colors whitespace-nowrap"
         >
           Sign In
         </Link>
@@ -108,7 +108,7 @@ export function PayoutsPage() {
           <p className="text-xs text-slate-400 mt-0.5 truncate">
             UPI: <span className="font-mono text-slate-200">{profile?.payoutUpi || 'Not set'}</span>{' '}
             ·{' '}
-            <Link to="/profile" className="text-[#C6FF2E] hover:underline">
+            <Link to="/profile" className="text-accent hover:underline">
               Edit
             </Link>
           </p>
@@ -127,7 +127,7 @@ export function PayoutsPage() {
           <div className="text-xs font-mono uppercase tracking-wider text-slate-400">
             Total Verified Winnings
           </div>
-          <div className="font-mono tabular-nums text-2xl font-bold text-[#C6FF2E] mt-1">
+          <div className="font-mono tabular-nums text-2xl font-bold text-accent mt-1">
             {formatInr(totals.earned)}
           </div>
         </div>
@@ -152,7 +152,7 @@ export function PayoutsPage() {
       {/* Payout Ledger */}
       {loading ? (
         <div className="py-16 flex justify-center">
-          <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading payouts" />
+          <Loader2 className="w-7 h-7 text-accent animate-spin" aria-label="Loading payouts" />
         </div>
       ) : results.length === 0 ? (
         <div className="rounded-2xl bg-[#10131A] border border-[#222938] p-8 text-center space-y-2">
@@ -184,7 +184,7 @@ export function PayoutsPage() {
                 </div>
 
                 <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0">
-                  <div className="font-mono tabular-nums text-lg font-bold text-[#C6FF2E]">
+                  <div className="font-mono tabular-nums text-lg font-bold text-accent">
                     {formatInr(item.prizeWon)}
                   </div>
                   <div

@@ -205,15 +205,15 @@ export function LobbyPage() {
       {customization.announcementEnabled && customization.announcementText && (
         <Link
           to={announcementSafeLink}
-          className="flex items-center justify-between gap-3 rounded-xl bg-[#C6FF2E]/12 border border-[#C6FF2E]/45 hover:border-[#C6FF2E] px-4 py-2.5 transition-colors"
+          className="flex items-center justify-between gap-3 rounded-xl bg-accent/12 border border-accent/45 hover:border-accent px-4 py-2.5 transition-colors"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <Megaphone className="w-4 h-4 text-[#C6FF2E] shrink-0" aria-hidden="true" />
+            <Megaphone className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
             <span className="text-xs sm:text-sm font-medium text-white truncate">
               {customization.announcementText}
             </span>
           </div>
-          <ChevronRight className="w-4 h-4 text-[#C6FF2E] shrink-0" aria-hidden="true" />
+          <ChevronRight className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
         </Link>
       )}
 
@@ -263,7 +263,7 @@ export function LobbyPage() {
                 <div className="relative z-10 h-full p-4 sm:p-7 flex flex-col justify-end">
                   <div className="flex items-end justify-between gap-4">
                     <div className="min-w-0">
-                      <div className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#C6FF2E]">
+                      <div className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-accent">
                         {slide.kicker}
                       </div>
                       {idx === 0 ? (
@@ -280,7 +280,7 @@ export function LobbyPage() {
                       </p>
                     </div>
 
-                    <span className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#C6FF2E] text-[#07080A] text-xs font-bold tracking-wide shrink-0 group-hover:brightness-110 transition-all">
+                    <span className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-accent text-on-accent text-xs font-bold tracking-wide shrink-0 group-hover:brightness-110 transition-all">
                       <span>{slide.cta}</span>
                       <ChevronRight className="w-4 h-4" aria-hidden="true" />
                     </span>
@@ -319,7 +319,7 @@ export function LobbyPage() {
                 aria-label={slide.title}
                 onClick={() => setBannerIndex(idx)}
                 className={`h-1.5 rounded-sm transition-all ${
-                  idx === safeBannerIdx ? 'w-7 bg-[#C6FF2E]' : 'w-2 bg-[#2B3344] hover:bg-[#414D66]'
+                  idx === safeBannerIdx ? 'w-7 bg-accent' : 'w-2 bg-[#2B3344] hover:bg-[#414D66]'
                 }`}
               />
             ))}
@@ -332,12 +332,12 @@ export function LobbyPage() {
       <section aria-label="Match divisions" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white flex items-center gap-2">
-            <Flame className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
+            <Flame className="w-4 h-4 text-accent" aria-hidden="true" />
             <span>{customization.divisionsTitle}</span>
           </h2>
           <Link
             to="/browse/all"
-            className="inline-flex items-center min-h-[36px] text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
+            className="inline-flex items-center min-h-[36px] text-xs font-semibold text-accent hover:text-accent-bright transition-colors whitespace-nowrap"
           >
             All Lobbies →
           </Link>
@@ -352,7 +352,7 @@ export function LobbyPage() {
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <Link
             to="/browse/paid"
-            className="group relative h-52 sm:h-60 rounded-2xl overflow-hidden border border-[#222938] hover:border-[#C6FF2E] transition-colors bg-[#10131A]"
+            className="group relative h-52 sm:h-60 rounded-2xl overflow-hidden border border-[#222938] hover:border-accent transition-colors bg-[#10131A]"
           >
             <img
               src={customization.paidCardImageUrl}
@@ -371,7 +371,7 @@ export function LobbyPage() {
                     {customization.paidCardTitle}
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1 min-h-[28px] sm:min-h-[36px] px-2 sm:px-3.5 rounded-lg bg-[#C6FF2E] text-[#07080A] text-[10px] sm:text-[11px] font-bold tracking-wide shrink-0">
+                <span className="inline-flex items-center gap-1 min-h-[28px] sm:min-h-[36px] px-2 sm:px-3.5 rounded-lg bg-accent text-on-accent text-[10px] sm:text-[11px] font-bold tracking-wide shrink-0">
                   <Play className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
                   PLAY
                 </span>
@@ -381,7 +381,7 @@ export function LobbyPage() {
 
           <Link
             to="/browse/free"
-            className="group relative h-52 sm:h-60 rounded-2xl overflow-hidden border border-[#222938] hover:border-[#C6FF2E] transition-colors bg-[#10131A]"
+            className="group relative h-52 sm:h-60 rounded-2xl overflow-hidden border border-[#222938] hover:border-accent transition-colors bg-[#10131A]"
           >
             <img
               src={customization.freeCardImageUrl}
@@ -391,7 +391,7 @@ export function LobbyPage() {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/40 to-[#07080A]/10" />
             <div className="relative z-10 h-full p-3 sm:p-5 flex flex-col justify-between">
-              <div className="text-[10px] sm:text-[11px] font-mono tabular-nums font-semibold text-[#D9FF6E] drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+              <div className="text-[10px] sm:text-[11px] font-mono tabular-nums font-semibold text-accent-bright drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
                 {counts.free} {counts.free === 1 ? 'MATCH' : 'MATCHES'}
               </div>
               <div className="flex items-end justify-between gap-2">
@@ -400,7 +400,7 @@ export function LobbyPage() {
                     {customization.freeCardTitle}
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1 min-h-[28px] sm:min-h-[36px] px-2 sm:px-3.5 rounded-lg bg-[#C6FF2E] text-[#07080A] text-[10px] sm:text-[11px] font-bold tracking-wide shrink-0">
+                <span className="inline-flex items-center gap-1 min-h-[28px] sm:min-h-[36px] px-2 sm:px-3.5 rounded-lg bg-accent text-on-accent text-[10px] sm:text-[11px] font-bold tracking-wide shrink-0">
                   <Play className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
                   PLAY
                 </span>
@@ -419,7 +419,7 @@ export function LobbyPage() {
           </h2>
           <Link
             to="/browse/all"
-            className="inline-flex items-center min-h-[34px] text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
+            className="inline-flex items-center min-h-[34px] text-xs font-semibold text-accent hover:text-accent-bright transition-colors whitespace-nowrap"
           >
             All Folders →
           </Link>
@@ -440,7 +440,7 @@ export function LobbyPage() {
             <Link
               key={item.id}
               to={`/browse/all/${item.routeParam}`}
-              className="group flex flex-col rounded-xl bg-[#10131A] hover:bg-[#161B25] border border-[#222938] hover:border-[#C6FF2E]/70 overflow-hidden transition-colors"
+              className="group flex flex-col rounded-xl bg-[#10131A] hover:bg-[#161B25] border border-[#222938] hover:border-accent/70 overflow-hidden transition-colors"
             >
               <div className="relative aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden bg-[#0A0C10]">
                 <img
@@ -452,12 +452,12 @@ export function LobbyPage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-[#10131A] via-transparent to-transparent" />
               </div>
               <div className="px-2.5 py-2 flex items-center justify-between gap-2">
-                <span className="font-display text-sm sm:text-base font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+                <span className="font-display text-sm sm:text-base font-bold tracking-wide text-white group-hover:text-accent transition-colors truncate">
                   {item.title}
                 </span>
                 <span
                   className={`font-mono tabular-nums text-[11px] font-bold shrink-0 ${
-                    item.count > 0 ? 'text-[#C6FF2E]' : 'text-slate-500'
+                    item.count > 0 ? 'text-accent' : 'text-slate-500'
                   }`}
                 >
                   {item.count}
@@ -473,12 +473,12 @@ export function LobbyPage() {
       <section aria-label="Top players ranking" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-xl sm:text-2xl font-bold tracking-wide text-white flex items-center gap-2">
-            <Crown className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
+            <Crown className="w-4 h-4 text-accent" aria-hidden="true" />
             <span>{customization.topPlayersTitle}</span>
           </h2>
           <Link
             to="/leaderboard"
-            className="inline-flex items-center min-h-[36px] text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors whitespace-nowrap"
+            className="inline-flex items-center min-h-[36px] text-xs font-semibold text-accent hover:text-accent-bright transition-colors whitespace-nowrap"
           >
             Full Standings →
           </Link>
@@ -493,7 +493,7 @@ export function LobbyPage() {
               <Trophy className="w-5 h-5 text-slate-500" aria-hidden="true" />
               <span className="text-xs text-slate-400">No verified match points yet</span>
             </div>
-            <span className="text-xs font-semibold text-[#C6FF2E]">Standings →</span>
+            <span className="text-xs font-semibold text-accent">Standings →</span>
           </Link>
         ) : (
           <div className="bg-[#10131A] border border-[#222938] rounded-2xl overflow-hidden">
@@ -511,13 +511,13 @@ export function LobbyPage() {
                     key={entry.key}
                     to="/leaderboard"
                     className={`px-4 py-3 grid grid-cols-12 items-center gap-2 hover:bg-[#161B25] transition-colors ${
-                      isMe ? 'bg-[#C6FF2E]/[0.07]' : ''
+                      isMe ? 'bg-accent/[0.07]' : ''
                     }`}
                   >
                     <div
                       className={`col-span-2 sm:col-span-1 font-mono tabular-nums text-xs font-bold ${
                         rank === 1
-                          ? 'text-[#C6FF2E]'
+                          ? 'text-accent'
                           : rank === 2
                             ? 'text-slate-200'
                             : rank === 3
@@ -531,7 +531,7 @@ export function LobbyPage() {
                       <div className="text-sm font-semibold text-white truncate flex items-center gap-1.5">
                         <span className="truncate">{entry.ffIgn}</span>
                         {isMe && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#C6FF2E] text-[#07080A] shrink-0">
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-accent text-on-accent shrink-0">
                             YOU
                           </span>
                         )}
@@ -540,7 +540,7 @@ export function LobbyPage() {
                         {entry.totalKills} Kills · {entry.matchesPlayed} Matches
                       </div>
                     </div>
-                    <div className="col-span-4 sm:col-span-3 text-right font-mono tabular-nums text-sm font-bold text-[#C6FF2E]">
+                    <div className="col-span-4 sm:col-span-3 text-right font-mono tabular-nums text-sm font-bold text-accent">
                       {formatPoints(entry.earnedPoints)} Pts
                     </div>
                   </Link>

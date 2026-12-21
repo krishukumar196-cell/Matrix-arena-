@@ -91,22 +91,22 @@ export function TermsPage() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/profile"
-          className="inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-xl bg-[#000000] border border-[#C6FF2E]/35 hover:border-[#C6FF2E] text-sm font-semibold text-[#C6FF2E] transition-colors"
+          className="inline-flex items-center gap-2 min-h-[44px] px-3.5 rounded-xl bg-[#000000] border border-accent/35 hover:border-accent text-sm font-semibold text-accent transition-colors"
         >
           <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           Back to Profile
         </Link>
       </div>
 
-      <article className="bg-[#000000] border border-[#C6FF2E]/35 rounded-2xl p-5 sm:p-7 space-y-6 shadow-[0_0_28px_rgba(198,255,46,0.08)]">
-        <header className="space-y-2 pb-4 border-b border-[#C6FF2E]/25">
-          <div className="flex items-center gap-2.5 text-[#C6FF2E]">
+      <article className="bg-[#000000] border border-accent/35 rounded-2xl p-5 sm:p-7 space-y-6 shadow-[0_0_28px_rgba(var(--matrix-accent-rgb),0.08)]">
+        <header className="space-y-2 pb-4 border-b border-accent/25">
+          <div className="flex items-center gap-2.5 text-accent">
             <ScrollText className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-wide text-[#C6FF2E] uppercase">
+            <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-wide text-accent uppercase">
               MATRIX ARENA – TERMS &amp; CONDITIONS
             </h1>
           </div>
-          <p className="text-xs sm:text-sm font-semibold text-[#C6FF2E]/85">
+          <p className="text-xs sm:text-sm font-semibold text-accent/85">
             Official Tournament Rules &amp; Fair Play Policy
           </p>
         </header>
@@ -115,21 +115,21 @@ export function TermsPage() {
           {TERMS_SECTIONS.map((section) => (
             <section
               key={section.heading}
-              className="space-y-2 pb-4 border-b border-[#C6FF2E]/15 last:border-b-0 last:pb-0"
+              className="space-y-2 pb-4 border-b border-accent/15 last:border-b-0 last:pb-0"
             >
-              <h2 className="font-display text-base sm:text-lg font-bold tracking-wide text-[#C6FF2E]">
+              <h2 className="font-display text-base sm:text-lg font-bold tracking-wide text-accent">
                 {section.heading}
               </h2>
               {section.intro && (
-                <p className="text-xs sm:text-sm leading-relaxed text-[#C6FF2E]/90">
+                <p className="text-xs sm:text-sm leading-relaxed text-accent/90">
                   {section.intro}
                 </p>
               )}
               {section.items.length > 0 && (
-                <ul className="space-y-1.5 text-xs sm:text-sm leading-relaxed text-[#C6FF2E]/90">
+                <ul className="space-y-1.5 text-xs sm:text-sm leading-relaxed text-accent/90">
                   {section.items.map((item) => (
                     <li key={item} className="flex items-start gap-2">
-                      <span className="shrink-0 font-bold text-[#C6FF2E]" aria-hidden="true">
+                      <span className="shrink-0 font-bold text-accent" aria-hidden="true">
                         -
                       </span>
                       <span>{item}</span>
@@ -141,8 +141,8 @@ export function TermsPage() {
           ))}
         </div>
 
-        <footer className="pt-4 border-t border-[#C6FF2E]/25 text-center">
-          <p className="font-display text-sm sm:text-base font-extrabold tracking-[0.14em] text-[#C6FF2E] uppercase">
+        <footer className="pt-4 border-t border-accent/25 text-center">
+          <p className="font-display text-sm sm:text-base font-extrabold tracking-[0.14em] text-accent uppercase">
             MATRIX ARENA – PLAY FAIR. COMPETE HARD. WIN HONESTLY.
           </p>
         </footer>

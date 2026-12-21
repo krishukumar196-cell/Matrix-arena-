@@ -29,12 +29,12 @@ function getCategoryMeta(category: NotificationCategory) {
     case 'match':
       return {
         icon: Swords,
-        boxClass: 'bg-[#C6FF2E]/10 border-[#C6FF2E]/30 text-[#C6FF2E]',
+        boxClass: 'bg-accent/10 border-accent/30 text-accent',
       };
     case 'wallet':
       return {
         icon: Wallet,
-        boxClass: 'bg-[#C6FF2E]/10 border-[#C6FF2E]/30 text-[#C6FF2E]',
+        boxClass: 'bg-accent/10 border-accent/30 text-accent',
       };
     case 'prize':
       return {
@@ -79,7 +79,7 @@ export function NotificationsPage() {
   if (!user && authReady) {
     return (
       <div className="max-w-lg mx-auto py-12 text-center bg-[#11141B] border border-[#242A37] rounded-2xl p-8 space-y-4">
-        <Bell className="w-10 h-10 text-[#C6FF2E] mx-auto" aria-hidden="true" />
+        <Bell className="w-10 h-10 text-accent mx-auto" aria-hidden="true" />
         <h1 className="font-display text-3xl font-bold text-white">Notifications</h1>
         <p className="text-sm text-slate-400">
           Sign in to receive Room ID alerts, match confirmations, wallet updates, and prize payouts.
@@ -87,7 +87,7 @@ export function NotificationsPage() {
         <Link
           to="/auth"
           state={{ from: '/notifications' }}
-          className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#C6FF2E] hover:brightness-110 text-[#07080A] text-sm font-bold transition-colors"
+          className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold transition-colors"
         >
           Sign In
         </Link>
@@ -110,7 +110,7 @@ export function NotificationsPage() {
           <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white flex items-center gap-2">
             <span>Notifications</span>
             {unreadCount > 0 && (
-              <span className="px-2 py-0.5 rounded-md bg-[#C6FF2E] text-[#07080A] text-xs font-mono font-bold">
+              <span className="px-2 py-0.5 rounded-md bg-accent text-on-accent text-xs font-mono font-bold">
                 {unreadCount}
               </span>
             )}
@@ -124,7 +124,7 @@ export function NotificationsPage() {
             disabled={unreadCount === 0}
             className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#11141B] hover:bg-[#1B202B] border border-[#242A37] text-xs font-semibold text-slate-200 disabled:opacity-45 self-start sm:self-auto transition-colors"
           >
-            <CheckCheck className="w-4 h-4 text-[#C6FF2E]" aria-hidden="true" />
+            <CheckCheck className="w-4 h-4 text-accent" aria-hidden="true" />
             Mark all read
           </button>
         )}
@@ -155,7 +155,7 @@ export function NotificationsPage() {
                 onClick={() => setTab(item.id)}
                 className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                   active
-                    ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A] font-bold'
+                    ? 'bg-gradient-to-r from-accent to-accent-deep text-on-accent font-bold'
                     : 'text-slate-400 hover:text-slate-100'
                 }`}
               >
@@ -169,7 +169,7 @@ export function NotificationsPage() {
       {/* Notification Feed */}
       {loading ? (
         <div className="py-16 flex justify-center">
-          <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading notifications" />
+          <Loader2 className="w-7 h-7 text-accent animate-spin" aria-label="Loading notifications" />
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl bg-[#11141B] border border-[#242A37] p-8 text-center space-y-2">
@@ -193,7 +193,7 @@ export function NotificationsPage() {
                 }}
                 className={`w-full text-left rounded-2xl border p-4 flex items-start gap-3.5 transition-colors ${
                   isUnread
-                    ? 'bg-[#181C25] border-[#C6FF2E]/50 hover:bg-[#1F2532]'
+                    ? 'bg-[#181C25] border-accent/50 hover:bg-[#1F2532]'
                     : 'bg-[#11141B] border-[#242A37] hover:bg-[#181C25]'
                 }`}
               >
@@ -209,7 +209,7 @@ export function NotificationsPage() {
                       {isUnread && (
                         <span
                           aria-label="Unread"
-                          className="w-2 h-2 rounded-full bg-[#C6FF2E] shrink-0"
+                          className="w-2 h-2 rounded-full bg-accent shrink-0"
                         />
                       )}
                       <span

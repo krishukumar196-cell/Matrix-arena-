@@ -42,11 +42,11 @@ export function ArenaEmblem({
     >
       {loading && (
         <span
-          className={`absolute -inset-2 ${outerShape} border-2 border-transparent border-t-[#C6FF2E] border-r-[#9BE814] animate-spin`}
+          className={`absolute -inset-2 ${outerShape} border-2 border-transparent border-t-accent border-r-accent-deep animate-spin`}
         />
       )}
       <div
-        className={`w-full h-full ${outerShape} bg-black border-2 border-[#C6FF2E]/85 shadow-[0_0_24px_rgba(198,255,46,0.32)] overflow-hidden ${
+        className={`w-full h-full ${outerShape} bg-black border-2 border-accent/85 shadow-[0_0_24px_rgba(var(--matrix-accent-rgb),0.32)] overflow-hidden ${
           shape === 'square' ? 'p-1.5' : 'p-0.5'
         }`}
       >

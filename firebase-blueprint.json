@@ -736,18 +736,30 @@
         "mapPosters": { "type": "object" },
         "supportTelegram": { "type": "string", "maxLength": 100 },
         "supportWhatsapp": { "type": "string", "maxLength": 32 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "telegramChannelUrl": { "type": "string", "maxLength": 300 },
+        "whatsappChannelUrl": { "type": "string", "maxLength": 300 },
+        "communityTitle": { "type": "string", "maxLength": 80 },
+        "communitySubtitle": { "type": "string", "maxLength": 200 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["updatedAt"]
     },
     "SupportSettings": {
       "title": "SupportSettings",
-      "description": "Admin-managed Telegram ID and WhatsApp contact details displayed in the Player App Help folder.",
+      "description": "Admin-managed Telegram ID, WhatsApp contact details, and Stay in the Game social/channel links.",
       "type": "object",
       "properties": {
         "telegramId": { "type": "string", "maxLength": 100 },
         "whatsappNumber": { "type": "string", "maxLength": 32 },
         "supportNote": { "type": "string", "maxLength": 300 },
+        "youtubeUrl": { "type": "string", "maxLength": 300 },
+        "instagramUrl": { "type": "string", "maxLength": 300 },
+        "telegramChannelUrl": { "type": "string", "maxLength": 300 },
+        "whatsappChannelUrl": { "type": "string", "maxLength": 300 },
+        "communityTitle": { "type": "string", "maxLength": 80 },
+        "communitySubtitle": { "type": "string", "maxLength": 200 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["updatedAt"]

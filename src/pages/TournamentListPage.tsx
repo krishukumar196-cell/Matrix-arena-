@@ -223,7 +223,7 @@ export function TournamentListPage() {
           <ArrowLeft className="w-5 h-5" aria-hidden="true" />
         </button>
         <div className="min-w-0">
-          <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-[#C6FF2E]">
+          <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-accent">
             {breadcrumb}
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-wide text-white truncate leading-tight">
@@ -250,12 +250,12 @@ export function TournamentListPage() {
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.value)}
                 className={`relative min-h-[44px] py-2.5 text-xs font-bold tracking-wider transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                  active ? 'text-[#C6FF2E]' : 'text-slate-400 hover:text-slate-200'
+                  active ? 'text-accent' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <span>{tab.label}</span>
                 <span className="font-mono tabular-nums text-[11px] opacity-80">({count})</span>
-                {active && <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#C6FF2E]" />}
+                {active && <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-accent" />}
               </button>
             );
           })}
@@ -265,7 +265,7 @@ export function TournamentListPage() {
       {/* Tournament Fixture Cards */}
       {loading || configLoading ? (
         <div className="py-16 flex justify-center">
-          <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading matches" />
+          <Loader2 className="w-7 h-7 text-accent animate-spin" aria-label="Loading matches" />
         </div>
       ) : visibleTournaments.length === 0 ? (
         <div className="rounded-2xl bg-[#10131A] border border-[#222938] p-10 text-center space-y-2">
@@ -294,7 +294,7 @@ export function TournamentListPage() {
               <Link
                 key={tournament.id}
                 to={`/tournaments/${tournament.id}`}
-                className="group flex flex-col rounded-2xl bg-[#10131A] border border-[#222938] hover:border-[#C6FF2E]/70 overflow-hidden transition-colors"
+                className="group flex flex-col rounded-2xl bg-[#10131A] border border-[#222938] hover:border-accent/70 overflow-hidden transition-colors"
               >
                 {/* Banner / Map Header */}
                 <div
@@ -316,7 +316,7 @@ export function TournamentListPage() {
 
                   <div className="absolute top-2.5 right-2.5">
                     {tournament.status === 'upcoming' ? (
-                      <span className="px-2 py-0.5 rounded-md bg-[#07080A]/85 border border-[#2A3242] text-[10px] font-mono tabular-nums text-[#C6FF2E]">
+                      <span className="px-2 py-0.5 rounded-md bg-[#07080A]/85 border border-[#2A3242] text-[10px] font-mono tabular-nums text-accent">
                         <CountdownTimer targetMs={startMs} pastLabel="Starting" />
                       </span>
                     ) : (
@@ -327,7 +327,7 @@ export function TournamentListPage() {
                   </div>
 
                   <div className="absolute inset-x-3.5 bottom-2 flex items-center justify-between gap-2 text-[11px] font-mono text-slate-200">
-                    <span className="font-semibold text-[#C6FF2E] truncate">{modeLabel}</span>
+                    <span className="font-semibold text-accent truncate">{modeLabel}</span>
                     <span className="truncate">{mapLabel}</span>
                   </div>
                 </div>
@@ -335,7 +335,7 @@ export function TournamentListPage() {
                 {/* Fixture Details */}
                 <div className="p-3.5 space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors line-clamp-1">
+                    <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-white group-hover:text-accent transition-colors line-clamp-1">
                       {tournament.title}
                     </h2>
                     <span className="text-[11px] font-mono tabular-nums text-slate-400 shrink-0 mt-1">
@@ -353,7 +353,7 @@ export function TournamentListPage() {
                     <div className="grid grid-cols-3 divide-x divide-[#1D222F] py-2.5 border-y border-[#1D222F] text-center">
                       <div className="px-2">
                         <div className="text-[10px] font-mono text-slate-400 uppercase">Win Prize</div>
-                        <div className="font-mono tabular-nums text-sm font-bold text-[#C6FF2E] mt-0.5">
+                        <div className="font-mono tabular-nums text-sm font-bold text-accent mt-0.5">
                           {formatPoints(tournament.prizePool)} Pts
                         </div>
                       </div>
@@ -376,7 +376,7 @@ export function TournamentListPage() {
                     <div className="grid grid-cols-3 divide-x divide-[#1D222F] py-2.5 border-y border-[#1D222F] text-center">
                       <div className="px-2">
                         <div className="text-[10px] font-mono text-slate-400 uppercase">Prize Pool</div>
-                        <div className="font-mono tabular-nums text-sm font-bold text-[#C6FF2E] mt-0.5">
+                        <div className="font-mono tabular-nums text-sm font-bold text-accent mt-0.5">
                           {formatInr(tournament.prizePool)}
                         </div>
                       </div>
@@ -403,7 +403,7 @@ export function TournamentListPage() {
                       <div className="h-1.5 w-full rounded-sm bg-[#1A1F2B] overflow-hidden">
                         <div
                           className={`h-full rounded-sm transition-all ${
-                            slots.isFull ? 'bg-rose-500' : 'bg-[#C6FF2E]'
+                            slots.isFull ? 'bg-rose-500' : 'bg-accent'
                           }`}
                           style={{ width: `${slots.percentage}%` }}
                         />
@@ -421,7 +421,7 @@ export function TournamentListPage() {
                     <span
                       className={`shrink-0 min-w-[84px] min-h-[40px] px-4 rounded-xl text-xs font-bold tracking-wide flex items-center justify-center whitespace-nowrap ${
                         tournament.status === 'upcoming' && !slots.isFull
-                          ? 'bg-[#C6FF2E] text-[#07080A]'
+                          ? 'bg-accent text-on-accent'
                           : 'bg-[#171C26] text-slate-200 border border-[#2C3446]'
                       }`}
                     >

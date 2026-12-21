@@ -3,6 +3,7 @@ import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
 import {
   getFirestore,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
   doc,
@@ -107,7 +108,7 @@ if (resolvedFirebaseConfig) {
   const databaseId = resolvedFirebaseConfig.firestoreDatabaseId;
   if (typeof window !== 'undefined') {
     const settings = {
-      experimentalAutoDetectLongPolling: true,
+      experimentalForceLongPolling: true,
       localCache: persistentLocalCache({
         tabManager: persistentMultipleTabManager(),
       }),
@@ -117,14 +118,14 @@ if (resolvedFirebaseConfig) {
         ? initializeFirestore(appInstance, settings, databaseId)
         : initializeFirestore(appInstance, settings);
     } catch {
+      const memorySettings = {
+        experimentalForceLongPolling: true,
+        localCache: memoryLocalCache(),
+      };
       try {
         dbInstance = databaseId
-          ? initializeFirestore(
-              appInstance,
-              { experimentalAutoDetectLongPolling: true },
-              databaseId,
-            )
-          : initializeFirestore(appInstance, { experimentalAutoDetectLongPolling: true });
+          ? initializeFirestore(appInstance, memorySettings, databaseId)
+          : initializeFirestore(appInstance, memorySettings);
       } catch {
         dbInstance = databaseId
           ? getFirestore(appInstance, databaseId)
@@ -233,15 +234,20 @@ export function extractFriendlyError(error: unknown, fallback = 'Something went 
 
 async function testConnection(attempt = 1): Promise<void> {
   if (!db) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       if (attempt < 2) {
-        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await new Promise((resolve) => setTimeout(resolve, 2500));
         return testConnection(attempt + 1);
       }
-      console.error('Please check your Firebase configuration: Firestore client is offline.');
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        console.error('Please check your Firebase configuration: Firestore client is offline.');
+      }
     }
   }
 }
@@ -250,6 +256,13 @@ if (typeof window !== 'undefined') {
   window.setTimeout(() => {
     void testConnection();
   }, 1200);
+  window.addEventListener(
+    'online',
+    () => {
+      void testConnection();
+    },
+    { once: true },
+  );
 } else {
   void testConnection();
 }

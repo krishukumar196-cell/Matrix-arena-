@@ -126,7 +126,7 @@ export function AuthPage() {
         <div className="text-center space-y-2">
           <ArenaEmblem size="xl" shape="square" className="mx-auto" />
           <div className="pt-1">
-            <div className="font-display text-xs font-bold tracking-[0.2em] text-[#C6FF2E] uppercase">
+            <div className="font-display text-xs font-bold tracking-[0.2em] text-accent uppercase">
               {customization.appName}
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight mt-0.5">
@@ -151,7 +151,7 @@ export function AuthPage() {
             }}
             className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors ${
               mode === 'signup'
-                ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A]'
+                ? 'bg-gradient-to-r from-accent to-accent-deep text-on-accent'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -167,7 +167,7 @@ export function AuthPage() {
             }}
             className={`min-h-[40px] rounded-lg text-xs font-bold transition-colors ${
               mode === 'login'
-                ? 'bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] text-[#07080A]'
+                ? 'bg-gradient-to-r from-accent to-accent-deep text-on-accent'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -193,7 +193,7 @@ export function AuthPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
-                className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500 transition-colors"
+                className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-accent focus:outline-none text-sm text-white placeholder:text-slate-500 transition-colors"
               />
             </div>
           </div>
@@ -215,7 +215,7 @@ export function AuthPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 6 characters"
-                className="w-full h-12 pl-10 pr-11 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500 transition-colors"
+                className="w-full h-12 pl-10 pr-11 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-accent focus:outline-none text-sm text-white placeholder:text-slate-500 transition-colors"
               />
               <button
                 type="button"
@@ -250,7 +250,7 @@ export function AuthPage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Aarav Sharma"
-                    className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500"
+                    className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-accent focus:outline-none text-sm text-white placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -267,7 +267,7 @@ export function AuthPage() {
                     value={ffIgn}
                     onChange={(e) => setFfIgn(e.target.value)}
                     placeholder="IND_BLAZE"
-                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500"
+                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-accent focus:outline-none text-sm text-white placeholder:text-slate-500"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -283,7 +283,7 @@ export function AuthPage() {
                     value={ffUid}
                     onChange={(e) => setFfUid(e.target.value.replace(/\D/g, ''))}
                     placeholder="1948273645"
-                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white placeholder:text-slate-500"
+                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-accent focus:outline-none text-sm font-mono tabular-nums text-white placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -300,7 +300,7 @@ export function AuthPage() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="9876543210"
-                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono tabular-nums text-white placeholder:text-slate-500"
+                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-accent focus:outline-none text-sm font-mono tabular-nums text-white placeholder:text-slate-500"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -314,7 +314,7 @@ export function AuthPage() {
                     value={payoutUpi}
                     onChange={(e) => setPayoutUpi(e.target.value)}
                     placeholder="player@okicici"
-                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-[#C6FF2E] focus:outline-none text-sm font-mono text-white placeholder:text-slate-500"
+                    className="w-full h-12 px-3.5 rounded-xl bg-[#171B24] border border-[#2E3646] focus:border-accent focus:outline-none text-sm font-mono text-white placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -333,7 +333,7 @@ export function AuthPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-[#C6FF2E] to-[#9BE814] hover:brightness-110 text-[#07080A] font-bold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-60"
+            className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-accent to-accent-deep hover:brightness-110 text-on-accent font-bold text-sm flex items-center justify-center gap-2 transition-all disabled:opacity-60"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
             <span>{mode === 'login' ? 'Log In' : 'Create Account'}</span>
@@ -389,7 +389,7 @@ export function AuthPage() {
                   setMode('signup');
                   setError(null);
                 }}
-                className="font-semibold text-[#C6FF2E] hover:text-[#D9FF6E] transition-colors"
+                className="font-semibold text-accent hover:text-accent-bright transition-colors"
               >
                 Register
               </button>
@@ -403,7 +403,7 @@ export function AuthPage() {
                   setMode('login');
                   setError(null);
                 }}
-                className="font-semibold text-[#C6FF2E] hover:text-[#D9FF6E] transition-colors"
+                className="font-semibold text-accent hover:text-accent-bright transition-colors"
               >
                 Log In
               </button>

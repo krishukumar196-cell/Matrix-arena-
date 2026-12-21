@@ -178,7 +178,7 @@ export function LeaderboardPage() {
             onClick={() => setView('overall')}
             className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               view === 'overall'
-                ? 'bg-[#C6FF2E] text-[#07080A] font-bold'
+                ? 'bg-accent text-on-accent font-bold'
                 : 'text-slate-400 hover:text-slate-100'
             }`}
           >
@@ -191,7 +191,7 @@ export function LeaderboardPage() {
             onClick={() => setView('tournament')}
             className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
               view === 'tournament'
-                ? 'bg-[#C6FF2E] text-[#07080A] font-bold'
+                ? 'bg-accent text-on-accent font-bold'
                 : 'text-slate-400 hover:text-slate-100'
             }`}
           >
@@ -216,7 +216,7 @@ export function LeaderboardPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search player IGN or team..."
-            className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#10131A] border border-[#222938] focus:border-[#C6FF2E] focus:outline-none text-sm text-white placeholder:text-slate-500"
+            className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#10131A] border border-[#222938] focus:border-accent focus:outline-none text-sm text-white placeholder:text-slate-500"
           />
         </div>
 
@@ -229,7 +229,7 @@ export function LeaderboardPage() {
               id="leaderboard-tournament"
               value={selectedId}
               onChange={(e) => setSelectedId(e.target.value)}
-              className="w-full h-11 px-3.5 rounded-xl bg-[#10131A] border border-[#222938] focus:border-[#C6FF2E] focus:outline-none text-sm text-white"
+              className="w-full h-11 px-3.5 rounded-xl bg-[#10131A] border border-[#222938] focus:border-accent focus:outline-none text-sm text-white"
             >
               {tournaments.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -253,7 +253,7 @@ export function LeaderboardPage() {
                   rank === 1 ? 'order-2 sm:-mt-2' : rank === 2 ? 'order-1' : 'order-3';
                 const ringStyle =
                   rank === 1
-                    ? 'border-[#C6FF2E] bg-gradient-to-b from-[#1A2112] to-[#10131A]'
+                    ? 'border-accent bg-gradient-to-b from-[#1A2112] to-[#10131A]'
                     : rank === 2
                       ? 'border-slate-400/50 bg-[#10131A]'
                       : 'border-amber-500/45 bg-[#10131A]';
@@ -266,7 +266,7 @@ export function LeaderboardPage() {
                       <Crown
                         className={`w-4 h-4 ${
                           rank === 1
-                            ? 'text-[#C6FF2E]'
+                            ? 'text-accent'
                             : rank === 2
                               ? 'text-slate-200'
                               : 'text-amber-400'
@@ -284,7 +284,7 @@ export function LeaderboardPage() {
                     <div className="text-[11px] text-slate-400 truncate">
                       {entry.teamName}
                     </div>
-                    <div className="font-mono tabular-nums text-sm sm:text-base font-bold text-[#C6FF2E]">
+                    <div className="font-mono tabular-nums text-sm sm:text-base font-bold text-accent">
                       {formatPoints(entry.earnedPoints)} Pts
                     </div>
                     <div className="text-[11px] font-mono tabular-nums text-slate-400">
@@ -301,7 +301,7 @@ export function LeaderboardPage() {
               <h2 className="font-display text-xl font-bold tracking-wide text-white">
                 Overall Points
               </h2>
-              <span className="text-xs font-mono tabular-nums text-[#C6FF2E] font-semibold">
+              <span className="text-xs font-mono tabular-nums text-accent font-semibold">
                 {overallRankings.length} Players
               </span>
             </div>
@@ -309,7 +309,7 @@ export function LeaderboardPage() {
             {loadingOverall ? (
               <div className="py-14 flex justify-center">
                 <Loader2
-                  className="w-6 h-6 text-[#C6FF2E] animate-spin"
+                  className="w-6 h-6 text-accent animate-spin"
                   aria-label="Loading player rankings"
                 />
               </div>
@@ -343,14 +343,14 @@ export function LeaderboardPage() {
                         <tr
                           key={row.key}
                           className={`hover:bg-[#1B202B]/60 transition-colors ${
-                            isMe ? 'bg-[#C6FF2E]/[0.07]' : ''
+                            isMe ? 'bg-accent/[0.07]' : ''
                           }`}
                         >
                           <td className="py-3.5 px-4 font-mono tabular-nums font-bold">
                             <span
                               className={
                                 standing === 1
-                                  ? 'text-[#C6FF2E]'
+                                  ? 'text-accent'
                                   : standing === 2
                                     ? 'text-slate-200'
                                     : standing === 3
@@ -365,7 +365,7 @@ export function LeaderboardPage() {
                             <div className="font-semibold text-white flex items-center gap-1.5">
                               <span>{row.ffIgn}</span>
                               {isMe && (
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#C6FF2E] text-[#07080A]">
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-accent text-on-accent">
                                   YOU
                                 </span>
                               )}
@@ -381,7 +381,7 @@ export function LeaderboardPage() {
                           <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-200">
                             {row.totalKills}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-[#C6FF2E]">
+                          <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-accent">
                             {formatPoints(row.earnedPoints)} Pts
                           </td>
                           <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-emerald-400">
@@ -410,7 +410,7 @@ export function LeaderboardPage() {
                     rank === 1 ? 'order-2 sm:-mt-2' : rank === 2 ? 'order-1' : 'order-3';
                   const ringStyle =
                     rank === 1
-                      ? 'border-[#C6FF2E] bg-gradient-to-b from-[#1A2112] to-[#10131A]'
+                      ? 'border-accent bg-gradient-to-b from-[#1A2112] to-[#10131A]'
                       : rank === 2
                         ? 'border-slate-400/50 bg-[#10131A]'
                         : 'border-amber-500/45 bg-[#10131A]';
@@ -423,7 +423,7 @@ export function LeaderboardPage() {
                         <Crown
                           className={`w-4 h-4 ${
                             rank === 1
-                              ? 'text-[#C6FF2E]'
+                              ? 'text-accent'
                               : rank === 2
                                 ? 'text-slate-200'
                                 : 'text-amber-400'
@@ -436,7 +436,7 @@ export function LeaderboardPage() {
                         {entry.teamName}
                       </div>
                       <div className="text-[11px] text-slate-400 truncate">{entry.ffIgn}</div>
-                      <div className="font-mono tabular-nums text-sm font-bold text-[#C6FF2E]">
+                      <div className="font-mono tabular-nums text-sm font-bold text-accent">
                         {formatPoints(entry.totalPoints)} Pts
                       </div>
                     </div>
@@ -448,7 +448,7 @@ export function LeaderboardPage() {
           {loadingTourneys ? (
             <div className="py-16 flex justify-center">
               <Loader2
-                className="w-7 h-7 text-[#C6FF2E] animate-spin"
+                className="w-7 h-7 text-accent animate-spin"
                 aria-label="Loading tournaments"
               />
             </div>
@@ -468,14 +468,14 @@ export function LeaderboardPage() {
                     <div className="text-xs text-slate-400">
                       {formatMapLabel(selectedTournament.map, selectedTournament.rules)} ·{' '}
                       {formatModeLabel(selectedTournament.mode, selectedTournament.rules)} · Pool{' '}
-                      <span className="font-mono text-[#C6FF2E]">
+                      <span className="font-mono text-accent">
                         {formatInr(selectedTournament.prizePool)}
                       </span>
                     </div>
                   </div>
                   <Link
                     to={`/tournaments/${selectedTournament.id}`}
-                    className="text-xs font-semibold text-[#C6FF2E] hover:text-[#E3FF8A] transition-colors"
+                    className="text-xs font-semibold text-accent hover:text-accent-bright transition-colors"
                   >
                     View Rules &amp; Scoring →
                   </Link>
@@ -485,7 +485,7 @@ export function LeaderboardPage() {
               {loadingTournamentResults ? (
                 <div className="py-14 flex justify-center">
                   <Loader2
-                    className="w-6 h-6 text-[#C6FF2E] animate-spin"
+                    className="w-6 h-6 text-accent animate-spin"
                     aria-label="Loading ranks"
                   />
                 </div>
@@ -520,14 +520,14 @@ export function LeaderboardPage() {
                           <tr
                             key={row.id}
                             className={`hover:bg-[#1B202B]/60 transition-colors ${
-                              isMe ? 'bg-[#C6FF2E]/[0.07]' : ''
+                              isMe ? 'bg-accent/[0.07]' : ''
                             }`}
                           >
                             <td className="py-3.5 px-4 font-mono tabular-nums font-bold">
                               <span
                                 className={
                                   standing === 1
-                                    ? 'text-[#C6FF2E]'
+                                    ? 'text-accent'
                                     : standing === 2
                                       ? 'text-slate-200'
                                       : standing === 3
@@ -542,7 +542,7 @@ export function LeaderboardPage() {
                               <div className="font-semibold text-white flex items-center gap-1.5">
                                 <span>{row.teamName}</span>
                                 {isMe && (
-                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#C6FF2E] text-[#07080A]">
+                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-accent text-on-accent">
                                     YOU
                                   </span>
                                 )}
@@ -558,7 +558,7 @@ export function LeaderboardPage() {
                             <td className="py-3.5 px-4 text-right font-mono tabular-nums text-slate-300">
                               {row.placementPoints}
                             </td>
-                            <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-[#C6FF2E]">
+                            <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-accent">
                               {formatPoints(row.totalPoints)} Pts
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-emerald-400">

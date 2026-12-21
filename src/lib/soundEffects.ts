@@ -562,7 +562,12 @@ export function stopIntroSound(): void {
 export function isPrimaryInteractiveElement(el: Element): boolean {
   if (el instanceof HTMLButtonElement && el.type === 'submit') return true;
   const cls = typeof el.className === 'string' ? el.className : '';
-  return cls.includes('bg-[#C6FF2E]') || cls.includes('from-[#C6FF2E]');
+  return (
+    /(?:^|\s)bg-accent(?:\s|$)/.test(cls) ||
+    /(?:^|\s)from-accent(?:\s|$)/.test(cls) ||
+    cls.includes('bg-[#C6FF2E]') ||
+    cls.includes('from-[#C6FF2E]')
+  );
 }
 
 function findInteractiveElement(target: EventTarget | null): Element | null {

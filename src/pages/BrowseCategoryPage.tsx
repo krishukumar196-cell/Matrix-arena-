@@ -212,7 +212,7 @@ export function BrowseCategoryPage() {
       {/* Mode Folders Grid */}
       {loading || configLoading ? (
         <div className="py-16 flex justify-center">
-          <Loader2 className="w-7 h-7 text-[#C6FF2E] animate-spin" aria-label="Loading folders" />
+          <Loader2 className="w-7 h-7 text-accent animate-spin" aria-label="Loading folders" />
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4">
@@ -222,8 +222,8 @@ export function BrowseCategoryPage() {
               to={`/browse/${normalizedCategory}/${folder.param}`}
               className={`group flex flex-col rounded-xl overflow-hidden border transition-colors bg-[#10131A] hover:bg-[#161B25] ${
                 folder.isCustom
-                  ? 'border-[#C6FF2E]/45 hover:border-[#C6FF2E]'
-                  : 'border-[#222938] hover:border-[#C6FF2E]/70'
+                  ? 'border-accent/45 hover:border-accent'
+                  : 'border-[#222938] hover:border-accent/70'
               }`}
             >
               <div className="relative aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden bg-[#0A0C10]">
@@ -238,19 +238,19 @@ export function BrowseCategoryPage() {
 
               <div className="p-2.5 sm:p-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-display text-sm sm:text-base font-bold tracking-wide text-white group-hover:text-[#C6FF2E] transition-colors truncate">
+                  <div className="font-display text-sm sm:text-base font-bold tracking-wide text-white group-hover:text-accent transition-colors truncate">
                     {folder.label}
                   </div>
                   <div
                     className={`font-mono tabular-nums text-[10px] sm:text-[11px] font-semibold ${
-                      folder.count > 0 ? 'text-[#C6FF2E]' : 'text-slate-500'
+                      folder.count > 0 ? 'text-accent' : 'text-slate-500'
                     }`}
                   >
                     {folder.count} {folder.count === 1 ? 'Lobby' : 'Lobbies'}
                   </div>
                 </div>
                 <ChevronRight
-                  className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#C6FF2E] shrink-0 transition-transform group-hover:translate-x-0.5"
+                  className="w-3.5 h-3.5 text-slate-500 group-hover:text-accent shrink-0 transition-transform group-hover:translate-x-0.5"
                   aria-hidden="true"
                 />
               </div>

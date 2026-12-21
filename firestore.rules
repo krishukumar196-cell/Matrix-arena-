@@ -103,6 +103,18 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidTournamentSlotIncrement(data) {
+      return data.keys().hasAll([
+          'mode', 'entryFee', 'maxSlots', 'filledSlots', 'status', 'createdAt'
+        ]) &&
+        data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 80 &&
+        data.entryFee is number && data.entryFee >= 0 && data.entryFee <= 100000 &&
+        data.maxSlots is int && data.maxSlots >= 2 && data.maxSlots <= 100 &&
+        data.filledSlots is int && data.filledSlots >= 0 && data.filledSlots <= data.maxSlots &&
+        data.status == 'upcoming' &&
+        data.createdAt is timestamp;
+    }
+
     function isValidTournamentRoom(data) {
       return data.keys().hasAll(['roomId', 'roomPassword', 'isPublished', 'revealAt', 'updatedAt']) &&
         data.keys().hasOnly(['roomId', 'roomPassword', 'isPublished', 'revealAt', 'updatedAt']) &&
@@ -289,7 +301,9 @@ service cloud.firestore {
           'freeCardTitle', 'freeCardImageUrl',
           'popularModesTitle', 'allMatchesFolderTitle', 'allMatchesFolderImageUrl',
           'topPlayersTitle', 'mapPosters',
-          'supportTelegram', 'supportWhatsapp', 'updatedAt'
+          'supportTelegram', 'supportWhatsapp',
+          'youtubeUrl', 'instagramUrl', 'telegramChannelUrl', 'whatsappChannelUrl',
+          'communityTitle', 'communitySubtitle', 'updatedAt'
         ]) &&
         (!('appName' in data) || (data.appName is string && data.appName.size() <= 60)) &&
         (!('appTagline' in data) || (data.appTagline is string && data.appTagline.size() <= 80)) &&
@@ -309,17 +323,31 @@ service cloud.firestore {
         (!('mapPosters' in data) || (data.mapPosters is map && data.mapPosters.size() <= 20)) &&
         (!('supportTelegram' in data) || (data.supportTelegram is string && data.supportTelegram.size() <= 100)) &&
         (!('supportWhatsapp' in data) || (data.supportWhatsapp is string && data.supportWhatsapp.size() <= 32)) &&
+        (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 300)) &&
+        (!('instagramUrl' in data) || (data.instagramUrl is string && data.instagramUrl.size() <= 300)) &&
+        (!('telegramChannelUrl' in data) || (data.telegramChannelUrl is string && data.telegramChannelUrl.size() <= 300)) &&
+        (!('whatsappChannelUrl' in data) || (data.whatsappChannelUrl is string && data.whatsappChannelUrl.size() <= 300)) &&
+        (!('communityTitle' in data) || (data.communityTitle is string && data.communityTitle.size() <= 80)) &&
+        (!('communitySubtitle' in data) || (data.communitySubtitle is string && data.communitySubtitle.size() <= 200)) &&
         data.updatedAt is timestamp;
     }
 
     function isValidSupportSettings(data) {
       return data.keys().hasAll(['updatedAt']) &&
         data.keys().hasOnly([
-          'telegramId', 'whatsappNumber', 'supportNote', 'updatedAt'
+          'telegramId', 'whatsappNumber', 'supportNote',
+          'youtubeUrl', 'instagramUrl', 'telegramChannelUrl', 'whatsappChannelUrl',
+          'communityTitle', 'communitySubtitle', 'updatedAt'
         ]) &&
         (!('telegramId' in data) || (data.telegramId is string && data.telegramId.size() <= 100)) &&
         (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 32)) &&
         (!('supportNote' in data) || (data.supportNote is string && data.supportNote.size() <= 300)) &&
+        (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 300)) &&
+        (!('instagramUrl' in data) || (data.instagramUrl is string && data.instagramUrl.size() <= 300)) &&
+        (!('telegramChannelUrl' in data) || (data.telegramChannelUrl is string && data.telegramChannelUrl.size() <= 300)) &&
+        (!('whatsappChannelUrl' in data) || (data.whatsappChannelUrl is string && data.whatsappChannelUrl.size() <= 300)) &&
+        (!('communityTitle' in data) || (data.communityTitle is string && data.communityTitle.size() <= 80)) &&
+        (!('communitySubtitle' in data) || (data.communitySubtitle is string && data.communitySubtitle.size() <= 200)) &&
         data.updatedAt is timestamp;
     }
 
@@ -359,7 +387,6 @@ service cloud.firestore {
 
     function isValidWalletDeduction(data) {
       return data.keys().hasAll(['balance', 'lastWithdrawalId', 'updatedAt']) &&
-        data.keys().hasOnly(['balance', 'lastWithdrawalId', 'lastRegistrationId', 'updatedAt']) &&
         data.balance is number &&
         data.balance >= 0 &&
         data.balance <= 100000000 &&
@@ -369,7 +396,6 @@ service cloud.firestore {
 
     function isValidWalletBookingDeduction(data) {
       return data.keys().hasAll(['balance', 'lastRegistrationId', 'updatedAt']) &&
-        data.keys().hasOnly(['balance', 'lastWithdrawalId', 'lastRegistrationId', 'updatedAt']) &&
         data.balance is number &&
         data.balance >= 0 &&
         data.balance <= 100000000 &&
@@ -478,10 +504,10 @@ service cloud.firestore {
         incoming().filledSlots == 0 &&
         incoming().createdAt == request.time;
       allow update: if isValidId(tournamentId) &&
-        isValidTournament(incoming()) &&
         incoming().createdAt == existing().createdAt && (
           (
             isAdmin() &&
+            isValidTournament(incoming()) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'title', 'mode', 'map', 'entryFee', 'prizePool', 'perKillPrize',
               'prizeBreakdown', 'scoringRules', 'maxSlots', 'filledSlots',
@@ -489,6 +515,7 @@ service cloud.firestore {
             ])
           ) || (
             isSignedIn() &&
+            isValidTournamentSlotIncrement(incoming()) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['filledSlots']) &&
             existing().status == 'upcoming' &&
             existing().filledSlots < existing().maxSlots &&

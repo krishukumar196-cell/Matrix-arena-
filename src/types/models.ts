@@ -233,6 +233,12 @@ export interface PlayerCustomization {
   mapPosters?: Record<string, string>;
   supportTelegram?: string;
   supportWhatsapp?: string;
+  youtubeUrl?: string;
+  instagramUrl?: string;
+  telegramChannelUrl?: string;
+  whatsappChannelUrl?: string;
+  communityTitle?: string;
+  communitySubtitle?: string;
   updatedAt?: Timestamp | null;
 }
 
@@ -240,6 +246,12 @@ export interface SupportSettings {
   telegramId?: string;
   whatsappNumber?: string;
   supportNote?: string;
+  youtubeUrl?: string;
+  instagramUrl?: string;
+  telegramChannelUrl?: string;
+  whatsappChannelUrl?: string;
+  communityTitle?: string;
+  communitySubtitle?: string;
   updatedAt?: Timestamp | null;
 }
 
