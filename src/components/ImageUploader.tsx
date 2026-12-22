@@ -18,7 +18,10 @@ interface ImageUploaderProps {
   maxBytes?: number;
   forceJpeg?: boolean;
   strictDataUrlLimit?: boolean;
+  accept?: string;
+  allowedMimeTypes?: string[];
   validateImage?: (result: CompressedImageResult) => Promise<string | null>;
+  warnImage?: (result: CompressedImageResult) => Promise<string | null>;
   validatingLabel?: string;
   onValidatingChange?: (validating: boolean) => void;
 }
@@ -35,14 +38,19 @@ export function ImageUploader({
   maxBytes,
   forceJpeg = false,
   strictDataUrlLimit = false,
+  accept = 'image/*',
+  allowedMimeTypes,
   validateImage,
+  warnImage,
   validatingLabel = 'Verifying screenshot...',
   onValidatingChange,
 }: ImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const validationSeqRef = useRef(0);
   const [compressing, setCompressing] = useState(false);
   const [validating, setValidating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
 
   const busy = compressing || validating;
 
@@ -54,7 +62,9 @@ export function ImageUploader({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const seq = ++validationSeqRef.current;
     setError(null);
+    setWarning(null);
     setCompressing(true);
     try {
       const compressed = await compressImageFile(file, {
@@ -64,12 +74,15 @@ export function ImageUploader({
         maxBytes,
         forceJpeg,
         strictDataUrlLimit,
+        allowedMimeTypes,
       });
+      if (seq !== validationSeqRef.current) return;
       setCompressing(false);
 
       if (validateImage) {
         setValidatingState(true);
         const validationError = await validateImage(compressed);
+        if (seq !== validationSeqRef.current) return;
         if (validationError) {
           onChange(null);
           setError(validationError);
@@ -78,12 +91,28 @@ export function ImageUploader({
       }
 
       onChange(compressed);
+
+      if (warnImage) {
+        setValidatingState(true);
+        try {
+          const warningMsg = await warnImage(compressed);
+          if (seq === validationSeqRef.current && warningMsg) {
+            setWarning(warningMsg);
+          }
+        } catch {
+          // Silently ignore unreachable automated checks
+        }
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Image upload failed.');
-      onChange(null);
+      if (seq === validationSeqRef.current) {
+        setError(err instanceof Error ? err.message : 'Image upload failed.');
+        onChange(null);
+      }
     } finally {
-      setCompressing(false);
-      setValidatingState(false);
+      if (seq === validationSeqRef.current) {
+        setCompressing(false);
+        setValidatingState(false);
+      }
       if (inputRef.current) inputRef.current.value = '';
     }
   };
@@ -105,7 +134,7 @@ export function ImageUploader({
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={accept}
         onChange={handleFileChange}
         className="sr-only"
         aria-label={label}
@@ -123,7 +152,7 @@ export function ImageUploader({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              disabled={busy}
+              disabled={compressing}
               className="text-xs font-medium text-slate-200 hover:text-white px-3 py-2 rounded-lg bg-[#1F2532] border border-[#2E3646] transition-colors disabled:opacity-50"
             >
               {validating ? validatingLabel : 'Replace Screenshot'}
@@ -132,10 +161,13 @@ export function ImageUploader({
               <button
                 type="button"
                 onClick={() => {
+                  validationSeqRef.current += 1;
                   onChange(null);
                   setError(null);
+                  setWarning(null);
+                  setValidatingState(false);
                 }}
-                disabled={busy}
+                disabled={compressing}
                 aria-label="Remove screenshot"
                 className="inline-flex items-center gap-1 text-xs font-medium text-rose-400 hover:text-accent-bright px-2.5 py-2 rounded-lg transition-colors disabled:opacity-50"
               >
@@ -173,6 +205,16 @@ export function ImageUploader({
             </>
           )}
         </button>
+      )}
+
+      {warning && !error && (
+        <div
+          role="status"
+          className="rounded-xl bg-amber-950/50 border border-amber-700/70 px-3.5 py-2.5 text-xs font-medium text-amber-200 flex items-start gap-2"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" aria-hidden="true" />
+          <span>{warning}</span>
+        </div>
       )}
 
       {error && (

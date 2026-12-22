@@ -84,9 +84,29 @@ export async function compressImageFile(
     maxBytes?: number;
     forceJpeg?: boolean;
     strictDataUrlLimit?: boolean;
+    allowedMimeTypes?: string[];
   },
 ): Promise<CompressedImageResult> {
-  if (!file.type.startsWith('image/')) {
+  const normalizedType = file.type.trim().toLowerCase() === 'image/jpg'
+    ? 'image/jpeg'
+    : file.type.trim().toLowerCase();
+  const allowedMimeTypes = options?.allowedMimeTypes?.map((t) =>
+    t.trim().toLowerCase() === 'image/jpg' ? 'image/jpeg' : t.trim().toLowerCase(),
+  );
+
+  if (allowedMimeTypes && allowedMimeTypes.length > 0) {
+    const ext = file.name.split('.').pop()?.trim().toLowerCase() || '';
+    const extMimeMap: Record<string, string> = {
+      png: 'image/png',
+      jpg: 'image/jpeg',
+      jpeg: 'image/jpeg',
+      webp: 'image/webp',
+    };
+    const inferredMime = normalizedType || extMimeMap[ext] || '';
+    if (!allowedMimeTypes.includes(inferredMime)) {
+      throw new Error('Please upload a valid image file (PNG, JPEG, or WebP).');
+    }
+  } else if (!normalizedType.startsWith('image/')) {
     throw new Error('Please upload a valid image file (PNG, JPG, or WebP).');
   }
 

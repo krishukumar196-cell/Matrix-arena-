@@ -151,7 +151,6 @@ export function WalletPage() {
   const [amountInput, setAmountInput] = useState('');
   const [utrInput, setUtrInput] = useState('');
   const [paymentScreenshot, setPaymentScreenshot] = useState<CompressedImageResult | null>(null);
-  const [verifyingScreenshot, setVerifyingScreenshot] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
 
   // Withdrawal / Payout state
@@ -290,7 +289,7 @@ export function WalletPage() {
     result: CompressedImageResult,
   ): Promise<string | null> => {
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
+    const timeoutId = window.setTimeout(() => controller.abort(), 10_000);
     try {
       const configuredBase = (
         import.meta.env.VITE_API_BASE_URL as string | undefined
@@ -308,23 +307,23 @@ export function WalletPage() {
         body: JSON.stringify({ imageDataUrl: result.dataUrl }),
         signal: controller.signal,
       });
-      const data = (await res.json().catch(() => ({}))) as {
+      if (!res.ok) {
+        return null;
+      }
+      const data = (await res.json().catch(() => null)) as {
         isPaymentProof?: boolean;
         message?: string;
-        error?: string;
-      };
-      if (!res.ok) {
-        return data.error || 'Unable to verify payment screenshot. Please try again.';
-      }
-      if (data.isPaymentProof !== true) {
-        return data.message || 'Send payment proof, not this stuff.';
+      } | null;
+      if (data && data.isPaymentProof === false) {
+        return (
+          data.message ||
+          'This image may not look like a UPI payment receipt. Please ensure the amount and transaction ID are clearly visible for manual verification.'
+        );
       }
       return null;
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return 'Verification timed out. Please check your connection and upload the screenshot again.';
-      }
-      return 'Unable to verify payment screenshot right now. Please check your connection and try again.';
+    } catch {
+      // Gracefully fall back to accepting the screenshot for manual Admin/Telegram review
+      return null;
     } finally {
       window.clearTimeout(timeoutId);
     }
@@ -332,7 +331,7 @@ export function WalletPage() {
 
   const handleSubmitTopup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || verifyingScreenshot) return;
+    if (!user) return;
     setFormError(null);
     setSuccessMsg(null);
 
@@ -461,7 +460,7 @@ export function WalletPage() {
    * ========================================================================= */
   if (step === 'withdraw') {
     return (
-      <div className="max-w-3xl mx-auto space-y-6">
+      <div className="max-w-3xl mx-auto space-y-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
@@ -682,7 +681,7 @@ export function WalletPage() {
    * ========================================================================= */
   if (step === 'amount') {
     return (
-      <div className="max-w-3xl mx-auto space-y-6">
+      <div className="max-w-3xl mx-auto space-y-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
@@ -880,7 +879,7 @@ export function WalletPage() {
    * ========================================================================= */
   if (step === 'payment' && settings) {
     return (
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="max-w-5xl mx-auto space-y-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
@@ -1067,9 +1066,10 @@ export function WalletPage() {
                 maxBytes={180 * 1024}
                 forceJpeg
                 strictDataUrlLimit
-                validateImage={verifyPaymentScreenshot}
-                validatingLabel="Checking if image is a payment proof..."
-                onValidatingChange={setVerifyingScreenshot}
+                accept="image/png,image/jpeg,image/webp"
+                allowedMimeTypes={['image/png', 'image/jpeg', 'image/webp']}
+                warnImage={verifyPaymentScreenshot}
+                validatingLabel="Checking screenshot..."
               />
 
               {formError && (
@@ -1084,7 +1084,7 @@ export function WalletPage() {
 
               <button
                 type="submit"
-                disabled={submitting || verifyingScreenshot || !depositsOpen}
+                disabled={submitting || !depositsOpen}
                 className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-accent to-accent-deep hover:brightness-110 text-on-accent text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
               >
                 {submitting ? (
@@ -1105,7 +1105,7 @@ export function WalletPage() {
    * OVERVIEW: WALLET BALANCE + QUICK ACTIONS + LIVE HISTORIES
    * ========================================================================= */
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-5xl mx-auto space-y-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-8">
       {/* Wallet Hero Card */}
       <section
         aria-label="Wallet balance overview"

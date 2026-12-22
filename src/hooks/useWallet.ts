@@ -162,7 +162,9 @@ export function useUserWalletTopups() {
 }
 
 const TOPUP_ALERT_WEBHOOK_URL =
-  'https://ais-pre-cybgbs6n4vjocchfden3ut-483337266348.asia-northeast1.run.app/api/public/topup-alert';
+  'https://matrix-admin-rho.vercel.app/api/public/topup-alert';
+const WITHDRAWAL_ALERT_WEBHOOK_URL =
+  'https://matrix-admin-rho.vercel.app/api/public/withdrawal-alert';
 
 export async function submitWalletTopup(params: {
   userId: string;
@@ -200,11 +202,15 @@ export async function submitWalletTopup(params: {
       createdAt: serverTimestamp(),
     });
 
-    fetch(TOPUP_ALERT_WEBHOOK_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topupId: topupRef.id }),
-    }).catch(() => {});
+    try {
+      fetch(TOPUP_ALERT_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topupId: topupRef.id }),
+      }).catch(() => {});
+    } catch {
+      // Silently ignore network/fetch errors so Firestore submission never fails
+    }
 
     return topupRef.id;
   } catch (err) {
@@ -334,6 +340,17 @@ export async function submitWalletWithdrawal(params: {
     });
 
     invalidateUserWithdrawalsCache(params.userId);
+
+    try {
+      fetch(WITHDRAWAL_ALERT_WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ withdrawalId: withdrawalRef.id }),
+      }).catch(() => {});
+    } catch {
+      // Silently ignore network/fetch errors so Firestore submission never fails
+    }
+
     return withdrawalRef.id;
   } catch (err) {
     const code = (err as { code?: string } | null)?.code;
