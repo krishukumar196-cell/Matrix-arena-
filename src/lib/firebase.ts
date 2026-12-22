@@ -108,7 +108,7 @@ if (resolvedFirebaseConfig) {
   const databaseId = resolvedFirebaseConfig.firestoreDatabaseId;
   if (typeof window !== 'undefined') {
     const settings = {
-      experimentalForceLongPolling: true,
+      experimentalAutoDetectLongPolling: true,
       localCache: persistentLocalCache({
         tabManager: persistentMultipleTabManager(),
       }),
@@ -119,7 +119,7 @@ if (resolvedFirebaseConfig) {
         : initializeFirestore(appInstance, settings);
     } catch {
       const memorySettings = {
-        experimentalForceLongPolling: true,
+        experimentalAutoDetectLongPolling: true,
         localCache: memoryLocalCache(),
       };
       try {

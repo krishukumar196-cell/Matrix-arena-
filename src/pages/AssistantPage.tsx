@@ -20,16 +20,14 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import {
-  collection,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  query,
-  where,
-} from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import {
+  fetchMissingTournaments,
+  fetchUserMatchResultsCached,
+  invalidateUserMatchResultsCache,
+  invalidateUserWithdrawalsCache,
+  subscribeUserRegistrations,
+} from '../lib/firestoreCache';
 import { useAuth } from '../hooks/useAuth';
 import {
   usePaymentSettings,
@@ -150,9 +148,9 @@ export function AssistantPage() {
   const location = useLocation();
   const { user, profile, authReady } = useAuth();
   const { balance } = useWalletBalance();
-  const { settings } = usePaymentSettings();
+  const { settings, refresh: refreshSettings } = usePaymentSettings();
   const { topups } = useUserWalletTopups();
-  const { withdrawals } = useUserWalletWithdrawals();
+  const { withdrawals, refresh: refreshWithdrawals } = useUserWalletWithdrawals();
 
   const [language, setLanguage] = useState<AssistantLanguage>('hi');
   const [registrations, setRegistrations] = useState<Registration[]>([]);
@@ -235,63 +233,31 @@ export function AssistantPage() {
       return;
     }
 
-    const regQuery = query(
-      collection(db, 'registrations'),
-      where('userId', '==', user.uid),
-      limit(50),
-    );
-    const unsubRegs = onSnapshot(
-      regQuery,
-      async (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<Registration, 'id'>) }))
-          .sort(
-            (a, b) =>
-              (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0),
-          );
+    let cancelled = false;
+    const firestore = db;
+
+    const unsubRegs = subscribeUserRegistrations(
+      user.uid,
+      async (list) => {
         setRegistrations(list);
-
-        const uniqueIds = Array.from(new Set(list.map((r) => r.tournamentId)));
-        const map: Record<string, Tournament> = {};
-        await Promise.all(
-          uniqueIds.map(async (tid) => {
-            try {
-              const tSnap = await getDoc(doc(db!, 'tournaments', tid));
-              if (tSnap.exists()) {
-                map[tid] = { id: tSnap.id, ...(tSnap.data() as Omit<Tournament, 'id'>) };
-              }
-            } catch {
-              // Ignore unavailable tournament docs
-            }
-          }),
-        );
-        setTournamentsById(map);
+        const uniqueIds = Array.from(new Set(list.map((r) => r.tournamentId).filter(Boolean)));
+        const map = await fetchMissingTournaments(firestore, uniqueIds);
+        if (!cancelled) {
+          setTournamentsById((prev) => ({ ...prev, ...map }));
+        }
       },
       () => {},
     );
 
-    const resQuery = query(
-      collection(db, 'match_results'),
-      where('userId', '==', user.uid),
-      limit(50),
-    );
-    const unsubResults = onSnapshot(
-      resQuery,
-      (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<MatchResult, 'id'>) }))
-          .sort(
-            (a, b) =>
-              (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0),
-          );
-        setMatchResults(list);
-      },
-      () => {},
-    );
+    void fetchUserMatchResultsCached(user.uid, refreshTick > 0)
+      .then((list) => {
+        if (!cancelled) setMatchResults(list);
+      })
+      .catch(() => {});
 
     return () => {
+      cancelled = true;
       unsubRegs();
-      unsubResults();
     };
   }, [authReady, user, refreshTick]);
 
@@ -998,6 +964,12 @@ export function AssistantPage() {
 
   const handleRefresh = () => {
     setRefreshing(true);
+    if (user) {
+      invalidateUserMatchResultsCache(user.uid);
+      invalidateUserWithdrawalsCache(user.uid);
+    }
+    void refreshWithdrawals();
+    void refreshSettings();
     setRefreshTick((t) => t + 1);
     window.setTimeout(() => {
       setRefreshing(false);

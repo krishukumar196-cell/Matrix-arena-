@@ -100,13 +100,13 @@ export interface UsedUtr {
   createdAt: Timestamp | null;
 }
 
-export type ProofType = 'payment' | 'result';
+export type ProofType = 'payment' | 'result' | 'wallet_topup';
 
 export interface Proof {
   id: string;
   userId: string;
   type: ProofType;
-  tournamentId: string;
+  tournamentId?: string;
   imageDataUrl: string;
   createdAt: Timestamp | null;
 }

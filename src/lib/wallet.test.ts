@@ -48,7 +48,7 @@ test('validateWalletAmountStep validates amount bounds and enabled status before
   assert.equal(ok.points, 300);
 });
 
-test('validateWalletTopupForm enforces enabled flag, deposit limits, and 12-digit UTR', () => {
+test('validateWalletTopupForm accepts 12-digit UTR, alphanumeric TXN ID (>=6 chars), or payment screenshot', () => {
   const settings = {
     isEnabled: true,
     minDeposit: 20,
@@ -63,8 +63,21 @@ test('validateWalletTopupForm enforces enabled flag, deposit limits, and 12-digi
   );
   assert.equal(validateWalletTopupForm('10', '123456789012', settings).valid, false);
   assert.equal(validateWalletTopupForm('10000', '123456789012', settings).valid, false);
-  assert.equal(validateWalletTopupForm('100', '12345', settings).valid, false);
-  assert.equal(validateWalletTopupForm('100', '12345678901a', settings).valid, false);
+  // Missing both TXN ID and screenshot is rejected
+  assert.equal(validateWalletTopupForm('100', '', settings, false).valid, false);
+  // Short TXN ID (< 6 chars) is rejected even if screenshot present
+  assert.equal(validateWalletTopupForm('100', '12345', settings, false).valid, false);
+  assert.equal(validateWalletTopupForm('100', 'TXN12', settings, true).valid, false);
+
+  // Alphanumeric TXN ID accepted (FamPay / GPay / PhonePe)
+  const txnOk = validateWalletTopupForm('100', 'FMP_2412-ABC99', settings, false);
+  assert.equal(txnOk.valid, true);
+  assert.equal(txnOk.utrNumber, 'FMP_2412-ABC99');
+
+  // Screenshot-only submission accepted with empty utrNumber
+  const screenshotOnly = validateWalletTopupForm('150', '   ', settings, true);
+  assert.equal(screenshotOnly.valid, true);
+  assert.equal(screenshotOnly.utrNumber, '');
 
   const ok = validateWalletTopupForm('250', '412345678901', {
     ...settings,

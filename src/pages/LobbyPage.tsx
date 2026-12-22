@@ -10,15 +10,11 @@ import {
   Play,
   Trophy,
 } from 'lucide-react';
-import {
-  collection,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  where,
-} from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  fetchVerifiedRankingsCached,
+  subscribeActiveTournaments,
+} from '../lib/firestoreCache';
 import {
   aggregatePlayerRankings,
   formatInr,
@@ -33,7 +29,7 @@ import {
   usePlayerConfig,
 } from '../hooks/usePlayerConfig';
 import { formatPoints } from '../lib/wallet';
-import type { MatchResult, Tournament, TournamentMode, TournamentStatus } from '../types/models';
+import type { MatchResult, Tournament } from '../types/models';
 
 export function LobbyPage() {
   const { user } = useAuth();
@@ -53,69 +49,29 @@ export function LobbyPage() {
   useEffect(() => {
     if (!db) return;
 
-    const q = query(
-      collection(db, 'tournaments'),
-      orderBy('startTime', 'desc'),
-      limit(80),
-    );
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const items: Tournament[] = snapshot.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            title: String(data.title ?? ''),
-            mode: data.mode as TournamentMode,
-            map: data.map,
-            entryFee: Number(data.entryFee ?? 0),
-            prizePool: Number(data.prizePool ?? 0),
-            perKillPrize: Number(data.perKillPrize ?? 0),
-            prizeBreakdown: (data.prizeBreakdown ?? {}) as Record<string, number>,
-            scoringRules: data.scoringRules ?? { kill: 1, placement: {} },
-            maxSlots: Number(data.maxSlots ?? 48),
-            filledSlots: Number(data.filledSlots ?? 0),
-            startTime: data.startTime,
-            revealAt: data.revealAt,
-            status: data.status as TournamentStatus,
-            rules: String(data.rules ?? ''),
-            upiId: String(data.upiId ?? ''),
-            upiQrDataUrl: String(data.upiQrDataUrl ?? ''),
-            posterDataUrl: typeof data.posterDataUrl === 'string' ? data.posterDataUrl : '',
-            createdAt: data.createdAt ?? null,
-          };
-        });
+    return subscribeActiveTournaments(
+      (items) => {
         setTournaments(items);
       },
       (error) => {
         handleFirestoreError(error, OperationType.LIST, 'tournaments');
       },
     );
-
-    return unsubscribe;
   }, []);
 
   useEffect(() => {
     if (!db) return;
-    const rankingsQuery = query(
-      collection(db, 'match_results'),
-      where('verificationStatus', '==', 'verified'),
-      limit(150),
-    );
-    const unsub = onSnapshot(
-      rankingsQuery,
-      (snap) => {
-        setVerifiedResults(
-          snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<MatchResult, 'id'>),
-          })),
-        );
-      },
-      () => {},
-    );
-    return unsub;
+    let cancelled = false;
+    void fetchVerifiedRankingsCached(false)
+      .then((list) => {
+        if (!cancelled) {
+          setVerifiedResults(list);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const playerRankings = useMemo(

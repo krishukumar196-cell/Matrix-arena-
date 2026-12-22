@@ -1,17 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   addDoc,
   collection,
   doc,
-  limit,
-  onSnapshot,
-  query,
   runTransaction,
   serverTimestamp,
-  where,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, isFirebaseConfigured, OperationType } from '../lib/firebase';
-import { sortTopupsNewestFirst } from '../lib/wallet';
+import {
+  fetchPaymentSettingsCached,
+  fetchUserWalletWithdrawalsCached,
+  invalidateUserWithdrawalsCache,
+  readWarmPaymentSettingsSync,
+  subscribeUserWalletTopups,
+  subscribeWalletBalance,
+} from '../lib/firestoreCache';
 import { useAuth } from './useAuth';
 import type { PaymentSettings, WalletTopup, WalletWithdrawal } from '../types/models';
 
@@ -29,16 +32,10 @@ export function useWalletBalance() {
     }
 
     setLoading(true);
-    const ref = doc(db, 'wallets', user.uid);
-    const unsub = onSnapshot(
-      ref,
-      (snap) => {
-        if (snap.exists()) {
-          const raw = Number(snap.data().balance ?? 0);
-          setBalance(Number.isFinite(raw) ? raw : 0);
-        } else {
-          setBalance(0);
-        }
+    const unsub = subscribeWalletBalance(
+      user.uid,
+      (bal) => {
+        setBalance(bal);
         setLoading(false);
       },
       (err) => {
@@ -59,9 +56,27 @@ export function useWalletBalance() {
 
 export function usePaymentSettings() {
   const { user, authReady } = useAuth();
-  const [settings, setSettings] = useState<PaymentSettings | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [settings, setSettings] = useState<PaymentSettings | null>(() => readWarmPaymentSettingsSync());
+  const [loading, setLoading] = useState<boolean>(() => readWarmPaymentSettingsSync() === null);
   const [error, setError] = useState<string | null>(null);
+
+  const loadSettings = useCallback(async (forceRefresh = false) => {
+    if (!db || !isFirebaseConfigured || !user) {
+      setSettings(null);
+      setLoading(false);
+      return;
+    }
+    setLoading((prev) => prev || forceRefresh);
+    setError(null);
+    try {
+      const result = await fetchPaymentSettingsCached(forceRefresh);
+      setSettings(result);
+    } catch {
+      setError('Unable to load payment settings right now.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -71,48 +86,40 @@ export function usePaymentSettings() {
       return;
     }
 
+    let cancelled = false;
+    const warm = readWarmPaymentSettingsSync();
+    if (warm) {
+      setSettings(warm);
+      setLoading(false);
+      return () => {
+        cancelled = true;
+      };
+    }
+
     setLoading(true);
     setError(null);
-    const ref = doc(db, 'app_config', 'payment_settings');
-    const unsub = onSnapshot(
-      ref,
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          setSettings({
-            upiId: String(data.upiId ?? ''),
-            payeeName: String(data.payeeName ?? ''),
-            upiQrDataUrl: String(data.upiQrDataUrl ?? ''),
-            pointsPerRupee: Number(data.pointsPerRupee ?? 1) || 1,
-            minDeposit: Number(data.minDeposit ?? 10) || 10,
-            maxDeposit: Number(data.maxDeposit ?? 10000) || 10000,
-            minWithdraw:
-              data.minWithdraw !== undefined && Number(data.minWithdraw) > 0
-                ? Number(data.minWithdraw)
-                : 10,
-            instructions: String(data.instructions ?? ''),
-            isEnabled: data.isEnabled !== false,
-          });
-        } else {
-          setSettings(null);
+    void fetchPaymentSettingsCached(false)
+      .then((result) => {
+        if (!cancelled) {
+          setSettings(result);
+          setLoading(false);
         }
-        setLoading(false);
-      },
-      (err) => {
-        setError('Unable to load payment settings right now.');
-        setLoading(false);
-        try {
-          handleFirestoreError(err, OperationType.GET, 'app_config/payment_settings');
-        } catch {
-          // Surface inline error banner rather than crashing page
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError('Unable to load payment settings right now.');
+          setLoading(false);
         }
-      },
-    );
+      });
 
-    return unsub;
+    return () => {
+      cancelled = true;
+    };
   }, [authReady, user?.uid]);
 
-  return { settings, loading, error };
+  const refresh = useCallback(() => loadSettings(true), [loadSettings]);
+
+  return { settings, loading, error, refresh };
 }
 
 export function useUserWalletTopups() {
@@ -131,30 +138,10 @@ export function useUserWalletTopups() {
 
     setLoading(true);
     setError(null);
-    const q = query(
-      collection(db, 'wallet_topups'),
-      where('userId', '==', user.uid),
-      limit(50),
-    );
-
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const list: WalletTopup[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            userId: String(data.userId ?? ''),
-            amount: Number(data.amount ?? 0),
-            points: Number(data.points ?? 0),
-            utrNumber: String(data.utrNumber ?? ''),
-            paymentProofId: String(data.paymentProofId ?? ''),
-            status: (data.status as WalletTopup['status']) || 'pending',
-            adminNote: String(data.adminNote ?? ''),
-            createdAt: data.createdAt ?? null,
-          };
-        });
-        setTopups(sortTopupsNewestFirst(list));
+    const unsub = subscribeUserWalletTopups(
+      user.uid,
+      (list) => {
+        setTopups(list);
         setLoading(false);
       },
       (err) => {
@@ -174,25 +161,52 @@ export function useUserWalletTopups() {
   return { topups, loading, error };
 }
 
+const TOPUP_ALERT_WEBHOOK_URL =
+  'https://ais-pre-cybgbs6n4vjocchfden3ut-483337266348.asia-northeast1.run.app/api/public/topup-alert';
+
 export async function submitWalletTopup(params: {
   userId: string;
   amount: number;
   points: number;
   utrNumber: string;
+  imageDataUrl?: string;
 }): Promise<string> {
   if (!db) throw new Error('Firebase is not configured.');
+
+  let proofId = '';
+  if (params.imageDataUrl) {
+    try {
+      const proofRef = await addDoc(collection(db, 'proofs'), {
+        userId: params.userId,
+        imageDataUrl: params.imageDataUrl,
+        type: 'wallet_topup',
+        createdAt: serverTimestamp(),
+      });
+      proofId = proofRef.id;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'proofs');
+    }
+  }
+
   try {
-    const docRef = await addDoc(collection(db, 'wallet_topups'), {
+    const topupRef = await addDoc(collection(db, 'wallet_topups'), {
       userId: params.userId,
-      amount: params.amount,
+      amount: Number(params.amount),
       points: params.points,
       utrNumber: params.utrNumber,
-      paymentProofId: '',
+      paymentProofId: proofId || '',
       status: 'pending',
       adminNote: '',
       createdAt: serverTimestamp(),
     });
-    return docRef.id;
+
+    fetch(TOPUP_ALERT_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topupId: topupRef.id }),
+    }).catch(() => {});
+
+    return topupRef.id;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, 'wallet_topups');
   }
@@ -204,6 +218,29 @@ export function useUserWalletWithdrawals() {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  const loadWithdrawals = useCallback(async (forceRefresh = false) => {
+    if (!db || !isFirebaseConfigured || !user) {
+      setWithdrawals([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const list = await fetchUserWalletWithdrawalsCached(user.uid, forceRefresh);
+      setWithdrawals(list);
+    } catch (err) {
+      setError('Unable to load withdrawal history.');
+      try {
+        handleFirestoreError(err, OperationType.LIST, 'wallet_withdrawals');
+      } catch {
+        // Keep history panel resilient
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
   useEffect(() => {
     if (!authReady) return;
     if (!db || !isFirebaseConfigured || !user) {
@@ -212,52 +249,36 @@ export function useUserWalletWithdrawals() {
       return;
     }
 
+    let cancelled = false;
     setLoading(true);
     setError(null);
-    const q = query(
-      collection(db, 'wallet_withdrawals'),
-      where('userId', '==', user.uid),
-      limit(50),
-    );
-
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const list: WalletWithdrawal[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            userId: String(data.userId ?? ''),
-            userName: String(data.userName ?? ''),
-            ffIgn: String(data.ffIgn ?? ''),
-            upiId: String(data.upiId ?? ''),
-            points: Number(data.points ?? 0),
-            amount: Number(data.amount ?? 0),
-            status: (data.status as WalletWithdrawal['status']) || 'pending',
-            payoutReference: String(data.payoutReference ?? ''),
-            adminNote: String(data.adminNote ?? ''),
-            balanceDeducted: data.balanceDeducted === true,
-            createdAt: data.createdAt ?? null,
-          };
-        });
-        setWithdrawals(sortTopupsNewestFirst(list));
-        setLoading(false);
-      },
-      (err) => {
-        setError('Unable to load withdrawal history.');
-        setLoading(false);
-        try {
-          handleFirestoreError(err, OperationType.LIST, 'wallet_withdrawals');
-        } catch {
-          // Keep history panel resilient
+    void fetchUserWalletWithdrawalsCached(user.uid, false)
+      .then((list) => {
+        if (!cancelled) {
+          setWithdrawals(list);
+          setLoading(false);
         }
-      },
-    );
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError('Unable to load withdrawal history.');
+          setLoading(false);
+          try {
+            handleFirestoreError(err, OperationType.LIST, 'wallet_withdrawals');
+          } catch {
+            // Keep history panel resilient
+          }
+        }
+      });
 
-    return unsub;
+    return () => {
+      cancelled = true;
+    };
   }, [authReady, user?.uid]);
 
-  return { withdrawals, loading, error };
+  const refresh = useCallback(() => loadWithdrawals(true), [loadWithdrawals]);
+
+  return { withdrawals, loading, error, refresh };
 }
 
 export async function submitWalletWithdrawal(params: {
@@ -312,6 +333,7 @@ export async function submitWalletWithdrawal(params: {
       });
     });
 
+    invalidateUserWithdrawalsCache(params.userId);
     return withdrawalRef.id;
   } catch (err) {
     const code = (err as { code?: string } | null)?.code;

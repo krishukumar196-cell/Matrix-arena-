@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, Trophy } from 'lucide-react';
-import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { ArrowLeft, Loader2, RefreshCw, Trophy } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  fetchCompletedTournamentsCached,
+  subscribeActiveTournaments,
+} from '../lib/firestoreCache';
 import {
   MAP_VISUALS,
   decodeCustomFolderParam,
@@ -22,7 +25,7 @@ import {
   usePlayerConfig,
 } from '../hooks/usePlayerConfig';
 import { CountdownTimer } from '../components/CountdownTimer';
-import type { Tournament, TournamentMode, TournamentStatus } from '../types/models';
+import type { Tournament } from '../types/models';
 
 type StatusTab = 'upcoming' | 'live' | 'completed';
 
@@ -62,8 +65,11 @@ export function TournamentListPage() {
 
   const { customization, modes, getMapPosterUrl, loading: configLoading } = usePlayerConfig();
   const [activeTab, setActiveTab] = useState<StatusTab>(initialTab);
-  const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [activeTournaments, setActiveTournaments] = useState<Tournament[]>([]);
+  const [completedTournaments, setCompletedTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingCompleted, setLoadingCompleted] = useState(false);
+  const [completedLoaded, setCompletedLoaded] = useState(false);
 
   useEffect(() => {
     if (status === 'live' || status === 'completed' || status === 'upcoming') {
@@ -71,40 +77,15 @@ export function TournamentListPage() {
     }
   }, [status]);
 
+  // Real-time listener ONLY for active matches (upcoming + live, limit 30)
   useEffect(() => {
     if (!db) {
       setLoading(false);
       return;
     }
-    const q = query(collection(db, 'tournaments'), orderBy('startTime', 'desc'), limit(80));
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const items: Tournament[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            title: String(data.title ?? ''),
-            mode: data.mode as TournamentMode,
-            map: data.map,
-            entryFee: Number(data.entryFee ?? 0),
-            prizePool: Number(data.prizePool ?? 0),
-            perKillPrize: Number(data.perKillPrize ?? 0),
-            prizeBreakdown: (data.prizeBreakdown ?? {}) as Record<string, number>,
-            scoringRules: data.scoringRules ?? { kill: 1, placement: {} },
-            maxSlots: Number(data.maxSlots ?? 48),
-            filledSlots: Number(data.filledSlots ?? 0),
-            startTime: data.startTime,
-            revealAt: data.revealAt,
-            status: data.status as TournamentStatus,
-            rules: String(data.rules ?? ''),
-            upiId: String(data.upiId ?? ''),
-            upiQrDataUrl: String(data.upiQrDataUrl ?? ''),
-            posterDataUrl: typeof data.posterDataUrl === 'string' ? data.posterDataUrl : '',
-            createdAt: data.createdAt ?? null,
-          };
-        });
-        setTournaments(items);
+    return subscribeActiveTournaments(
+      (items) => {
+        setActiveTournaments(items);
         setLoading(false);
       },
       (error) => {
@@ -112,8 +93,27 @@ export function TournamentListPage() {
         handleFirestoreError(error, OperationType.LIST, 'tournaments');
       },
     );
-    return unsub;
   }, []);
+
+  const loadCompleted = useCallback(async (forceRefresh = false) => {
+    if (!db) return;
+    setLoadingCompleted(true);
+    try {
+      const items = await fetchCompletedTournamentsCached(forceRefresh);
+      setCompletedTournaments(items);
+      setCompletedLoaded(true);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'tournaments');
+    } finally {
+      setLoadingCompleted(false);
+    }
+  }, []);
+
+  // Load completed results ON-DEMAND only when Results tab is active
+  useEffect(() => {
+    if (!isContestStatusRoute || activeTab !== 'completed' || completedLoaded) return;
+    void loadCompleted(false);
+  }, [isContestStatusRoute, activeTab, completedLoaded, loadCompleted]);
 
   const normalizedCategory = category === 'paid' || category === 'free' ? category : 'all';
   const customFolderLabel = decodeCustomFolderParam(mode);
@@ -139,7 +139,7 @@ export function TournamentListPage() {
   }, [modes, mode, customFolderLabel]);
 
   const baseMatches = useMemo(() => {
-    return tournaments.filter((t) => {
+    return activeTournaments.filter((t) => {
       if (t.status === 'cancelled') return false;
       if (!isContestStatusRoute) {
         if (t.status !== 'upcoming') return false;
@@ -153,35 +153,35 @@ export function TournamentListPage() {
       }
       return true;
     });
-  }, [tournaments, isContestStatusRoute, normalizedCategory, normalizedMode, matchedConfiguredMode]);
+  }, [activeTournaments, isContestStatusRoute, normalizedCategory, normalizedMode, matchedConfiguredMode]);
 
   const tabCounts = useMemo(
     () => ({
       upcoming: baseMatches.filter((t) => t.status === 'upcoming').length,
       live: baseMatches.filter((t) => t.status === 'live').length,
-      completed: baseMatches.filter((t) => t.status === 'completed').length,
+      completed: completedTournaments.length,
     }),
-    [baseMatches],
+    [baseMatches, completedTournaments.length],
   );
 
-  // Auto-select a populated tab on first load for /contests/:status route
+  // Auto-select a populated active tab on first load for /contests/:status route
   const [autoSwitched, setAutoSwitched] = useState(false);
   useEffect(() => {
     if (loading || autoSwitched || !isContestStatusRoute) return;
-    if (tabCounts.upcoming === 0 && tabCounts.live > 0) {
+    if (activeTab === 'upcoming' && tabCounts.upcoming === 0 && tabCounts.live > 0) {
       setActiveTab('live');
-    } else if (tabCounts.upcoming === 0 && tabCounts.live === 0 && tabCounts.completed > 0) {
-      setActiveTab('completed');
     }
     setAutoSwitched(true);
-  }, [loading, autoSwitched, isContestStatusRoute, tabCounts]);
+  }, [loading, autoSwitched, isContestStatusRoute, activeTab, tabCounts.upcoming, tabCounts.live]);
 
   const visibleTournaments = useMemo(
     () =>
       isContestStatusRoute
-        ? baseMatches.filter((t) => t.status === activeTab)
+        ? activeTab === 'completed'
+          ? completedTournaments
+          : baseMatches.filter((t) => t.status === activeTab)
         : baseMatches,
-    [baseMatches, isContestStatusRoute, activeTab],
+    [baseMatches, completedTournaments, isContestStatusRoute, activeTab],
   );
 
   const pageTitle = isContestStatusRoute
@@ -213,23 +213,38 @@ export function TournamentListPage() {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={handleBack}
-          aria-label="Go back"
-          className="min-w-[44px] min-h-[44px] rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] flex items-center justify-center text-white shrink-0 transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-        </button>
-        <div className="min-w-0">
-          <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-accent">
-            {breadcrumb}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={handleBack}
+            aria-label="Go back"
+            className="min-w-[44px] min-h-[44px] rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] flex items-center justify-center text-white shrink-0 transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+          </button>
+          <div className="min-w-0">
+            <div className="text-[11px] font-mono uppercase tracking-[0.12em] text-accent">
+              {breadcrumb}
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-wide text-white truncate leading-tight">
+              {pageTitle}
+            </h1>
           </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-wide text-white truncate leading-tight">
-            {pageTitle}
-          </h1>
         </div>
+
+        {isContestStatusRoute && activeTab === 'completed' && (
+          <button
+            type="button"
+            onClick={() => void loadCompleted(true)}
+            disabled={loadingCompleted}
+            aria-label="Refresh results"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] text-xs font-semibold text-slate-200 shrink-0 whitespace-nowrap transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-accent ${loadingCompleted ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+        )}
       </div>
 
       {/* Status Tabs (Only for /contests/:status; hidden on Browse / Join screens) */}
@@ -254,7 +269,9 @@ export function TournamentListPage() {
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className="font-mono tabular-nums text-[11px] opacity-80">({count})</span>
+                {(tab.value !== 'completed' || completedLoaded) && (
+                  <span className="font-mono tabular-nums text-[11px] opacity-80">({count})</span>
+                )}
                 {active && <span className="absolute bottom-0 left-2 right-2 h-0.5 bg-accent" />}
               </button>
             );
@@ -263,7 +280,7 @@ export function TournamentListPage() {
       )}
 
       {/* Tournament Fixture Cards */}
-      {loading || configLoading ? (
+      {((activeTab === 'completed' && isContestStatusRoute ? loadingCompleted : loading) || configLoading) ? (
         <div className="py-16 flex justify-center">
           <Loader2 className="w-7 h-7 text-accent animate-spin" aria-label="Loading matches" />
         </div>

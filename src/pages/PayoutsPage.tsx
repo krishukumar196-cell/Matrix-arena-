@@ -1,17 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  collection,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  query,
-  where,
-} from 'firebase/firestore';
-import { CheckCircle2, Clock, Loader2, Wallet } from 'lucide-react';
+import { CheckCircle2, Clock, Loader2, RefreshCw, Wallet } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  fetchMissingTournaments,
+  fetchUserMatchResultsCached,
+} from '../lib/firestoreCache';
 import { formatInr } from '../lib/scoring';
+import { sanitizePayoutReference } from '../lib/validation';
 import { useAuth } from '../hooks/useAuth';
 import type { MatchResult, Tournament } from '../types/models';
 
@@ -20,6 +16,36 @@ export function PayoutsPage() {
   const [results, setResults] = useState<MatchResult[]>([]);
   const [tournamentsById, setTournamentsById] = useState<Record<string, Tournament>>({});
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadPayouts = useCallback(
+    async (forceRefresh = false) => {
+      if (!db || !user) {
+        setLoading(false);
+        return;
+      }
+      if (forceRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      try {
+        const allUserResults = await fetchUserMatchResultsCached(user.uid, forceRefresh);
+        const list = allUserResults.filter((r) => r.verificationStatus === 'verified');
+        setResults(list);
+
+        const uniqueIds = Array.from(new Set(list.map((r) => r.tournamentId).filter(Boolean)));
+        const map = await fetchMissingTournaments(db, uniqueIds);
+        setTournamentsById(map);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.LIST, 'match_results');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [user],
+  );
 
   useEffect(() => {
     if (!authReady) return;
@@ -27,49 +53,8 @@ export function PayoutsPage() {
       setLoading(false);
       return;
     }
-
-    const q = query(
-      collection(db, 'match_results'),
-      where('userId', '==', user.uid),
-      limit(50),
-    );
-    const unsub = onSnapshot(
-      q,
-      async (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<MatchResult, 'id'>) }))
-          .filter((r) => r.verificationStatus === 'verified')
-          .sort(
-            (a, b) =>
-              (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0),
-          );
-        setResults(list);
-
-        const uniqueIds = Array.from(new Set(list.map((r) => r.tournamentId)));
-        const map: Record<string, Tournament> = {};
-        await Promise.all(
-          uniqueIds.map(async (tid) => {
-            try {
-              const tSnap = await getDoc(doc(db!, 'tournaments', tid));
-              if (tSnap.exists()) {
-                map[tid] = { id: tSnap.id, ...(tSnap.data() as Omit<Tournament, 'id'>) };
-              }
-            } catch {
-              // Ignore
-            }
-          }),
-        );
-        setTournamentsById(map);
-        setLoading(false);
-      },
-      (error) => {
-        setLoading(false);
-        handleFirestoreError(error, OperationType.LIST, 'match_results');
-      },
-    );
-
-    return unsub;
-  }, [authReady, user]);
+    void loadPayouts(false);
+  }, [authReady, user, loadPayouts]);
 
   const totals = useMemo(() => {
     const earned = results.reduce((sum, r) => sum + r.prizeWon, 0);
@@ -113,12 +98,24 @@ export function PayoutsPage() {
             </Link>
           </p>
         </div>
-        <Link
-          to="/wallet"
-          className="inline-flex items-center justify-center min-h-[42px] px-4 rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] text-slate-200 text-xs font-semibold transition-colors shrink-0 whitespace-nowrap"
-        >
-          Wallet
-        </Link>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void loadPayouts(true)}
+            disabled={refreshing || loading}
+            aria-label="Refresh payouts"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] text-slate-200 text-xs font-semibold transition-colors whitespace-nowrap disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-accent ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+          <Link
+            to="/wallet"
+            className="inline-flex items-center justify-center min-h-[42px] px-4 rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] text-slate-200 text-xs font-semibold transition-colors shrink-0 whitespace-nowrap"
+          >
+            Wallet
+          </Link>
+        </div>
       </div>
 
       {/* KPI Strip */}
@@ -164,6 +161,7 @@ export function PayoutsPage() {
           {results.map((item) => {
             const tourney = tournamentsById[item.tournamentId];
             const isPaid = item.payoutStatus === 'paid';
+            const cleanRef = sanitizePayoutReference(item.payoutReference);
             return (
               <div
                 key={item.id}
@@ -176,9 +174,9 @@ export function PayoutsPage() {
                   <h3 className="font-display text-xl font-bold text-white">
                     {tourney?.title || item.tournamentId}
                   </h3>
-                  {isPaid && item.payoutReference && (
+                  {isPaid && cleanRef && (
                     <div className="text-xs text-emerald-300 font-mono">
-                      Payout UTR: {item.payoutReference}
+                      Payout UTR: {cleanRef}
                     </div>
                   )}
                 </div>

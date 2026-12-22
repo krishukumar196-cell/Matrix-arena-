@@ -1,7 +1,8 @@
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 import { app, db } from './firebase';
-import type { PushSettings } from '../types/models';
+import { fetchPushSettingsCached } from './firestoreCache';
+import { sanitizeAdminNote } from './validation';
 
 export interface OuterNotificationPayload {
   title: string;
@@ -130,10 +131,7 @@ export async function syncFcmPushToken(
   }
 
   try {
-    const pushSettingsSnap = await getDoc(doc(db, 'app_config', 'push_settings'));
-    const pushSettings = pushSettingsSnap.exists()
-      ? (pushSettingsSnap.data() as Partial<PushSettings>)
-      : null;
+    const pushSettings = await fetchPushSettingsCached();
     const vapidKey = typeof pushSettings?.vapidKey === 'string' ? pushSettings.vapidKey.trim() : '';
 
     if (!vapidKey || pushSettings?.enabled === false) {
@@ -174,14 +172,16 @@ export async function syncFcmPushToken(
     }
 
     foregroundUnsubscribe = onMessage(messaging, (fcmPayload) => {
-      const title =
+      const rawTitle =
         fcmPayload.notification?.title ||
         fcmPayload.data?.title ||
         'Matrix Arena Alert';
-      const body =
+      const rawBody =
         fcmPayload.notification?.body ||
         fcmPayload.data?.body ||
         'You have a new Matrix Arena update.';
+      const title = sanitizeAdminNote(rawTitle) || 'Matrix Arena Alert';
+      const body = sanitizeAdminNote(rawBody) || 'You have a new Matrix Arena update.';
       const url = fcmPayload.data?.url || fcmPayload.data?.link || '/notifications';
       const tag = fcmPayload.data?.tag || `matrix-fcm-fg-${Date.now()}`;
 

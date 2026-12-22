@@ -1,8 +1,8 @@
 type TapVariant = 'tap' | 'primary';
 
 const TAP_SAMPLE_RATE = 44100;
-const INTRO_SAMPLE_RATE = 24000;
-const INTRO_DURATION_SEC = 4.7;
+const INTRO_SAMPLE_RATE = 22050;
+const INTRO_DURATION_SEC = 3.45;
 
 let sharedCtx: AudioContext | null = null;
 let tapPcmCache: Record<TapVariant, Float32Array> | null = null;
@@ -224,7 +224,7 @@ function buildIntroPcm(): Float32Array {
   let chordP2 = 0;
   let chordP3 = 0;
 
-  const letterHits = [1.75, 1.825, 1.9, 1.975, 2.05, 2.125];
+  const letterHits = [1.52, 1.575, 1.63, 1.685, 1.74, 1.795];
 
   for (let i = 0; i < len; i++) {
     const t = i / INTRO_SAMPLE_RATE;
@@ -236,87 +236,73 @@ function buildIntroPcm(): Float32Array {
     const crispNoise = white - hpPrev;
     hpPrev = hpPrev * 0.7 + white * 0.3;
 
-    // Scene 1 (0.00s - 1.45s): Deep dark atmospheric drone & energy pulse
-    if (t < 1.55) {
-      const pulseHz = 44 + 18 * Math.min(1, t / 1.2);
+    // Dark pulse opening
+    if (t < 1.25) {
+      const pulseHz = 44 + 18 * Math.min(1, t / 0.85);
       subPhase += (2 * Math.PI * pulseHz) / INTRO_SAMPLE_RATE;
-      const swell = Math.min(1, t / 0.24) * (t > 1.2 ? Math.max(0, 1 - (t - 1.2) / 0.35) : 1);
+      const swell = Math.min(1, t / 0.22) * (t > 0.9 ? Math.max(0, 1 - (t - 0.9) / 0.35) : 1);
       sample += Math.sin(subPhase) * swell * 0.14;
       sample += lpNoise * swell * 0.025;
     }
 
-    // Scene 2 (0.45s - 1.15s): Mechanical lock snaps (cheek wings, skull halves, jaw fangs)
-    sample += addMechanicalSnap(t, 0.45, 165, 0.22, crispNoise);
-    sample += addMechanicalSnap(t, 0.68, 128, 0.26, crispNoise);
-    sample += addMechanicalSnap(t, 0.92, 92, 0.32, crispNoise);
+    // Mechanical lock snaps
+    sample += addMechanicalSnap(t, 0.28, 165, 0.22, crispNoise);
+    sample += addMechanicalSnap(t, 0.52, 128, 0.26, crispNoise);
+    sample += addMechanicalSnap(t, 0.78, 92, 0.32, crispNoise);
 
-    // Scene 2 (1.16s - 1.52s): Intense neon-green eye ignition + electrical arc crackle
-    if (t >= 1.16 && t < 1.58) {
-      const dt = t - 1.16;
+    // Neon-green eye ignition + electrical crackle
+    if (t >= 1.02 && t < 1.34) {
+      const dt = t - 1.02;
       const zapEnv = Math.min(1, dt / 0.015) * Math.exp(-dt * 8.5);
-      const zapFreq = 520 + 1350 * (1 - Math.exp(-dt * 9)) + Math.sin(dt * 190) * 140;
+      const zapFreq = 520 + 1350 * (1 - Math.exp(-dt * 10)) + Math.sin(dt * 190) * 140;
       zapPhase += (2 * Math.PI * zapFreq) / INTRO_SAMPLE_RATE;
       const crackle = Math.abs(crispNoise) > 0.55 ? crispNoise * 0.25 : crispNoise * 0.06;
       sample += (Math.sin(zapPhase) * 0.14 + crackle) * zapEnv;
     }
 
-    // Scene 2 (1.46s - 2.05s): Complete wolf/predator emblem energy flash impact
-    if (t >= 1.46 && t < 2.25) {
-      const dt = t - 1.46;
-      const subF = 112 * Math.exp(-dt * 9.5) + 40;
+    // Emblem flash impact
+    if (t >= 1.28 && t < 1.8) {
+      const dt = t - 1.28;
+      const subF = 112 * Math.exp(-dt * 9) + 40;
       flashSubPhase += (2 * Math.PI * subF) / INTRO_SAMPLE_RATE;
-      const boomEnv = Math.min(1, dt / 0.01) * Math.exp(-dt * 4.6);
-      sample += Math.sin(flashSubPhase) * boomEnv * 0.34;
-      sample += lpNoise * Math.min(1, dt / 0.025) * Math.exp(-dt * 7.2) * 0.12;
+      const boomEnv = Math.min(1, dt / 0.012) * Math.exp(-dt * 4.5);
+      sample += Math.sin(flashSubPhase) * boomEnv * 0.32;
+      sample += lpNoise * Math.min(1, dt / 0.02) * Math.exp(-dt * 6.5) * 0.1;
     }
 
-    // Scene 3 (1.75s - 2.24s): 6 sequential mechanical metallic letter hits (M-A-T-R-I-X)
+    // MATRIX letter hits
     for (let li = 0; li < letterHits.length; li++) {
-      sample += addMechanicalSnap(t, letterHits[li], 260 + li * 38, 0.16, crispNoise);
+      sample += addMechanicalSnap(t, letterHits[li], 260 + li * 38, 0.14, crispNoise);
     }
 
-    // Scene 3 (2.18s - 2.58s): Sleek neon-green metallic light sweep across MATRIX
-    if (t >= 2.18 && t < 2.62) {
-      const dt = t - 2.18;
-      const sweepEnv = Math.sin(Math.PI * Math.min(1, dt / 0.42));
-      const sf = 340 + 980 * (dt / 0.42);
-      sweepPhase += (2 * Math.PI * sf) / INTRO_SAMPLE_RATE;
-      sample += (Math.sin(sweepPhase) * 0.06 + crispNoise * 0.045) * sweepEnv;
-    }
-
-    // Scene 4 (2.55s - 3.12s): ARENA razor downward slice + neon energy burst
-    if (t >= 2.55 && t < 3.2) {
-      const dt = t - 2.55;
-      const sliceF = 1650 * Math.exp(-dt * 12) + 210;
+    // Light sweep + ARENA slice
+    if (t >= 1.98 && t < 2.42) {
+      const dt = t - 1.98;
+      const sliceF = 1550 * Math.exp(-dt * 11) + 210;
       slicePhase += (2 * Math.PI * sliceF) / INTRO_SAMPLE_RATE;
-      const sliceEnv = Math.min(1, dt / 0.012) * Math.exp(-dt * 9.5);
+      const sliceEnv = Math.min(1, dt / 0.012) * Math.exp(-dt * 8.5);
       sample += (Math.sin(slicePhase) * 0.11 + crispNoise * 0.14) * sliceEnv;
-
-      if (dt >= 0.24) {
-        const bdt = dt - 0.24;
-        const dropEnv = Math.min(1, bdt / 0.012) * Math.exp(-bdt * 4.8);
-        sample += Math.sin(2 * Math.PI * (52 + 65 * Math.exp(-bdt * 12)) * bdt) * dropEnv * 0.3;
-        sample += lpNoise * dropEnv * 0.09;
-      }
+      sweepPhase += (2 * Math.PI * (340 + 820 * Math.min(1, dt / 0.34))) / INTRO_SAMPLE_RATE;
+      sample += Math.sin(sweepPhase) * 0.05 * Math.sin(Math.PI * Math.min(1, dt / 0.38));
     }
 
-    // Scene 4 -> Scene 5 (2.80s - 4.65s): Heroic dark esports power chord & clean tail
-    if (t >= 2.8) {
-      const dt = t - 2.8;
-      const chordEnv = Math.min(1, dt / 0.045) * Math.exp(-dt * 1.45);
-      chordP1 += (2 * Math.PI * 146.83) / INTRO_SAMPLE_RATE; // D3
-      chordP2 += (2 * Math.PI * 220.0) / INTRO_SAMPLE_RATE; // A3
-      chordP3 += (2 * Math.PI * 440.0) / INTRO_SAMPLE_RATE; // A4
+    // Power chord tail
+    if (t >= 2.32) {
+      const dt = t - 2.32;
+      const chordEnv = Math.min(1, dt / 0.05) * Math.exp(-dt * 1.9);
+      chordP1 += (2 * Math.PI * 146.83) / INTRO_SAMPLE_RATE;
+      chordP2 += (2 * Math.PI * 220.0) / INTRO_SAMPLE_RATE;
+      chordP3 += (2 * Math.PI * 440.0) / INTRO_SAMPLE_RATE;
       sample +=
-        (Math.sin(chordP1) * 0.13 +
-          Math.sin(chordP2) * 0.095 +
-          Math.sin(chordP3) * 0.055) *
+        (Math.sin(chordP1) * 0.12 +
+          Math.sin(chordP2) * 0.09 +
+          Math.sin(chordP3) * 0.05) *
         chordEnv;
-      sample += lpNoise * chordEnv * 0.025;
+      sample += lpNoise * chordEnv * 0.02;
     }
 
     const masterFadeOut =
-      t > INTRO_DURATION_SEC - 0.24 ? (INTRO_DURATION_SEC - t) / 0.24 : 1;
+      t > INTRO_DURATION_SEC - 0.2 ? (INTRO_DURATION_SEC - t) / 0.2 : 1;
     out[i] = clampSample(sample * Math.max(0, masterFadeOut));
   }
 
@@ -489,28 +475,28 @@ function isIntroAudioElementPlaying(): boolean {
 
 export function startIntroSound(splashStartedAtMs: number): void {
   introSoundStarted = false;
-  const ctx = getAudioContext();
-  if (ctx) {
-    ensureIntroBuffer(ctx);
-    if (ctx.state === 'running') {
+  window.setTimeout(() => {
+    const ctx = getAudioContext();
+    if (ctx && ctx.state === 'running') {
+      ensureIntroBuffer(ctx);
       startIntroFromOffset((performance.now() - splashStartedAtMs) / 1000);
       return;
     }
-    ctx
-      .resume()
-      .then(() => {
-        if (ctx.state === 'running' && !introSoundStarted && !isIntroAudioElementPlaying()) {
-          const elapsed = (performance.now() - splashStartedAtMs) / 1000;
-          if (elapsed < 0.25) {
-            startIntroFromOffset(elapsed);
+    if (ctx && ctx.state === 'suspended') {
+      ctx
+        .resume()
+        .then(() => {
+          if (ctx.state === 'running' && !introSoundStarted && !isIntroAudioElementPlaying()) {
+            const elapsed = (performance.now() - splashStartedAtMs) / 1000;
+            if (elapsed < 0.35) {
+              ensureIntroBuffer(ctx);
+              startIntroFromOffset(elapsed);
+            }
           }
-        }
-      })
-      .catch(() => {});
-  }
-
-  // Also try HTMLAudio immediately for Android WebView (setMediaPlaybackRequiresUserGesture(false))
-  startIntroFromOffset(0);
+        })
+        .catch(() => {});
+    }
+  }, 40);
 }
 
 export function syncIntroSoundOnGesture(splashStartedAtMs: number): void {

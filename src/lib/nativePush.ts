@@ -5,8 +5,10 @@ import type {
   NotificationWillDisplayEvent,
   PushSubscriptionChangedState,
 } from 'onesignal-cordova-plugin';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
+import { fetchPushSettingsCached } from './firestoreCache';
+import { sanitizeAdminNote } from './validation';
 import {
   getNativeAndroidFcmToken,
   requestNativeAndroidNotificationPermission,
@@ -236,12 +238,9 @@ async function resolveOneSignalAppId(): Promise<string> {
   const envId = import.meta.env.VITE_ONESIGNAL_APP_ID?.trim();
   if (db) {
     try {
-      const snap = await withTimeout(getDoc(doc(db, 'app_config', 'push_settings')), 3000, null);
-      if (snap && snap.exists()) {
-        const data = snap.data() as Record<string, unknown>;
-        if (typeof data.oneSignalAppId === 'string' && data.oneSignalAppId.trim()) {
-          return data.oneSignalAppId.trim();
-        }
+      const data = await withTimeout(fetchPushSettingsCached(), 3000, null);
+      if (data && typeof data.oneSignalAppId === 'string' && data.oneSignalAppId.trim()) {
+        return data.oneSignalAppId.trim();
       }
     } catch {
       // Ignore optional config lookup error
@@ -535,8 +534,8 @@ export async function initNativeAndroidPush(
             const data = (notif?.data || {}) as Record<string, unknown>;
             handlers.onReceived({
               id: `fcm-${Date.now()}`,
-              title: notif?.title || 'Matrix Arena Alert',
-              body: notif?.body || 'Tap to view your latest update.',
+              title: sanitizeAdminNote(notif?.title) || 'Matrix Arena Alert',
+              body: sanitizeAdminNote(notif?.body) || 'Tap to view your latest update.',
               link: resolveNotificationLink(data),
             });
           }),
@@ -614,8 +613,8 @@ export async function initNativeAndroidPush(
 
       handlers.onReceived({
         id: notif.notificationId || `onesignal-${Date.now()}`,
-        title: notif.title || 'Matrix Arena Alert',
-        body: notif.body || 'Tap to view your latest update.',
+        title: sanitizeAdminNote(notif.title) || 'Matrix Arena Alert',
+        body: sanitizeAdminNote(notif.body) || 'Tap to view your latest update.',
         link,
       });
 

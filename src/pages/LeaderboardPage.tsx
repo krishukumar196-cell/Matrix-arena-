@@ -1,21 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Crown, Loader2, Search, Trophy } from 'lucide-react';
-import {
-  collection,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  where,
-} from 'firebase/firestore';
+import { Award, Crown, Loader2, RefreshCw, Search, Trophy } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  fetchLeaderboardTournamentsCached,
+  fetchTournamentResultsCached,
+  fetchVerifiedRankingsCached,
+} from '../lib/firestoreCache';
 import {
   aggregatePlayerRankings,
   formatInr,
   formatMapLabel,
   formatModeLabel,
-  sortLeaderboard,
 } from '../lib/scoring';
 import { formatPoints } from '../lib/wallet';
 import { useAuth } from '../hooks/useAuth';
@@ -34,96 +30,95 @@ export function LeaderboardPage() {
   const [loadingOverall, setLoadingOverall] = useState(true);
   const [loadingTourneys, setLoadingTourneys] = useState(true);
   const [loadingTournamentResults, setLoadingTournamentResults] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // Live subscription to all verified match results for Overall Player Points Rankings
-  useEffect(() => {
+  const loadOverall = useCallback(async (forceRefresh = false) => {
     if (!db) {
       setLoadingOverall(false);
       return;
     }
-    const q = query(
-      collection(db, 'match_results'),
-      where('verificationStatus', '==', 'verified'),
-      limit(200),
-    );
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const list = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<MatchResult, 'id'>),
-        }));
-        setAllVerifiedResults(list);
-        setLoadingOverall(false);
-      },
-      (error) => {
-        setLoadingOverall(false);
-        handleFirestoreError(error, OperationType.LIST, 'match_results');
-      },
-    );
-    return unsub;
+    setLoadingOverall(true);
+    try {
+      const list = await fetchVerifiedRankingsCached(forceRefresh);
+      setAllVerifiedResults(list);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'match_results');
+    } finally {
+      setLoadingOverall(false);
+    }
   }, []);
 
-  useEffect(() => {
+  const loadTourneys = useCallback(async (forceRefresh = false) => {
     if (!db) {
       setLoadingTourneys(false);
       return;
     }
-    const q = query(collection(db, 'tournaments'), orderBy('startTime', 'desc'), limit(50));
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const list = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<Tournament, 'id'>),
-        }));
-        setTournaments(list);
-        if (list.length > 0 && !selectedId) {
+    setLoadingTourneys(true);
+    try {
+      const list = await fetchLeaderboardTournamentsCached(forceRefresh);
+      setTournaments(list);
+      if (list.length > 0) {
+        setSelectedId((prev) => {
+          if (prev && list.some((t) => t.id === prev)) return prev;
           const preferred =
             list.find((t) => t.status === 'completed') ||
             list.find((t) => t.status === 'live') ||
             list[0];
-          setSelectedId(preferred.id);
-        }
-        setLoadingTourneys(false);
-      },
-      (error) => {
-        setLoadingTourneys(false);
-        handleFirestoreError(error, OperationType.LIST, 'tournaments');
-      },
-    );
-    return unsub;
-  }, [selectedId]);
+          return preferred.id;
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'tournaments');
+    } finally {
+      setLoadingTourneys(false);
+    }
+  }, []);
+
+  const loadTournamentStandings = useCallback(
+    async (tourneyId: string, forceRefresh = false) => {
+      if (!db || !tourneyId) {
+        setTournamentResults([]);
+        return;
+      }
+      setLoadingTournamentResults(true);
+      try {
+        const list = await fetchTournamentResultsCached(tourneyId, forceRefresh);
+        setTournamentResults(list);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.LIST, 'match_results');
+      } finally {
+        setLoadingTournamentResults(false);
+      }
+    },
+    [],
+  );
+
+  // Initial cached load for Overall Player Points Rankings & Tournament list
+  useEffect(() => {
+    void loadOverall(false);
+    void loadTourneys(false);
+  }, [loadOverall, loadTourneys]);
 
   useEffect(() => {
-    if (!db || !selectedId) {
+    if (!selectedId) {
       setTournamentResults([]);
       return;
     }
-    setLoadingTournamentResults(true);
-    const q = query(
-      collection(db, 'match_results'),
-      where('tournamentId', '==', selectedId),
-      where('verificationStatus', '==', 'verified'),
-      limit(100),
-    );
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const list = snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<MatchResult, 'id'>),
-        }));
-        setTournamentResults(sortLeaderboard(list));
-        setLoadingTournamentResults(false);
-      },
-      (error) => {
-        setLoadingTournamentResults(false);
-        handleFirestoreError(error, OperationType.LIST, 'match_results');
-      },
-    );
-    return unsub;
-  }, [selectedId]);
+    void loadTournamentStandings(selectedId, false);
+  }, [selectedId, loadTournamentStandings]);
+
+  const handleRefreshAll = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        loadOverall(true),
+        loadTourneys(true),
+        selectedId ? loadTournamentStandings(selectedId, true) : Promise.resolve(),
+      ]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const overallRankings = useMemo(
     () => aggregatePlayerRankings(allVerifiedResults),
@@ -161,42 +156,67 @@ export function LeaderboardPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white">
-          Ranks
-        </h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white">
+            Ranks
+          </h1>
+          <button
+            type="button"
+            onClick={() => void handleRefreshAll()}
+            disabled={refreshing}
+            aria-label="Refresh standings"
+            className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] text-xs font-semibold text-slate-200 whitespace-nowrap transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-accent ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+        </div>
 
-        {/* View Switcher: Overall Points vs By Tournament */}
-        <div
-          role="tablist"
-          aria-label="Ranking view"
-          className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#10131A] border border-[#222938] w-full sm:w-auto"
-        >
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            role="tab"
-            aria-selected={view === 'overall'}
-            onClick={() => setView('overall')}
-            className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-              view === 'overall'
-                ? 'bg-accent text-on-accent font-bold'
-                : 'text-slate-400 hover:text-slate-100'
-            }`}
+            onClick={() => void handleRefreshAll()}
+            disabled={refreshing}
+            aria-label="Refresh standings"
+            className="hidden md:inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] text-xs font-semibold text-slate-200 whitespace-nowrap transition-colors disabled:opacity-50"
           >
-            Overall Points
+            <RefreshCw className={`w-3.5 h-3.5 text-accent ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Refresh</span>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={view === 'tournament'}
-            onClick={() => setView('tournament')}
-            className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-              view === 'tournament'
-                ? 'bg-accent text-on-accent font-bold'
-                : 'text-slate-400 hover:text-slate-100'
-            }`}
+
+          {/* View Switcher: Overall Points vs By Tournament */}
+          <div
+            role="tablist"
+            aria-label="Ranking view"
+            className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[#10131A] border border-[#222938] w-full sm:w-auto"
           >
-            By Tournament
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'overall'}
+              onClick={() => setView('overall')}
+              className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                view === 'overall'
+                  ? 'bg-accent text-on-accent font-bold'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              Overall Points
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={view === 'tournament'}
+              onClick={() => setView('tournament')}
+              className={`min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                view === 'tournament'
+                  ? 'bg-accent text-on-accent font-bold'
+                  : 'text-slate-400 hover:text-slate-100'
+              }`}
+            >
+              By Tournament
+            </button>
+          </div>
         </div>
       </div>
 

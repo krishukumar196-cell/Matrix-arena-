@@ -1,4 +1,5 @@
 import { calculateTotalEntryFee, formatInr, formatModeLabel } from './scoring';
+import { sanitizeAdminNote, sanitizePayoutReference } from './validation';
 import { formatPoints } from './wallet';
 import type {
   MatchResult,
@@ -97,6 +98,12 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
       return;
     }
 
+    const cleanTitle = sanitizeAdminNote(doc.title);
+    const cleanBody = sanitizeAdminNote(doc.body);
+    if (!cleanTitle && !cleanBody) {
+      return;
+    }
+
     const derivedCategory: NotificationCategory =
       doc.category ||
       (doc.audience === 'tournament' ? 'match' : 'announcement');
@@ -110,8 +117,8 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
     items.push({
       id: `admin:${doc.id}`,
       category: derivedCategory,
-      title: doc.title,
-      message: doc.body,
+      title: cleanTitle || 'Tournament Update',
+      message: cleanBody,
       timestampMs: getMs(doc.createdAt) || nowMs,
       link: derivedLink,
       isImportant: true,
@@ -180,7 +187,7 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
         id: `reg:${reg.id}:rejected`,
         category: 'match',
         title: `Booking Rejected: ${tourneyTitle}`,
-        message: reg.adminNote || 'Check My Matches for details.',
+        message: sanitizeAdminNote(reg.adminNote) || 'Check My Matches for details.',
         timestampMs: createdMs,
         link: '/matches',
         isImportant: true,
@@ -191,12 +198,13 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
   // 3. Wallet Add Points (Top-ups)
   topups.forEach((top) => {
     const timeMs = getMs(top.createdAt) || nowMs;
+    const refText = top.utrNumber ? `UTR ${top.utrNumber}` : 'Screenshot Proof';
     if (top.status === 'approved') {
       items.push({
         id: `topup:${top.id}:approved`,
         category: 'wallet',
         title: `+${formatPoints(top.points)} Pts Added to Wallet`,
-        message: `${formatInr(top.amount)} top-up approved (UTR ${top.utrNumber}).`,
+        message: `${formatInr(top.amount)} top-up approved (${refText}).`,
         timestampMs: timeMs,
         link: '/wallet',
         isImportant: true,
@@ -206,7 +214,7 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
         id: `topup:${top.id}:rejected`,
         category: 'wallet',
         title: 'Add Points Request Rejected',
-        message: top.adminNote || `${formatInr(top.amount)} request (UTR ${top.utrNumber}) was rejected.`,
+        message: sanitizeAdminNote(top.adminNote) || `${formatInr(top.amount)} request (${refText}) was rejected.`,
         timestampMs: timeMs,
         link: '/wallet',
         isImportant: true,
@@ -216,7 +224,7 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
         id: `topup:${top.id}:pending`,
         category: 'wallet',
         title: 'Add Points Under Review',
-        message: `${formatInr(top.amount)} (+${formatPoints(top.points)} Pts) · UTR ${top.utrNumber}.`,
+        message: `${formatInr(top.amount)} (+${formatPoints(top.points)} Pts) · ${refText}.`,
         timestampMs: timeMs,
         link: '/wallet',
       });
@@ -226,12 +234,13 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
   // 4. Wallet Withdrawals
   withdrawals.forEach((wd) => {
     const timeMs = getMs(wd.createdAt) || nowMs;
+    const cleanRef = sanitizePayoutReference(wd.payoutReference);
     if (wd.status === 'paid') {
       items.push({
         id: `wd:${wd.id}:paid`,
         category: 'wallet',
         title: `Withdrawal Paid: ${formatInr(wd.amount)}`,
-        message: `Sent to ${wd.upiId}${wd.payoutReference ? ` · Ref: ${wd.payoutReference}` : ''}.`,
+        message: `Sent to ${wd.upiId}${cleanRef ? ` · Ref: ${cleanRef}` : ''}.`,
         timestampMs: timeMs,
         link: '/wallet',
         isImportant: true,
@@ -241,7 +250,7 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
         id: `wd:${wd.id}:approved`,
         category: 'wallet',
         title: 'Withdrawal Approved',
-        message: `${formatPoints(wd.points)} Pts (${formatInr(wd.amount)}) approved for payout to ${wd.upiId}.`,
+        message: `${formatPoints(wd.points)} Pts (${formatInr(wd.amount)}) approved & paid to ${wd.upiId}.`,
         timestampMs: timeMs,
         link: '/wallet',
         isImportant: true,
@@ -251,7 +260,7 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
         id: `wd:${wd.id}:rejected`,
         category: 'wallet',
         title: 'Withdrawal Rejected (Points Refunded)',
-        message: wd.adminNote || `${formatPoints(wd.points)} Pts returned to your wallet balance.`,
+        message: sanitizeAdminNote(wd.adminNote) || `${formatPoints(wd.points)} Pts returned to your wallet balance.`,
         timestampMs: timeMs,
         link: '/wallet',
         isImportant: true,
@@ -274,12 +283,13 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
     const tourneyTitle = tournamentsById[res.tournamentId]?.title || 'Tournament Match';
 
     if (res.verificationStatus === 'verified') {
+      const cleanPrizeRef = sanitizePayoutReference(res.payoutReference);
       if (res.prizeWon > 0 && res.payoutStatus === 'paid') {
         items.push({
           id: `res:${res.id}:verified:paid`,
           category: 'prize',
           title: `Prize Paid: ${formatInr(res.prizeWon)}!`,
-          message: `${tourneyTitle} · Rank #${res.rankPosition}, ${res.kills} Kills${res.payoutReference ? ` · Ref: ${res.payoutReference}` : ''}.`,
+          message: `${tourneyTitle} · Rank #${res.rankPosition}, ${res.kills} Kills${cleanPrizeRef ? ` · Ref: ${cleanPrizeRef}` : ''}.`,
           timestampMs: timeMs,
           link: '/payouts',
           isImportant: true,

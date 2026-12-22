@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { isFirebaseConfigured } from './lib/firebase';
 import { installGlobalTapSound } from './lib/soundEffects';
@@ -25,11 +25,29 @@ import { AssistantPage } from './pages/AssistantPage';
 import { TermsPage } from './pages/TermsPage';
 import { HelpPage } from './pages/HelpPage';
 
+const INTRO_SEEN_SESSION_KEY = 'matrix_intro_seen_v1';
+
 function AppRoutes() {
   const { user, authReady } = useAuth();
-  const [introComplete, setIntroComplete] = useState(false);
+  const [introComplete, setIntroComplete] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return window.sessionStorage.getItem(INTRO_SEEN_SESSION_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [communityPopupOpen, setCommunityPopupOpen] = useState(false);
   const popupShownRef = useRef(false);
+
+  const handleIntroComplete = useCallback(() => {
+    setIntroComplete(true);
+    try {
+      window.sessionStorage.setItem(INTRO_SEEN_SESSION_KEY, '1');
+    } catch {
+      // Ignore sessionStorage errors
+    }
+  }, []);
 
   useEffect(() => {
     if (!authReady || !user || !introComplete || popupShownRef.current) return;
@@ -55,7 +73,7 @@ function AppRoutes() {
         {!introComplete && (
           <OpeningSplashAnimation
             authReady={authReady}
-            onComplete={() => setIntroComplete(true)}
+            onComplete={handleIntroComplete}
           />
         )}
       </>
@@ -95,7 +113,7 @@ function AppRoutes() {
       {!introComplete && (
         <OpeningSplashAnimation
           authReady={authReady}
-          onComplete={() => setIntroComplete(true)}
+          onComplete={handleIntroComplete}
         />
       )}
       <StayInGameModal

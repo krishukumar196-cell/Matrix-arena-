@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   collection,
   doc,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -13,6 +14,7 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
+  RefreshCw,
   ShieldAlert,
   Users,
   Wallet,
@@ -32,6 +34,7 @@ import {
 } from '../lib/scoring';
 import {
   buildDeterministicId,
+  sanitizeAdminNote,
   validateSquadMembers,
 } from '../lib/validation';
 import { submitRegistrationTransaction } from '../lib/tournamentService';
@@ -51,6 +54,7 @@ export function TournamentDetailPage() {
   const [tournament, setTournament] = useState<Tournament | null>(null);
   const [loading, setLoading] = useState(true);
   const [approvedRegs, setApprovedRegs] = useState<Registration[]>([]);
+  const [refreshingSlots, setRefreshingSlots] = useState(false);
   const [myRegistration, setMyRegistration] = useState<Registration | null>(null);
 
   // Booking form state
@@ -107,29 +111,36 @@ export function TournamentDetailPage() {
     return unsub;
   }, [tournamentId]);
 
-  // Subscribe to approved slots list
-  useEffect(() => {
-    if (!db || !tournamentId) return;
-    const q = query(
-      collection(db, 'registrations'),
-      where('tournamentId', '==', tournamentId),
-      where('paymentStatus', '==', 'approved'),
-      limit(100),
-    );
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
+  // Load approved slots once (bounded limit 50) & refresh when user joins or taps Refresh
+  const loadApprovedRegs = useCallback(
+    async (manual = false) => {
+      if (!db || !tournamentId) return;
+      if (manual) setRefreshingSlots(true);
+      try {
+        const snap = await getDocs(
+          query(
+            collection(db, 'registrations'),
+            where('tournamentId', '==', tournamentId),
+            where('paymentStatus', '==', 'approved'),
+            limit(50),
+          ),
+        );
         const list = snap.docs
           .map((d) => ({ id: d.id, ...(d.data() as Omit<Registration, 'id'>) }))
           .sort((a, b) => (a.slotNumber ?? 999) - (b.slotNumber ?? 999));
         setApprovedRegs(list);
-      },
-      (error) => {
+      } catch (error) {
         handleFirestoreError(error, OperationType.LIST, 'registrations');
-      },
-    );
-    return unsub;
-  }, [tournamentId]);
+      } finally {
+        if (manual) setRefreshingSlots(false);
+      }
+    },
+    [tournamentId],
+  );
+
+  useEffect(() => {
+    void loadApprovedRegs(false);
+  }, [loadApprovedRegs, myRegistration?.id, submitSuccess]);
 
   // Subscribe to current user's registration if signed in
   useEffect(() => {
@@ -143,7 +154,12 @@ export function TournamentDetailPage() {
       ref,
       (snap) => {
         if (snap.exists()) {
-          setMyRegistration({ id: snap.id, ...(snap.data() as Omit<Registration, 'id'>) });
+          const raw = snap.data() as Omit<Registration, 'id'>;
+          setMyRegistration({
+            id: snap.id,
+            ...raw,
+            adminNote: sanitizeAdminNote(raw.adminNote),
+          });
         } else {
           setMyRegistration(null);
         }
@@ -494,9 +510,21 @@ export function TournamentDetailPage() {
                 <Users className="w-5 h-5 text-accent" aria-hidden="true" />
                 Approved Slots ({tournament.filledSlots}/{tournament.maxSlots})
               </h2>
-              <span className="text-xs font-mono tabular-nums text-slate-400">
-                {slots.remaining} open
-              </span>
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-mono tabular-nums text-slate-400">
+                  {slots.remaining} open
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void loadApprovedRegs(true)}
+                  disabled={refreshingSlots}
+                  aria-label="Refresh approved slots"
+                  className="inline-flex items-center gap-1 min-h-[32px] px-2.5 rounded-lg bg-[#0C0E13] hover:bg-[#171C26] border border-[#222938] text-[11px] font-semibold text-slate-300 transition-colors disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3 h-3 text-accent ${refreshingSlots ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  <span>Refresh</span>
+                </button>
+              </div>
             </div>
 
             {approvedRegs.length === 0 ? (
@@ -588,9 +616,9 @@ export function TournamentDetailPage() {
                         : `${formatPoints(totalEntryPoints)} Pts`}
                   </span>
                 </p>
-                {myRegistration?.adminNote && (
+                {sanitizeAdminNote(myRegistration?.adminNote) && (
                   <p className="text-xs text-slate-300 pt-1 border-t border-[#242A37]/60">
-                    {myRegistration.adminNote}
+                    {sanitizeAdminNote(myRegistration?.adminNote)}
                   </p>
                 )}
               </div>

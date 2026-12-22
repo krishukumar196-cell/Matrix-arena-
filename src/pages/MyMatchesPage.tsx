@@ -1,14 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  collection,
-  doc,
-  getDoc,
-  limit,
-  onSnapshot,
-  query,
-  where,
-} from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import {
   ArrowLeft,
   CalendarClock,
@@ -30,6 +22,12 @@ import {
 } from 'lucide-react';
 import { db, extractFriendlyError, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  fetchMissingTournaments,
+  fetchUserMatchResultsCached,
+  invalidateUserMatchResultsCache,
+  subscribeUserRegistrations,
+} from '../lib/firestoreCache';
+import {
   MAP_VISUALS,
   calculateTotalEntryFee,
   formatInr,
@@ -44,6 +42,7 @@ import {
   type MyMatchStageTab,
 } from '../lib/playerConfigHelpers';
 import { submitMatchResultTransaction } from '../lib/tournamentService';
+import { sanitizeAdminNote } from '../lib/validation';
 import { formatPoints } from '../lib/wallet';
 import type { CompressedImageResult } from '../lib/imageCompress';
 import { useAuth } from '../hooks/useAuth';
@@ -122,41 +121,11 @@ function RoomCredentialsBox({
     }
   }, [tournament.id, registration.paymentStatus, revealUnlocked, revealMs]);
 
+  // Read tournament_rooms/{tournamentId} ONCE only when a joined approved player opens Room Details
   useEffect(() => {
     if (!db || !revealUnlocked || registration.paymentStatus !== 'approved') return;
-    setCheckingRoom(true);
-    const roomRef = doc(db, 'tournament_rooms', tournament.id);
-    const unsub = onSnapshot(
-      roomRef,
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          const isPublished = Boolean(data.isPublished);
-          const docRevealMs = data.revealAt?.toMillis?.() ?? revealMs;
-          const canShow = isPublished && Date.now() >= docRevealMs;
-          setRoom({
-            id: snap.id,
-            roomId: String(data.roomId ?? ''),
-            roomPassword: String(data.roomPassword ?? ''),
-            isPublished: canShow,
-            revealAt: data.revealAt,
-            updatedAt: data.updatedAt ?? null,
-          });
-          setRoomPendingPublish(!canShow);
-        } else {
-          setRoom(null);
-          setRoomPendingPublish(true);
-        }
-        setCheckingRoom(false);
-      },
-      () => {
-        setRoom(null);
-        setRoomPendingPublish(true);
-        setCheckingRoom(false);
-      },
-    );
-    return unsub;
-  }, [tournament.id, revealUnlocked, registration.paymentStatus, revealMs]);
+    void fetchRoomCredentials();
+  }, [tournament.id, revealUnlocked, registration.paymentStatus, fetchRoomCredentials]);
 
   const copyValue = async (val: string, field: 'id' | 'pass') => {
     try {
@@ -172,7 +141,7 @@ function RoomCredentialsBox({
     return (
       <div className="rounded-2xl bg-rose-950/35 border border-rose-800/70 p-4 text-xs text-rose-200 space-y-1">
         <div className="font-semibold text-rose-100">Registration Rejected</div>
-        <p>{registration.adminNote || 'This booking was rejected by the organizer.'}</p>
+        <p>{sanitizeAdminNote(registration.adminNote) || 'This booking was rejected by the organizer.'}</p>
       </div>
     );
   }
@@ -340,6 +309,8 @@ export function MyMatchesPage() {
   const [activeTab, setActiveTab] = useState<MyMatchStageTab>('upcoming');
   const [autoSwitchedTab, setAutoSwitchedTab] = useState(false);
   const [selectedRegId, setSelectedRegId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [resultsLoaded, setResultsLoaded] = useState(false);
 
   // Result modal state
   const [activeSubmission, setActiveSubmission] = useState<{
@@ -357,76 +328,67 @@ export function MyMatchesPage() {
     if (!db || !user) {
       setRegistrations([]);
       setTournamentsById({});
+      setResultsByTourney({});
+      setResultsLoaded(false);
       setLoading(false);
       return;
     }
 
-    const regQuery = query(
-      collection(db, 'registrations'),
-      where('userId', '==', user.uid),
-      limit(100),
-    );
-    const unsubRegs = onSnapshot(
-      regQuery,
-      async (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<Registration, 'id'>) }))
-          .filter((reg) => reg.userId === user.uid)
-          .sort(
-            (a, b) =>
-              (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0),
-          );
+    let cancelled = false;
+    const firestore = db;
+    const unsubRegs = subscribeUserRegistrations(
+      user.uid,
+      async (list) => {
         setRegistrations(list);
-
-        // Fetch unique tournament documents
-        const uniqueIds = Array.from(new Set(list.map((r) => r.tournamentId)));
-        const map: Record<string, Tournament> = {};
-        await Promise.all(
-          uniqueIds.map(async (tid) => {
-            try {
-              const tSnap = await getDoc(doc(db!, 'tournaments', tid));
-              if (tSnap.exists()) {
-                map[tid] = { id: tSnap.id, ...(tSnap.data() as Omit<Tournament, 'id'>) };
-              }
-            } catch {
-              // Ignore missing tournament
-            }
-          }),
-        );
-        setTournamentsById(map);
-        setLoading(false);
+        const uniqueIds = Array.from(new Set(list.map((r) => r.tournamentId).filter(Boolean)));
+        const map = await fetchMissingTournaments(firestore, uniqueIds);
+        if (!cancelled) {
+          setTournamentsById((prev) => ({ ...prev, ...map }));
+          setLoading(false);
+        }
       },
       (error) => {
-        setLoading(false);
-        handleFirestoreError(error, OperationType.LIST, 'registrations');
-      },
-    );
-
-    const resQuery = query(
-      collection(db, 'match_results'),
-      where('userId', '==', user.uid),
-      limit(100),
-    );
-    const unsubResults = onSnapshot(
-      resQuery,
-      (snap) => {
-        const map: Record<string, MatchResult> = {};
-        snap.docs.forEach((d) => {
-          const data = { id: d.id, ...(d.data() as Omit<MatchResult, 'id'>) };
-          map[data.tournamentId] = data;
-        });
-        setResultsByTourney(map);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'match_results');
+        if (!cancelled) {
+          setLoading(false);
+          handleFirestoreError(error, OperationType.LIST, 'registrations');
+        }
       },
     );
 
     return () => {
+      cancelled = true;
       unsubRegs();
-      unsubResults();
     };
   }, [authReady, user]);
+
+  const loadMyResults = useCallback(
+    async (forceRefresh = false) => {
+      if (!db || !user) return;
+      if (forceRefresh) setRefreshing(true);
+      try {
+        const list = await fetchUserMatchResultsCached(user.uid, forceRefresh);
+        const map: Record<string, MatchResult> = {};
+        list.forEach((item) => {
+          map[item.tournamentId] = item;
+        });
+        setResultsByTourney(map);
+        setResultsLoaded(true);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.LIST, 'match_results');
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [user],
+  );
+
+  // Load match_results on-demand ONLY when viewing Completed tab or opening a match sheet
+  useEffect(() => {
+    if (!authReady || !db || !user || resultsLoaded) return;
+    if (activeTab === 'completed' || selectedRegId !== null) {
+      void loadMyResults(false);
+    }
+  }, [authReady, user, activeTab, selectedRegId, resultsLoaded, loadMyResults]);
 
   const tabCounts = useMemo(
     () => ({
@@ -518,6 +480,8 @@ export function MyMatchesPage() {
         kills: parsedKills,
         compressedResultDataUrl: resultProof.dataUrl,
       });
+      invalidateUserMatchResultsCache(user.uid);
+      await loadMyResults(true);
       setActiveSubmission(null);
       setResultProof(null);
     } catch (err) {
@@ -553,9 +517,21 @@ export function MyMatchesPage() {
         <h1 className="font-display text-2xl md:text-3xl font-bold tracking-wide text-white">
           My Matches
         </h1>
-        <span className="font-mono tabular-nums text-xs text-slate-400">
-          {tabCounts.upcoming + tabCounts.live + tabCounts.completed} Booked
-        </span>
+        <div className="flex items-center gap-2.5 shrink-0">
+          <span className="font-mono tabular-nums text-xs text-slate-400">
+            {tabCounts.upcoming + tabCounts.live + tabCounts.completed} Booked
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadMyResults(true)}
+            disabled={refreshing}
+            aria-label="Refresh match results"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 rounded-xl bg-[#10131A] hover:bg-[#171C26] border border-[#222938] text-xs font-semibold text-slate-200 whitespace-nowrap transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-accent ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* UPCOMING | LIVE | COMPLETED Tabs */}
@@ -909,9 +885,9 @@ export function MyMatchesPage() {
                     </div>
                   ))}
                 </div>
-                {selectedRegistration.adminNote && (
+                {sanitizeAdminNote(selectedRegistration.adminNote) && (
                   <p className="text-[11px] text-slate-400 pt-2 border-t border-[#1F2532]">
-                    {selectedRegistration.adminNote}
+                    {sanitizeAdminNote(selectedRegistration.adminNote)}
                   </p>
                 )}
               </section>

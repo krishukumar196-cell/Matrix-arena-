@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildDeterministicId,
+  formatWithdrawalAdminNote,
+  sanitizeAdminNote,
+  sanitizePayoutReference,
   validateFfUid,
   validatePhone,
   validateSquadMembers,
@@ -61,3 +64,52 @@ test('validateSquadMembers enforces mode player count and unique UIDs', () => {
 test('buildDeterministicId formats tournamentId_userId', () => {
   assert.equal(buildDeterministicId('tourney1', 'user99'), 'tourney1_user99');
 });
+
+test('sanitizeAdminNote strips automated Telegram Bot notes while preserving real admin notes', () => {
+  assert.equal(sanitizeAdminNote('Approved via Telegram Bot'), '');
+  assert.equal(sanitizeAdminNote('Approved by Telegram Bot'), '');
+  assert.equal(sanitizeAdminNote('Paid via Telegram Bot'), '');
+  assert.equal(sanitizeAdminNote('Rejected via Telegram Bot'), '');
+  assert.equal(sanitizeAdminNote('Updated via Telegram Bot'), '');
+  assert.equal(sanitizeAdminNote('Marked paid via Telegram'), '');
+  assert.equal(sanitizeAdminNote('Top-up approved from Telegram bot (@admin)'), '');
+  assert.equal(sanitizeAdminNote('Payment rejected via Telegram Bot.'), '');
+  assert.equal(sanitizeAdminNote('Withdrawal paid via TG Bot'), '');
+  assert.equal(sanitizeAdminNote('Telegram Bot: Approved'), '');
+  assert.equal(sanitizeAdminNote('Telegram Bot - Rejected'), '');
+  assert.equal(sanitizeAdminNote('Telegram Bot'), '');
+  assert.equal(sanitizeAdminNote('Invalid screenshot (Rejected via Telegram Bot)'), 'Invalid screenshot');
+  assert.equal(sanitizeAdminNote('Wrong UTR - Rejected via Telegram Bot'), 'Wrong UTR');
+  assert.equal(sanitizeAdminNote('Rejected via Telegram Bot: Invalid UTR'), 'Invalid UTR');
+  assert.equal(sanitizeAdminNote('Invalid proof rejected via Telegram Bot'), 'Invalid proof');
+  assert.equal(sanitizeAdminNote('Approved via Telegram Bot (TXN verified)'), 'TXN verified');
+  assert.equal(sanitizeAdminNote('Verified manually by admin'), 'Verified manually by admin');
+  assert.equal(
+    sanitizeAdminNote('Join our official Telegram channel @matrixarena for live updates'),
+    'Join our official Telegram channel @matrixarena for live updates',
+  );
+  assert.equal(sanitizeAdminNote('Telegram 1-Tap Payout'), '');
+  assert.equal(sanitizeAdminNote('Telegram 1-Tap Withdrawal'), '');
+});
+
+test('sanitizePayoutReference removes Telegram 1-Tap labels and keeps real UTRs', () => {
+  assert.equal(sanitizePayoutReference('Telegram 1-Tap Payout'), '');
+  assert.equal(sanitizePayoutReference('Telegram 1-Tap Withdrawal'), '');
+  assert.equal(sanitizePayoutReference('1-Tap Payout via Telegram'), '');
+  assert.equal(sanitizePayoutReference('412345678901'), '412345678901');
+  assert.equal(sanitizePayoutReference('UPI998877'), 'UPI998877');
+});
+
+test('formatWithdrawalAdminNote shows APPROVED & PAID TO UPI when withdrawal is approved or paid', () => {
+  assert.equal(formatWithdrawalAdminNote('approved', 'Approved & Deducted'), 'APPROVED & PAID TO UPI');
+  assert.equal(formatWithdrawalAdminNote('approved', ''), 'APPROVED & PAID TO UPI');
+  assert.equal(formatWithdrawalAdminNote('paid', 'Paid via Telegram Bot'), 'APPROVED & PAID TO UPI');
+  assert.equal(formatWithdrawalAdminNote('approved', 'APPROVED & PAID TO UPI'), 'APPROVED & PAID TO UPI');
+  assert.equal(
+    formatWithdrawalAdminNote('rejected', 'Invalid or Inactive UPI ID'),
+    'Invalid or Inactive UPI ID',
+  );
+  assert.equal(formatWithdrawalAdminNote('pending', ''), '');
+});
+
+

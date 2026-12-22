@@ -24,6 +24,7 @@ import {
   isFirebaseConfigured,
   OperationType,
 } from '../lib/firebase';
+import { resetSessionCachesOnSignOut } from '../lib/firestoreCache';
 import { isProfileComplete } from '../lib/validation';
 import type { UserProfile } from '../types/models';
 
@@ -81,6 +82,52 @@ async function ensureUserDoc(firebaseUser: User, initial?: Partial<SignUpProfile
   }
 }
 
+const PROFILE_CACHE_PREFIX = 'matrix_user_profile_v1_';
+
+function readCachedUserProfile(uid: string): UserProfile | null {
+  if (typeof window === 'undefined' || !uid) return null;
+  try {
+    const raw = window.localStorage.getItem(`${PROFILE_CACHE_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UserProfile>;
+    if (!parsed || typeof parsed.id !== 'string') return null;
+    return {
+      id: parsed.id,
+      fullName: String(parsed.fullName ?? ''),
+      email: String(parsed.email ?? ''),
+      ffIgn: String(parsed.ffIgn ?? ''),
+      ffUid: String(parsed.ffUid ?? ''),
+      phone: String(parsed.phone ?? ''),
+      payoutUpi: String(parsed.payoutUpi ?? ''),
+      avatarDataUrl: typeof parsed.avatarDataUrl === 'string' ? parsed.avatarDataUrl : '',
+      role: parsed.role === 'admin' ? 'admin' : 'player',
+      createdAt: null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUserProfile(uid: string, profile: UserProfile | null): void {
+  if (typeof window === 'undefined' || !uid) return;
+  try {
+    if (!profile) {
+      window.localStorage.removeItem(`${PROFILE_CACHE_PREFIX}${uid}`);
+      return;
+    }
+    const { createdAt: _ignored, ...serializable } = profile;
+    const payload = JSON.stringify(serializable);
+    if (payload.length > 90_000) {
+      const compact = { ...serializable, avatarDataUrl: '' };
+      window.localStorage.setItem(`${PROFILE_CACHE_PREFIX}${uid}`, JSON.stringify(compact));
+      return;
+    }
+    window.localStorage.setItem(`${PROFILE_CACHE_PREFIX}${uid}`, payload);
+  } catch {
+    // Ignore localStorage quota / private browsing errors
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -98,8 +145,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(firebaseUser);
       setAuthReady(true);
       if (!firebaseUser) {
+        resetSessionCachesOnSignOut();
         setProfile(null);
         setLoading(false);
+      } else {
+        const cachedProfile = readCachedUserProfile(firebaseUser.uid);
+        if (cachedProfile) {
+          setProfile(cachedProfile);
+          setLoading(false);
+        }
       }
     });
 
@@ -109,14 +163,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!authReady || !user || !db) return;
 
-    setLoading(true);
+    const cached = readCachedUserProfile(user.uid);
+    if (!cached) {
+      setLoading(true);
+    }
+
+    const safetyTimer = window.setTimeout(() => {
+      setLoading(false);
+    }, 900);
+
     const userRef = doc(db, 'users', user.uid);
     const unsubscribeProfile = onSnapshot(
       userRef,
       (snap) => {
+        window.clearTimeout(safetyTimer);
         if (snap.exists()) {
           const data = snap.data();
-          setProfile({
+          const nextProfile: UserProfile = {
             id: snap.id,
             fullName: String(data.fullName ?? ''),
             email: String(data.email ?? ''),
@@ -127,19 +190,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             avatarDataUrl: typeof data.avatarDataUrl === 'string' ? data.avatarDataUrl : '',
             role: data.role === 'admin' ? 'admin' : 'player',
             createdAt: data.createdAt ?? null,
-          });
+          };
+          setProfile(nextProfile);
+          writeCachedUserProfile(user.uid, nextProfile);
         } else {
           setProfile(null);
+          writeCachedUserProfile(user.uid, null);
         }
         setLoading(false);
       },
       (error) => {
+        window.clearTimeout(safetyTimer);
         setLoading(false);
         handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
       },
     );
 
-    return unsubscribeProfile;
+    return () => {
+      window.clearTimeout(safetyTimer);
+      unsubscribeProfile();
+    };
   }, [authReady, user]);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
@@ -229,6 +299,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    resetSessionCachesOnSignOut();
     if (!auth) return;
     await signOut(auth);
   }, []);

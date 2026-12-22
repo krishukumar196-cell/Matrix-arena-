@@ -167,15 +167,22 @@ service cloud.firestore {
     }
 
     function isValidProof(data) {
-      return data.keys().hasAll(['userId', 'type', 'tournamentId', 'imageDataUrl', 'createdAt']) &&
-        data.keys().hasOnly(['userId', 'type', 'tournamentId', 'imageDataUrl', 'createdAt']) &&
-        isValidId(data.userId) &&
-        data.type in ['payment', 'result'] &&
-        isValidId(data.tournamentId) &&
+      return isValidId(data.userId) &&
         data.imageDataUrl is string &&
         data.imageDataUrl.size() >= 20 &&
         data.imageDataUrl.size() < 350000 &&
-        data.createdAt is timestamp;
+        data.createdAt is timestamp && (
+          (
+            data.type in ['payment', 'result'] &&
+            data.keys().hasAll(['userId', 'type', 'tournamentId', 'imageDataUrl', 'createdAt']) &&
+            data.keys().hasOnly(['userId', 'type', 'tournamentId', 'imageDataUrl', 'createdAt']) &&
+            isValidId(data.tournamentId)
+          ) || (
+            data.type == 'wallet_topup' &&
+            data.keys().hasAll(['userId', 'type', 'imageDataUrl', 'createdAt']) &&
+            data.keys().hasOnly(['userId', 'type', 'imageDataUrl', 'createdAt'])
+          )
+        );
     }
 
     function isValidMatchResult(data) {
@@ -235,8 +242,11 @@ service cloud.firestore {
         isValidId(data.userId) &&
         data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
         data.points is int && data.points > 0 && data.points <= 10000000 &&
-        data.utrNumber is string && data.utrNumber.matches('^[0-9]{12}$') &&
-        data.paymentProofId is string && data.paymentProofId.size() <= 128 &&
+        data.utrNumber is string &&
+        (data.utrNumber == '' || data.utrNumber.matches('^[a-zA-Z0-9_-]{6,64}$')) &&
+        data.paymentProofId is string &&
+        (data.paymentProofId == '' || isValidId(data.paymentProofId)) &&
+        (data.utrNumber != '' || data.paymentProofId != '') &&
         data.status in ['pending', 'approved', 'rejected'] &&
         data.adminNote is string && data.adminNote.size() <= 500 &&
         data.createdAt is timestamp;
@@ -625,7 +635,10 @@ service cloud.firestore {
         isValidProof(incoming()) &&
         incoming().userId == request.auth.uid &&
         incoming().createdAt == request.time &&
-        exists(/databases/$(database)/documents/tournaments/$(incoming().tournamentId));
+        (
+          incoming().type == 'wallet_topup' ||
+          exists(/databases/$(database)/documents/tournaments/$(incoming().tournamentId))
+        );
       allow update: if false;
       allow delete: if isValidId(proofId) && isAdmin();
     }
@@ -827,7 +840,14 @@ service cloud.firestore {
         request.resource.data.userId == request.auth.uid &&
         request.resource.data.status == 'pending' &&
         request.resource.data.adminNote == '' &&
-        request.resource.data.createdAt == request.time;
+        request.resource.data.createdAt == request.time &&
+        (
+          incoming().paymentProofId == '' ||
+          (
+            exists(/databases/$(database)/documents/proofs/$(incoming().paymentProofId)) &&
+            get(/databases/$(database)/documents/proofs/$(incoming().paymentProofId)).data.userId == request.auth.uid
+          )
+        );
       allow update, delete: if isAdmin();
     }
 

@@ -44,6 +44,7 @@ function renderToDataUrl(
   targetWidth: number,
   targetHeight: number,
   quality: number,
+  forceJpeg = false,
 ): { dataUrl: string; format: 'image/webp' | 'image/jpeg' } {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(targetWidth));
@@ -56,8 +57,12 @@ function renderToDataUrl(
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-  const webpUrl = canvas.toDataURL('image/webp', quality);
   const jpegUrl = canvas.toDataURL('image/jpeg', quality);
+  if (forceJpeg) {
+    return { dataUrl: jpegUrl, format: 'image/jpeg' };
+  }
+
+  const webpUrl = canvas.toDataURL('image/webp', quality);
 
   // Use WebP when supported and smaller; fall back to JPEG otherwise
   if (webpUrl.startsWith('data:image/webp') && webpUrl.length <= jpegUrl.length) {
@@ -68,14 +73,17 @@ function renderToDataUrl(
 
 /**
  * Compresses an uploaded image file client-side using HTML5 Canvas into WebP/JPEG.
- * Enforces max width 900px, starting quality 0.65, and strictly < 200 KB output.
+ * Enforces max dimensions and byte size limits for Firestore proofs.
  */
 export async function compressImageFile(
   file: File,
   options?: {
     maxWidth?: number;
+    maxHeight?: number;
     quality?: number;
     maxBytes?: number;
+    forceJpeg?: boolean;
+    strictDataUrlLimit?: boolean;
   },
 ): Promise<CompressedImageResult> {
   if (!file.type.startsWith('image/')) {
@@ -83,36 +91,46 @@ export async function compressImageFile(
   }
 
   const maxWidth = options?.maxWidth ?? DEFAULT_MAX_WIDTH;
+  const maxHeight = options?.maxHeight;
   const maxBytes = options?.maxBytes ?? MAX_IMAGE_BYTES;
+  const forceJpeg = options?.forceJpeg ?? false;
+  const strictDataUrlLimit = options?.strictDataUrlLimit ?? false;
   let quality = options?.quality ?? DEFAULT_QUALITY;
 
   const img = await loadImageFromFile(file);
   const naturalWidth = img.naturalWidth || img.width;
   const naturalHeight = img.naturalHeight || img.height;
 
-  let scale = naturalWidth > maxWidth ? maxWidth / naturalWidth : 1;
+  const widthScale = naturalWidth > maxWidth ? maxWidth / naturalWidth : 1;
+  const heightScale = maxHeight && naturalHeight > maxHeight ? maxHeight / naturalHeight : 1;
+  let scale = Math.min(widthScale, heightScale);
   let width = Math.max(1, Math.round(naturalWidth * scale));
   let height = Math.max(1, Math.round(naturalHeight * scale));
 
-  let attempt = renderToDataUrl(img, width, height, quality);
+  let attempt = renderToDataUrl(img, width, height, quality, forceJpeg);
   let byteSize = estimateDataUrlBytes(attempt.dataUrl);
 
-  // Iteratively step down quality and then dimensions until strictly under 200 KB
+  const isOversized = (dataUrl: string, bytes: number) =>
+    bytes >= maxBytes ||
+    dataUrl.length >= 349000 ||
+    (strictDataUrlLimit && dataUrl.length >= maxBytes);
+
+  // Iteratively step down quality and then dimensions until strictly within size budget
   let safetyCounter = 0;
-  while (byteSize >= maxBytes && safetyCounter < 10) {
+  while (isOversized(attempt.dataUrl, byteSize) && safetyCounter < 10) {
     safetyCounter += 1;
     if (quality > 0.35) {
-      quality = Math.max(0.35, Number((quality - 0.1).toFixed(2)));
+      quality = Math.max(0.35, Number((quality - 0.08).toFixed(2)));
     } else {
       scale *= 0.8;
-      width = Math.max(240, Math.round(naturalWidth * scale));
+      width = Math.max(200, Math.round(naturalWidth * scale));
       height = Math.max(180, Math.round(naturalHeight * scale));
     }
-    attempt = renderToDataUrl(img, width, height, quality);
+    attempt = renderToDataUrl(img, width, height, quality, forceJpeg);
     byteSize = estimateDataUrlBytes(attempt.dataUrl);
   }
 
-  if (byteSize >= maxBytes || attempt.dataUrl.length >= 349000) {
+  if (isOversized(attempt.dataUrl, byteSize)) {
     throw new Error(
       `Compressed image is still too large (${formatBytes(byteSize)}). Please crop or choose a simpler screenshot.`,
     );

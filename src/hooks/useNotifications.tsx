@@ -9,16 +9,25 @@ import React, {
 } from 'react';
 import {
   collection,
-  doc,
-  getDoc,
+  getDocs,
   limit,
   onSnapshot,
-  orderBy,
   query,
   where,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../lib/firebase';
+import {
+  fetchBroadcastNotificationsOnce,
+  fetchMissingTournaments,
+  fetchTournamentNotificationsOnce,
+  fetchUserMatchResultsCached,
+  fetchUserWalletWithdrawalsCached,
+  subscribeActiveTournaments,
+  subscribeUserRegistrations,
+  subscribeUserWalletTopups,
+} from '../lib/firestoreCache';
 import { buildPlayerNotifications, type AppNotification } from '../lib/notifications';
+import { sanitizeAdminNote } from '../lib/validation';
 import {
   isRunningInIframe,
   registerAppServiceWorker,
@@ -138,7 +147,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [tournamentsById, setTournamentsById] = useState<Record<string, Tournament>>({});
-  const [publishedRoomsById, setPublishedRoomsById] = useState<Record<string, TournamentRoom>>({});
+  const [publishedRoomsById] = useState<Record<string, TournamentRoom>>({});
   const [recentTournaments, setRecentTournaments] = useState<Tournament[]>([]);
   const [topups, setTopups] = useState<WalletTopup[]>([]);
   const [withdrawals, setWithdrawals] = useState<WalletWithdrawal[]>([]);
@@ -387,13 +396,12 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     return () => window.clearInterval(id);
   }, []);
 
-  // Subscribe to core Firestore collections for signed-in user
+  // Subscribe via shared singletons + session/TTL cached fetches to minimize Firestore reads
   useEffect(() => {
     if (!authReady) return;
     if (!db || !isFirebaseConfigured || !user) {
       setRegistrations([]);
       setTournamentsById({});
-      setPublishedRoomsById({});
       setRecentTournaments([]);
       setTopups([]);
       setWithdrawals([]);
@@ -415,35 +423,21 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
     let unsubscribers: Array<() => void> = [];
     let cancelled = false;
+    const firestore = db;
 
     const attachTimer = window.setTimeout(() => {
-      if (cancelled || !db) return;
+      if (cancelled) return;
 
-      const unsubRegs = onSnapshot(
-        query(collection(db, 'registrations'), where('userId', '==', user.uid), limit(30)),
-        async (snap) => {
-          const list = snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<Registration, 'id'>),
-          }));
+      const unsubRegs = subscribeUserRegistrations(
+        user.uid,
+        async (list) => {
           setRegistrations(list);
-
-          const uniqueIds = Array.from(new Set(list.map((r) => r.tournamentId)));
-          const map: Record<string, Tournament> = {};
-          await Promise.all(
-            uniqueIds.map(async (tid) => {
-              try {
-                const tSnap = await getDoc(doc(db!, 'tournaments', tid));
-                if (tSnap.exists()) {
-                  map[tid] = { id: tSnap.id, ...(tSnap.data() as Omit<Tournament, 'id'>) };
-                }
-              } catch {
-                // Ignore missing tournament
-              }
-            }),
-          );
+          const uniqueIds = Array.from(new Set(list.map((r) => r.tournamentId).filter(Boolean)));
+          const fetchedMap = await fetchMissingTournaments(firestore, uniqueIds);
           if (!cancelled) {
-            setTournamentsById((prev) => ({ ...prev, ...map }));
+            if (Object.keys(fetchedMap).length > 0) {
+              setTournamentsById((prev) => ({ ...prev, ...fetchedMap }));
+            }
             markSettled();
           }
         },
@@ -452,13 +446,8 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         },
       );
 
-      const unsubTourneys = onSnapshot(
-        query(collection(db, 'tournaments'), orderBy('startTime', 'desc'), limit(15)),
-        (snap) => {
-          const items = snap.docs.map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<Tournament, 'id'>),
-          }));
+      const unsubTourneys = subscribeActiveTournaments(
+        (items) => {
           setRecentTournaments(items);
           setTournamentsById((prev) => {
             const next = { ...prev };
@@ -474,82 +463,78 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         },
       );
 
-      const unsubTopups = onSnapshot(
-        query(collection(db, 'wallet_topups'), where('userId', '==', user.uid), limit(30)),
-        (snap) => {
-          setTopups(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WalletTopup, 'id'>) })),
-          );
+      const unsubTopups = subscribeUserWalletTopups(
+        user.uid,
+        (items) => {
+          setTopups(items);
         },
         () => {},
       );
 
-      const unsubWithdrawals = onSnapshot(
-        query(collection(db, 'wallet_withdrawals'), where('userId', '==', user.uid), limit(30)),
-        (snap) => {
-          setWithdrawals(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<WalletWithdrawal, 'id'>) })),
-          );
-        },
-        () => {},
-      );
-
-      const unsubResults = onSnapshot(
-        query(collection(db, 'match_results'), where('userId', '==', user.uid), limit(30)),
-        (snap) => {
-          setMatchResults(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<MatchResult, 'id'>) })),
-          );
-        },
-        () => {},
-      );
-
-      // Realtime listeners on Firestore 'notifications' collection (audience: 'all' | 'player' + legacy)
-      const unsubAudienceAll = onSnapshot(
-        query(collection(db, 'notifications'), where('audience', '==', 'all'), limit(30)),
-        (snap) => {
-          setAllAudienceDocs(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
-          );
-        },
-        () => {},
-      );
-
+      // Personal admin notifications (single live scoped listener)
       const unsubAudiencePlayer = onSnapshot(
-        query(collection(db, 'notifications'), where('targetUserId', '==', user.uid), limit(30)),
+        query(collection(firestore, 'notifications'), where('targetUserId', '==', user.uid), limit(25)),
         (snap) => {
           setPlayerAudienceDocs(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
+            snap.docs
+              .map((d) => {
+                const raw = d.data() as Omit<NotificationDoc, 'id'>;
+                return {
+                  id: d.id,
+                  ...raw,
+                  title: sanitizeAdminNote(raw.title),
+                  body: sanitizeAdminNote(raw.body),
+                };
+              })
+              .filter((n) => Boolean(n.title || n.body)),
           );
         },
         () => {},
       );
 
-      const unsubLegacyAdmin = onSnapshot(
-        query(
-          collection(db, 'notifications'),
-          where('userId', 'in', [user.uid, 'ALL']),
-          limit(30),
-        ),
-        (snap) => {
-          setLegacyAdminDocs(
-            snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
-          );
-        },
-        () => {},
-      );
+      // Cached once-per-session / 5-minute TTL fetches (zero permanent listeners)
+      void fetchUserWalletWithdrawalsCached(user.uid)
+        .then((items) => {
+          if (!cancelled) setWithdrawals(items);
+        })
+        .catch(() => {});
 
-      unsubscribers = [
-        unsubRegs,
-        unsubTourneys,
-        unsubTopups,
-        unsubWithdrawals,
-        unsubResults,
-        unsubAudienceAll,
-        unsubAudiencePlayer,
-        unsubLegacyAdmin,
-      ];
-    }, 400);
+      void fetchUserMatchResultsCached(user.uid)
+        .then((items) => {
+          if (!cancelled) setMatchResults(items);
+        })
+        .catch(() => {});
+
+      void fetchBroadcastNotificationsOnce()
+        .then((items) => {
+          if (!cancelled) setAllAudienceDocs(items);
+        })
+        .catch(() => {});
+
+      void getDocs(
+        query(collection(firestore, 'notifications'), where('userId', '==', user.uid), limit(15)),
+      )
+        .then((snap) => {
+          if (!cancelled) {
+            setLegacyAdminDocs(
+              snap.docs
+                .map((d) => {
+                  const raw = d.data() as Omit<NotificationDoc, 'id'>;
+                  return {
+                    id: d.id,
+                    ...raw,
+                    title: sanitizeAdminNote(raw.title),
+                    body: sanitizeAdminNote(raw.body),
+                  };
+                })
+                .filter((n) => Boolean(n.title || n.body)),
+            );
+          }
+        })
+        .catch(() => {});
+
+      unsubscribers = [unsubRegs, unsubTourneys, unsubTopups, unsubAudiencePlayer];
+    }, 25);
 
     return () => {
       cancelled = true;
@@ -558,7 +543,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     };
   }, [authReady, user?.uid]);
 
-  // Joined tournament IDs for audience == 'tournament' notifications & live room publishing checks
+  // Joined tournament IDs for audience == 'tournament' notifications
   const joinedTournamentKey = useMemo(() => {
     const ids = Array.from(
       new Set(
@@ -570,7 +555,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     return ids.slice(0, 10).join(',');
   }, [registrations]);
 
-  // Subscribe to tournament-scoped admin notifications for tournaments this player joined
+  // Fetch tournament-scoped admin notifications once per session for joined tournaments
   useEffect(() => {
     if (!authReady || !db || !isFirebaseConfigured || !user || !joinedTournamentKey) {
       setTournamentAudienceDocs([]);
@@ -583,75 +568,17 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       return;
     }
 
-    const unsubTourneyNotifs = onSnapshot(
-      query(
-        collection(db, 'notifications'),
-        where('audience', '==', 'tournament'),
-        where('tournamentId', 'in', joinedIds),
-        limit(30),
-      ),
-      (snap) => {
-        setTournamentAudienceDocs(
-          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<NotificationDoc, 'id'>) })),
-        );
-      },
-      () => {},
-    );
-
-    return () => unsubTourneyNotifs();
-  }, [authReady, user?.uid, joinedTournamentKey]);
-
-  // Check tournament_rooms/{tournamentId} when a joined active match reaches revealAt so Room ID publish triggers outer alerts
-  useEffect(() => {
-    if (!authReady || !db || !isFirebaseConfigured || !user) return;
-
-    const eligibleTourneyIds = registrations
-      .filter((reg) => reg.paymentStatus === 'approved')
-      .map((reg) => tournamentsById[reg.tournamentId])
-      .filter((t): t is Tournament => {
-        if (!t || t.status === 'completed' || t.status === 'cancelled') return false;
-        const revealMs = t.revealAt?.toMillis?.() ?? 0;
-        return t.status === 'live' || (revealMs > 0 && nowMs >= revealMs);
-      })
-      .map((t) => t.id)
-      .slice(0, 5);
-
-    if (eligibleTourneyIds.length === 0) return;
-
     let cancelled = false;
-    void Promise.all(
-      eligibleTourneyIds.map(async (tid) => {
-        try {
-          const snap = await getDoc(doc(db!, 'tournament_rooms', tid));
-          if (!cancelled && snap.exists()) {
-            const roomData = snap.data() as Omit<TournamentRoom, 'id'>;
-            if (roomData.isPublished && roomData.roomId) {
-              setPublishedRoomsById((prev) => {
-                const existingRoom = prev[tid];
-                if (
-                  existingRoom &&
-                  existingRoom.roomId === roomData.roomId &&
-                  existingRoom.roomPassword === roomData.roomPassword
-                ) {
-                  return prev;
-                }
-                return {
-                  ...prev,
-                  [tid]: { id: snap.id, ...roomData },
-                };
-              });
-            }
-          }
-        } catch {
-          // Room not published yet or permission-gated until revealAt — silently retry on next tick
-        }
-      }),
-    );
+    void fetchTournamentNotificationsOnce(joinedIds).then((items) => {
+      if (!cancelled) {
+        setTournamentAudienceDocs(items);
+      }
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [authReady, user?.uid, registrations, tournamentsById, nowMs]);
+  }, [authReady, user?.uid, joinedTournamentKey]);
 
   const adminNotifications = useMemo(() => {
     const byId = new Map<string, NotificationDoc>();

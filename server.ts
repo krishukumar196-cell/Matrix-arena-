@@ -10,7 +10,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const MODEL_NAME = 'gemini-4-hydrogen';
+const CHAT_MODELS = ['gemini-4-hydrogen', 'gemini-helium', 'gemini-3.5-flash-lite'] as const;
+const VERIFY_MODELS = ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-hydrogen'] as const;
 
 function getGeminiClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -93,6 +94,79 @@ function normalizeAudioMimeType(rawMime: unknown): string {
   return allowed.has(cleaned) ? cleaned : 'audio/webm';
 }
 
+function isTransientGeminiError(err: unknown): boolean {
+  const status = (err as { statusCode?: number; status?: number } | null)?.statusCode
+    ?? (err as { status?: number } | null)?.status;
+  if (status === 429 || status === 500 || status === 502 || status === 503 || status === 504) {
+    return true;
+  }
+  const raw = (err instanceof Error ? err.message : String(err ?? '')).toLowerCase();
+  return (
+    raw.includes('503') ||
+    raw.includes('high demand') ||
+    raw.includes('unavailable') ||
+    raw.includes('resource_exhausted') ||
+    raw.includes('429') ||
+    raw.includes('timeout') ||
+    raw.includes('econnreset')
+  );
+}
+
+interface NonStreamingModelInteractionParams {
+  model: string;
+  input: Extract<Parameters<GoogleGenAI['interactions']['create']>[0], { model: string }>['input'];
+  system_instruction?: string;
+  generation_config?: Extract<
+    Parameters<GoogleGenAI['interactions']['create']>[0],
+    { model: string }
+  >['generation_config'];
+  response_format?: Extract<
+    Parameters<GoogleGenAI['interactions']['create']>[0],
+    { model: string }
+  >['response_format'];
+  store?: boolean;
+}
+
+async function createInteractionWithFallback(
+  ai: GoogleGenAI,
+  models: readonly string[],
+  buildParams: (model: string, supportsLowThinking: boolean) => NonStreamingModelInteractionParams,
+  options?: { maxAttemptsPerModel?: number; timeoutMs?: number },
+) {
+  const maxAttempts = options?.maxAttemptsPerModel ?? 2;
+  const timeoutMs = options?.timeoutMs ?? 12_000;
+  let lastError: unknown;
+  for (let i = 0; i < models.length; i += 1) {
+    const model = models[i];
+    const supportsLowThinking = model !== 'gemini-3.5-flash-lite';
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      let timerId: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          ai.interactions.create({
+            ...buildParams(model, supportsLowThinking),
+            stream: false,
+          }),
+          new Promise<never>((_, reject) => {
+            timerId = setTimeout(() => reject(new Error('Verification timeout')), timeoutMs);
+          }),
+        ]);
+      } catch (err) {
+        lastError = err;
+        if (!isTransientGeminiError(err)) {
+          throw err;
+        }
+        if (attempt + 1 < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 300));
+        }
+      } finally {
+        if (timerId !== undefined) clearTimeout(timerId);
+      }
+    }
+  }
+  throw lastError;
+}
+
 function formatGeminiError(err: unknown): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err ?? 'Unknown AI error');
   const lower = raw.toLowerCase();
@@ -102,15 +176,21 @@ function formatGeminiError(err: unknown): { status: number; message: string } {
       message: 'AI service key is not configured or invalid. Please check GEMINI_API_KEY in Settings > Secrets.',
     };
   }
+  if (lower.includes('503') || lower.includes('high demand') || lower.includes('unavailable')) {
+    return {
+      status: 503,
+      message: 'Verification server is experiencing high demand. Please try again in a few seconds.',
+    };
+  }
   if (lower.includes('resource_exhausted') || lower.includes('429')) {
     return {
       status: 429,
-      message: 'AI assistant is busy right now. Please try again in a few seconds.',
+      message: 'AI service is busy right now. Please try again in a few seconds.',
     };
   }
   return {
     status: 502,
-    message: 'Unable to reach Matrix AI right now. Please try again.',
+    message: 'Unable to reach verification service right now. Please try again.',
   };
 }
 
@@ -165,15 +245,13 @@ async function startServer() {
         : message;
 
     try {
-      const interaction = await ai.interactions.create({
-        model: MODEL_NAME,
+      const interaction = await createInteractionWithFallback(ai, CHAT_MODELS, (model, supportsLowThinking) => ({
+        model,
         input: transcriptBlock,
         system_instruction: buildSystemInstruction(language, contextSummary),
-        generation_config: {
-          thinking_level: 'low',
-        },
+        ...(supportsLowThinking ? { generation_config: { thinking_level: 'low' as const } } : {}),
         store: false,
-      });
+      }));
 
       const reply = interaction.output_text?.trim();
       if (!reply) {
@@ -183,7 +261,7 @@ async function startServer() {
 
       res.json({ reply });
     } catch (err) {
-      console.error('Matrix Assistant chat error:', err);
+      console.warn('Matrix Assistant chat fallback exhausted:', err instanceof Error ? err.message : 'Unknown error');
       const mapped = formatGeminiError(err);
       res.status(mapped.status).json({ error: mapped.message });
     }
@@ -227,8 +305,8 @@ async function startServer() {
     ].join('\n');
 
     try {
-      const interaction = await ai.interactions.create({
-        model: MODEL_NAME,
+      const interaction = await createInteractionWithFallback(ai, CHAT_MODELS, (model, supportsLowThinking) => ({
+        model,
         input: [
           {
             type: 'audio',
@@ -241,9 +319,7 @@ async function startServer() {
           },
         ],
         system_instruction: buildSystemInstruction(language, contextSummary),
-        generation_config: {
-          thinking_level: 'low',
-        },
+        ...(supportsLowThinking ? { generation_config: { thinking_level: 'low' as const } } : {}),
         response_format: {
           type: 'text',
           mime_type: 'application/json',
@@ -263,7 +339,7 @@ async function startServer() {
           },
         },
         store: false,
-      });
+      }));
 
       const rawJson = interaction.output_text?.trim() || '{}';
       let parsed: { transcript?: string; reply?: string } = {};
@@ -295,7 +371,113 @@ async function startServer() {
             : 'I could not hear clearly, please speak again.'),
       });
     } catch (err) {
-      console.error('Matrix Assistant voice error:', err);
+      console.warn('Matrix Assistant voice fallback exhausted:', err instanceof Error ? err.message : 'Unknown error');
+      const mapped = formatGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+    }
+  });
+
+  app.post('/api/wallet/verify-payment-proof', async (req: Request, res: Response) => {
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Payment screenshot verification service is temporarily unavailable.',
+      });
+      return;
+    }
+
+    const imageDataUrl =
+      typeof req.body?.imageDataUrl === 'string' ? req.body.imageDataUrl.trim() : '';
+    const dataUrlMatch = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=]+)$/i.exec(
+      imageDataUrl,
+    );
+
+    if (!dataUrlMatch || imageDataUrl.length > 500_000) {
+      res.json({
+        isPaymentProof: false,
+        message: 'Send payment proof, not this stuff.',
+      });
+      return;
+    }
+
+    const rawMime = dataUrlMatch[1].toLowerCase();
+    const mimeType = rawMime === 'image/jpg' ? 'image/jpeg' : rawMime;
+    const base64Data = dataUrlMatch[2];
+
+    const verificationSystemPrompt = [
+      'You are a strict payment proof image classifier for an esports wallet top-up system.',
+      'Your job is to determine if an uploaded image is a GENUINE digital payment proof / UPI transaction receipt screenshot.',
+      'Return isPaymentProof: true ONLY when the image is clearly a screenshot or receipt of a digital payment / money transfer (such as Google Pay / GPay, PhonePe, Paytm, FamPay, BHIM, Amazon Pay, Navi, SuperMoney, WhatsApp Pay, mobile banking app receipt, or bank transaction debit alert) showing payment confirmation, amount paid, transaction/UPI ID, or transfer receipt.',
+      'Return isPaymentProof: false for EVERYTHING ELSE, including:',
+      '- Selfies, portraits, faces, people, pets, landscapes, or regular camera photos',
+      '- Gaming screenshots (Free Fire, BGMI, etc.)',
+      '- Memes, wallpapers, cartoons, stickers, random text chats, or unrelated app screens',
+      '- Blank, solid color, heavily blurred/unreadable images, or plain QR code banners with no payment receipt',
+      'Always respond with valid JSON matching the requested schema.',
+    ].join('\n');
+
+    try {
+      const interaction = await createInteractionWithFallback(
+        ai,
+        VERIFY_MODELS,
+        (model, supportsLowThinking) => ({
+          model,
+          input: [
+            {
+              type: 'image',
+              mime_type: mimeType,
+              data: base64Data,
+            },
+            {
+              type: 'text',
+              text: 'Check whether this image is a genuine UPI or digital payment receipt screenshot. Respond strictly in JSON.',
+            },
+          ],
+          system_instruction: verificationSystemPrompt,
+          ...(supportsLowThinking ? { generation_config: { thinking_level: 'low' as const } } : {}),
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                isPaymentProof: {
+                  type: 'boolean',
+                  description:
+                    'True ONLY if this image is a real UPI/digital payment transaction screenshot or payment receipt.',
+                },
+                reason: {
+                  type: 'string',
+                  description: 'Short 1-sentence explanation.',
+                },
+              },
+              required: ['isPaymentProof', 'reason'],
+            },
+          },
+          store: false,
+        }),
+        { maxAttemptsPerModel: 1, timeoutMs: 8000 },
+      );
+
+      const rawJson = interaction.output_text?.trim() || '{}';
+      let parsed: { isPaymentProof?: boolean; reason?: string } = {};
+      try {
+        parsed = JSON.parse(rawJson) as { isPaymentProof?: boolean; reason?: string };
+      } catch {
+        parsed = { isPaymentProof: false };
+      }
+
+      if (parsed.isPaymentProof === true) {
+        res.json({ isPaymentProof: true });
+        return;
+      }
+
+      res.json({
+        isPaymentProof: false,
+        message: 'Send payment proof, not this stuff.',
+      });
+    } catch (err) {
+      console.warn('Payment proof verification fallback exhausted:', err instanceof Error ? err.message : 'Unknown error');
       const mapped = formatGeminiError(err);
       res.status(mapped.status).json({ error: mapped.message });
     }

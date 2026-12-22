@@ -1,4 +1,5 @@
 import { formatInr, formatModeLabel } from './scoring';
+import { sanitizeAdminNote, sanitizePayoutReference } from './validation';
 import { formatPoints } from './wallet';
 import type {
   MatchResult,
@@ -798,8 +799,10 @@ export function generateAssistantReply(
     ).length;
 
     const lines = sorted.slice(0, 3).map((w, idx) => {
-      const refText = w.payoutReference ? ` · Ref: ${w.payoutReference}` : '';
-      const noteText = w.status === 'rejected' && w.adminNote ? ` · Note: ${w.adminNote}` : '';
+      const cleanRef = sanitizePayoutReference(w.payoutReference);
+      const refText = cleanRef ? ` · Ref: ${cleanRef}` : '';
+      const cleanNote = sanitizeAdminNote(w.adminNote);
+      const noteText = w.status === 'rejected' && cleanNote ? ` · Note: ${cleanNote}` : '';
       return `${idx + 1}. ${formatPoints(w.points)} Pts (${formatInr(w.amount)}) → ${w.upiId} · ${w.status.toUpperCase()}${refText}${noteText}`;
     });
 

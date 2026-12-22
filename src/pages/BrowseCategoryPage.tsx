@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Loader2 } from 'lucide-react';
-import { collection, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { subscribeActiveTournaments } from '../lib/firestoreCache';
 import {
   ARENA_ARTWORK,
   encodeCustomFolderParam,
@@ -16,7 +16,7 @@ import {
   resolveModeRouteParam,
   usePlayerConfig,
 } from '../hooks/usePlayerConfig';
-import type { Tournament, TournamentMode, TournamentStatus } from '../types/models';
+import type { Tournament } from '../types/models';
 
 interface RenderFolderCard {
   id: string;
@@ -48,34 +48,8 @@ export function BrowseCategoryPage() {
       setLoading(false);
       return;
     }
-    const q = query(collection(db, 'tournaments'), orderBy('startTime', 'desc'), limit(80));
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        const items: Tournament[] = snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            title: String(data.title ?? ''),
-            mode: data.mode as TournamentMode,
-            map: data.map,
-            entryFee: Number(data.entryFee ?? 0),
-            prizePool: Number(data.prizePool ?? 0),
-            perKillPrize: Number(data.perKillPrize ?? 0),
-            prizeBreakdown: (data.prizeBreakdown ?? {}) as Record<string, number>,
-            scoringRules: data.scoringRules ?? { kill: 1, placement: {} },
-            maxSlots: Number(data.maxSlots ?? 48),
-            filledSlots: Number(data.filledSlots ?? 0),
-            startTime: data.startTime,
-            revealAt: data.revealAt,
-            status: data.status as TournamentStatus,
-            rules: String(data.rules ?? ''),
-            upiId: String(data.upiId ?? ''),
-            upiQrDataUrl: String(data.upiQrDataUrl ?? ''),
-            posterDataUrl: typeof data.posterDataUrl === 'string' ? data.posterDataUrl : '',
-            createdAt: data.createdAt ?? null,
-          };
-        });
+    return subscribeActiveTournaments(
+      (items) => {
         setTournaments(items);
         setLoading(false);
       },
@@ -84,7 +58,6 @@ export function BrowseCategoryPage() {
         handleFirestoreError(error, OperationType.LIST, 'tournaments');
       },
     );
-    return unsub;
   }, []);
 
   const categoryMatches = useMemo(() => {

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -15,11 +16,13 @@ import {
   Plus,
   QrCode,
   ReceiptText,
+  RefreshCw,
   Send,
   ShieldCheck,
   X,
   XCircle,
 } from 'lucide-react';
+import { ImageUploader } from '../components/ImageUploader';
 import { useAuth } from '../hooks/useAuth';
 import {
   submitWalletTopup,
@@ -30,6 +33,12 @@ import {
   useWalletBalance,
 } from '../hooks/useWallet';
 import { extractFriendlyError } from '../lib/firebase';
+import type { CompressedImageResult } from '../lib/imageCompress';
+import {
+  formatWithdrawalAdminNote,
+  sanitizeAdminNote,
+  sanitizePayoutReference,
+} from '../lib/validation';
 import {
   calculateWalletPoints,
   calculateWithdrawalInr,
@@ -109,29 +118,40 @@ function StepProgress({ activeStep }: { activeStep: 'amount' | 'payment' }) {
         >
           2
         </span>
-        <span className={isPayment ? 'text-white' : 'text-slate-400'}>Pay &amp; Verify UTR</span>
+        <span className={isPayment ? 'text-white' : 'text-slate-400'}>Pay &amp; Submit Proof</span>
       </div>
     </nav>
   );
 }
 
 export function WalletPage() {
-  const { user, profile, loading: authLoading } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { user, profile, authReady } = useAuth();
   const { balance, loading: balanceLoading } = useWalletBalance();
-  const { settings, loading: settingsLoading, error: settingsError } = usePaymentSettings();
+  const {
+    settings,
+    loading: settingsLoading,
+    error: settingsError,
+    refresh: refreshSettings,
+  } = usePaymentSettings();
   const { topups, loading: topupsLoading, error: topupsError } = useUserWalletTopups();
   const {
     withdrawals,
     loading: withdrawalsLoading,
     error: withdrawalsError,
+    refresh: refreshWithdrawals,
   } = useUserWalletWithdrawals();
 
-  const [step, setStep] = useState<WalletFlowStep>('overview');
+  const [step, setStep] = useState<WalletFlowStep>(() =>
+    searchParams.get('action') === 'add' ? 'amount' : 'overview',
+  );
   const [historyTab, setHistoryTab] = useState<HistoryTab>('topups');
 
   // Top-up state
   const [amountInput, setAmountInput] = useState('');
   const [utrInput, setUtrInput] = useState('');
+  const [paymentScreenshot, setPaymentScreenshot] = useState<CompressedImageResult | null>(null);
+  const [verifyingScreenshot, setVerifyingScreenshot] = useState(false);
   const [copiedUpi, setCopiedUpi] = useState(false);
 
   // Withdrawal / Payout state
@@ -202,8 +222,21 @@ export function WalletPage() {
   const handleOpenAddPoints = () => {
     setFormError(null);
     setSuccessMsg(null);
+    setPaymentScreenshot(null);
     setStep('amount');
+    if (!settings || settingsError) {
+      void refreshSettings();
+    }
   };
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'add') {
+      setStep('amount');
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const handleOpenWithdraw = () => {
     setFormError(null);
@@ -253,15 +286,72 @@ export function WalletPage() {
     }
   };
 
+  const verifyPaymentScreenshot = async (
+    result: CompressedImageResult,
+  ): Promise<string | null> => {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
+    try {
+      const configuredBase = (
+        import.meta.env.VITE_API_BASE_URL as string | undefined
+      )
+        ?.trim()
+        .replace(/\/+$/, '');
+      const apiBase =
+        configuredBase ||
+        (Capacitor.isNativePlatform()
+          ? 'https://ais-pre-j4b76735rw5qv3jgu7bms2-483337266348.asia-northeast1.run.app'
+          : '');
+      const res = await fetch(`${apiBase}/api/wallet/verify-payment-proof`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageDataUrl: result.dataUrl }),
+        signal: controller.signal,
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        isPaymentProof?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        return data.error || 'Unable to verify payment screenshot. Please try again.';
+      }
+      if (data.isPaymentProof !== true) {
+        return data.message || 'Send payment proof, not this stuff.';
+      }
+      return null;
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return 'Verification timed out. Please check your connection and upload the screenshot again.';
+      }
+      return 'Unable to verify payment screenshot right now. Please check your connection and try again.';
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
+  };
+
   const handleSubmitTopup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || verifyingScreenshot) return;
     setFormError(null);
     setSuccessMsg(null);
 
-    const validation = validateWalletTopupForm(amountInput, utrInput, settings);
-    if (!validation.valid || !validation.amount || !validation.points || !validation.utrNumber) {
-      setFormError(validation.error || 'Please check your amount and 12-digit UTR number.');
+    const validation = validateWalletTopupForm(
+      amountInput,
+      utrInput,
+      settings,
+      Boolean(paymentScreenshot?.dataUrl),
+    );
+    if (
+      !validation.valid ||
+      !validation.amount ||
+      !validation.points ||
+      validation.utrNumber === undefined
+    ) {
+      setFormError(
+        validation.error ||
+          'Please enter a valid UTR / Transaction ID or upload a payment screenshot.',
+      );
       return;
     }
 
@@ -272,16 +362,21 @@ export function WalletPage() {
         amount: validation.amount,
         points: validation.points,
         utrNumber: validation.utrNumber,
+        imageDataUrl: paymentScreenshot?.dataUrl,
       });
       setAmountInput('');
       setUtrInput('');
+      setPaymentScreenshot(null);
       setHistoryTab('topups');
       setStep('overview');
+      const refSummary = validation.utrNumber
+        ? `Ref ${validation.utrNumber}`
+        : 'Payment screenshot';
       setSuccessMsg(
-        `UTR ${validation.utrNumber} submitted for ₹${validation.amount} (+${formatPoints(validation.points)} Pts). Your balance will update as soon as an admin verifies it.`,
+        `${refSummary} submitted for ₹${validation.amount} (+${formatPoints(validation.points)} Pts). Your balance will update as soon as an admin verifies it.`,
       );
     } catch (err) {
-      setFormError(extractFriendlyError(err, 'Failed to submit UTR for verification.'));
+      setFormError(extractFriendlyError(err, 'Failed to submit payment proof for verification.'));
     } finally {
       setSubmitting(false);
     }
@@ -317,6 +412,7 @@ export function WalletPage() {
         points: validation.points,
         amount: validation.amount,
       });
+      await refreshWithdrawals();
       setWithdrawPointsInput('');
       setHistoryTab('withdrawals');
       setStep('overview');
@@ -330,7 +426,7 @@ export function WalletPage() {
     }
   };
 
-  if (authLoading) {
+  if (!authReady) {
     return (
       <div className="max-w-4xl mx-auto py-16 flex justify-center">
         <Loader2 className="w-7 h-7 text-accent animate-spin" aria-label="Loading wallet" />
@@ -616,21 +712,31 @@ export function WalletPage() {
             )}
           </div>
 
-          {settingsLoading ? (
+          {settingsLoading && !settings ? (
             <div className="py-10 flex items-center justify-center gap-3 text-sm text-slate-400">
               <Loader2 className="w-5 h-5 text-accent animate-spin" aria-hidden="true" />
               Loading deposit options...
             </div>
-          ) : settingsError ? (
+          ) : settingsError && !settings ? (
             <div
               role="alert"
-              className="rounded-xl bg-rose-950/50 border border-rose-800/70 p-4 text-sm text-rose-200 flex items-center gap-3"
+              className="rounded-xl bg-rose-950/50 border border-rose-800/70 p-4 text-sm text-rose-200 flex flex-wrap items-center justify-between gap-3"
             >
-              <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
-              {settingsError}
+              <div className="flex items-center gap-3">
+                <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>{settingsError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refreshSettings()}
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-lg bg-rose-900/60 hover:bg-rose-800/70 border border-rose-600/50 text-xs font-semibold text-white transition-colors"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                Retry
+              </button>
             </div>
           ) : !settings ? (
-            <div className="py-8 text-center space-y-2">
+            <div className="py-8 text-center space-y-3">
               <QrCode className="w-9 h-9 text-slate-500 mx-auto" aria-hidden="true" />
               <h2 className="font-display text-2xl font-bold text-white">
                 Payment Settings Not Configured Yet
@@ -638,6 +744,14 @@ export function WalletPage() {
               <p className="text-sm text-slate-400 max-w-md mx-auto">
                 The organizer has not published UPI deposit settings yet. Please check back shortly.
               </p>
+              <button
+                type="button"
+                onClick={() => void refreshSettings()}
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-4 rounded-xl bg-[#1F2532] hover:bg-[#2E384B] border border-[#394358] text-xs font-semibold text-white transition-colors"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                Refresh
+              </button>
             </div>
           ) : (
             <form onSubmit={handleProceedToPayment} noValidate className="space-y-6">
@@ -885,47 +999,78 @@ export function WalletPage() {
             )}
           </section>
 
-          {/* Right Panel: 12-Digit UTR Verification Form */}
+          {/* Right Panel: UTR / Transaction ID & Payment Screenshot Verification */}
           <section
-            aria-label="Submit UTR verification"
+            aria-label="Submit payment verification"
             className="lg:col-span-7 bg-[#10131A] border border-[#222938] rounded-2xl p-5 sm:p-6"
           >
             <h2 className="font-display text-2xl font-bold text-white">
-              Enter 12-Digit UTR
+              Submit Payment Proof
             </h2>
 
             <form onSubmit={handleSubmitTopup} noValidate className="mt-4 space-y-5">
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="wallet-utr"
                     className="block text-sm font-medium text-slate-200"
                   >
-                    UTR / Ref No.
+                    UTR Number or Transaction ID (TXN ID)
                   </label>
                   <span
-                    className={`text-xs font-mono tabular-nums ${
-                      utrInput.length === 12 ? 'text-emerald-400' : 'text-slate-400'
+                    className={`text-xs font-mono tabular-nums shrink-0 ${
+                      utrInput.trim().length >= 6 ? 'text-emerald-400' : 'text-slate-400'
                     }`}
                   >
-                    {utrInput.length}/12
+                    {utrInput.trim().length >= 6
+                      ? `${utrInput.trim().length} chars`
+                      : paymentScreenshot
+                        ? 'Optional'
+                        : 'Min 6 chars'}
                   </span>
                 </div>
                 <input
                   id="wallet-utr"
                   type="text"
-                  inputMode="numeric"
-                  maxLength={12}
+                  inputMode="text"
+                  autoCapitalize="characters"
+                  maxLength={64}
                   disabled={!depositsOpen || submitting}
                   value={utrInput}
                   onChange={(e) => {
-                    setUtrInput(e.target.value.replace(/\D/g, '').slice(0, 12));
+                    setUtrInput(e.target.value.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64));
                     setFormError(null);
                   }}
-                  placeholder="12-digit UTR number"
-                  className="w-full h-12 px-4 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-accent focus:outline-none text-base font-mono tracking-widest tabular-nums text-white disabled:opacity-50"
+                  placeholder="12-digit UTR or FamPay / GPay / PhonePe TXN ID"
+                  className="w-full h-12 px-4 rounded-xl bg-[#0C0E13] border border-[#2E3646] focus:border-accent focus:outline-none text-base font-mono tracking-wide text-white disabled:opacity-50"
                 />
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Enter 12-digit UTR or any FamPay / GPay / PhonePe Transaction ID (min 6 chars). If you cannot find the UTR/TXN ID, upload a clear Payment Screenshot below.
+                </p>
               </div>
+
+              <ImageUploader
+                label={
+                  utrInput.trim().length > 0
+                    ? 'Upload Payment Screenshot (Recommended)'
+                    : 'Upload Payment Screenshot (Required if no UTR/TXN ID)'
+                }
+                helperText="Only payment receipts / UPI screenshots allowed (max 900px JPEG, < 180 KB)."
+                value={paymentScreenshot}
+                onChange={(res) => {
+                  setPaymentScreenshot(res);
+                  setFormError(null);
+                }}
+                maxWidth={900}
+                maxHeight={900}
+                quality={0.72}
+                maxBytes={180 * 1024}
+                forceJpeg
+                strictDataUrlLimit
+                validateImage={verifyPaymentScreenshot}
+                validatingLabel="Checking if image is a payment proof..."
+                onValidatingChange={setVerifyingScreenshot}
+              />
 
               {formError && (
                 <div
@@ -939,7 +1084,7 @@ export function WalletPage() {
 
               <button
                 type="submit"
-                disabled={submitting || !depositsOpen}
+                disabled={submitting || verifyingScreenshot || !depositsOpen}
                 className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-accent to-accent-deep hover:brightness-110 text-on-accent text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
               >
                 {submitting ? (
@@ -947,7 +1092,7 @@ export function WalletPage() {
                 ) : (
                   <Send className="w-4 h-4" aria-hidden="true" />
                 )}
-                Submit UTR for Verification
+                Submit Payment for Verification
               </button>
             </form>
           </section>
@@ -983,8 +1128,7 @@ export function WalletPage() {
             <button
               type="button"
               onClick={handleOpenAddPoints}
-              disabled={settingsLoading || (settings !== null && !settings.isEnabled)}
-              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-xl bg-accent hover:brightness-110 text-on-accent text-sm font-bold transition-all whitespace-nowrap"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               Add Points
@@ -1064,42 +1208,77 @@ export function WalletPage() {
         className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <ReceiptText className="w-5 h-5 text-accent" aria-hidden="true" />
-            <h2 className="font-display text-2xl font-bold text-white">Wallet Activity</h2>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ReceiptText className="w-5 h-5 text-accent" aria-hidden="true" />
+              <h2 className="font-display text-2xl font-bold text-white">Wallet Activity</h2>
+            </div>
+            {historyTab === 'withdrawals' && (
+              <button
+                type="button"
+                onClick={() => void refreshWithdrawals()}
+                disabled={withdrawalsLoading}
+                aria-label="Refresh withdrawals"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg bg-[#0C0E13] hover:bg-[#171C26] border border-[#242A37] text-xs font-semibold text-slate-300 transition-colors disabled:opacity-50 sm:hidden"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-emerald-400 ${withdrawalsLoading ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>Refresh</span>
+              </button>
+            )}
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Wallet activity filter"
-            className="inline-flex items-center p-1 rounded-xl bg-[#0C0E13] border border-[#242A37] self-start sm:self-auto"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={historyTab === 'topups'}
-              onClick={() => setHistoryTab('topups')}
-              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                historyTab === 'topups'
-                  ? 'bg-gradient-to-r from-accent to-accent-deep text-on-accent font-bold'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            {historyTab === 'withdrawals' && (
+              <button
+                type="button"
+                onClick={() => void refreshWithdrawals()}
+                disabled={withdrawalsLoading}
+                aria-label="Refresh withdrawals"
+                className="hidden sm:inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl bg-[#0C0E13] hover:bg-[#171C26] border border-[#242A37] text-xs font-semibold text-slate-300 transition-colors disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-emerald-400 ${withdrawalsLoading ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>Refresh</span>
+              </button>
+            )}
+
+            <div
+              role="tablist"
+              aria-label="Wallet activity filter"
+              className="inline-flex items-center p-1 rounded-xl bg-[#0C0E13] border border-[#242A37]"
             >
-              Add Points ({topups.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={historyTab === 'withdrawals'}
-              onClick={() => setHistoryTab('withdrawals')}
-              className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
-                historyTab === 'withdrawals'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Withdrawals ({withdrawals.length})
-            </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={historyTab === 'topups'}
+                onClick={() => setHistoryTab('topups')}
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                  historyTab === 'topups'
+                    ? 'bg-gradient-to-r from-accent to-accent-deep text-on-accent font-bold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Add Points ({topups.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={historyTab === 'withdrawals'}
+                onClick={() => setHistoryTab('withdrawals')}
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                  historyTab === 'withdrawals'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Withdrawals ({withdrawals.length})
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1118,7 +1297,9 @@ export function WalletPage() {
             </div>
           ) : (
             <div className="divide-y divide-[#1E232E] border-t border-[#1E232E]">
-              {topups.map((item) => (
+              {topups.map((item) => {
+                const displayNote = sanitizeAdminNote(item.adminNote);
+                return (
                 <div
                   key={item.id}
                   className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
@@ -1135,19 +1316,28 @@ export function WalletPage() {
                       <StatusLabel status={item.status} />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
-                      <span className="font-mono">UTR: {item.utrNumber}</span>
+                      <span className="font-mono">
+                        {item.utrNumber ? `UTR/TXN: ${item.utrNumber}` : 'Screenshot Proof'}
+                      </span>
+                      {item.utrNumber && item.paymentProofId && (
+                        <>
+                          <span aria-hidden="true" className="text-slate-600">·</span>
+                          <span className="text-emerald-400">Screenshot</span>
+                        </>
+                      )}
                       <span aria-hidden="true" className="text-slate-600">·</span>
                       <span>{formatRecordDate(item.createdAt)}</span>
                     </div>
-                    {item.adminNote && (
+                    {displayNote && (
                       <p className="text-xs text-slate-300 bg-[#0C0E13] border border-[#202632] rounded-lg px-3 py-1.5 mt-1.5">
                         <span className="text-slate-400 font-medium">Admin Note: </span>
-                        {item.adminNote}
+                        {displayNote}
                       </p>
                     )}
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )
         ) : withdrawalsLoading ? (
@@ -1164,7 +1354,10 @@ export function WalletPage() {
           </div>
         ) : (
           <div className="divide-y divide-[#1E232E] border-t border-[#1E232E]">
-            {withdrawals.map((item) => (
+            {withdrawals.map((item) => {
+              const displayPayoutRef = sanitizePayoutReference(item.payoutReference);
+              const displayNote = formatWithdrawalAdminNote(item.status, item.adminNote);
+              return (
               <div
                 key={item.id}
                 className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
@@ -1195,20 +1388,21 @@ export function WalletPage() {
                     <span aria-hidden="true" className="text-slate-600">·</span>
                     <span>{formatRecordDate(item.createdAt)}</span>
                   </div>
-                  {item.payoutReference && (
+                  {displayPayoutRef && (
                     <p className="text-xs text-emerald-300 font-mono">
-                      Payout UTR: {item.payoutReference}
+                      Payout UTR: {displayPayoutRef}
                     </p>
                   )}
-                  {item.adminNote && (
+                  {displayNote && (
                     <p className="text-xs text-slate-300 bg-[#0C0E13] border border-[#202632] rounded-lg px-3 py-1.5 mt-1.5">
                       <span className="text-slate-400 font-medium">Admin Note: </span>
-                      {item.adminNote}
+                      {displayNote}
                     </p>
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

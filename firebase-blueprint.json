@@ -275,7 +275,7 @@
     },
     "Proof": {
       "title": "Proof",
-      "description": "Client-compressed base64 screenshot for payment verification or match result verification.",
+      "description": "Client-compressed base64 screenshot for tournament payment, match result, or wallet top-up verification.",
       "type": "object",
       "properties": {
         "userId": {
@@ -286,7 +286,7 @@
         },
         "type": {
           "type": "string",
-          "enum": ["payment", "result"]
+          "enum": ["payment", "result", "wallet_topup"]
         },
         "tournamentId": {
           "type": "string",
@@ -304,7 +304,7 @@
           "format": "date-time"
         }
       },
-      "required": ["userId", "type", "tournamentId", "imageDataUrl", "createdAt"]
+      "required": ["userId", "type", "imageDataUrl", "createdAt"]
     },
     "MatchResult": {
       "title": "MatchResult",
@@ -496,7 +496,7 @@
     },
     "WalletTopup": {
       "title": "WalletTopup",
-      "description": "Player wallet top-up request with 12-digit UTR number awaiting admin verification.",
+      "description": "Player wallet top-up request with UTR/TXN ID and/or payment screenshot proof awaiting admin verification.",
       "type": "object",
       "properties": {
         "userId": {
@@ -513,9 +513,9 @@
         },
         "utrNumber": {
           "type": "string",
-          "minLength": 12,
-          "maxLength": 12,
-          "pattern": "^[0-9]{12}$"
+          "minLength": 0,
+          "maxLength": 64,
+          "pattern": "^(|[a-zA-Z0-9_-]{6,64})$"
         },
         "paymentProofId": {
           "type": "string",

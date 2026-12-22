@@ -1,5 +1,5 @@
 import type { PaymentSettings } from '../types/models';
-import { UTR_REGEX, validateUpiId } from './validation';
+import { TXN_ID_REGEX, validateUpiId } from './validation';
 
 export function calculateWalletPoints(amount: number, pointsPerRupee: number): number {
   if (!Number.isFinite(amount) || !Number.isFinite(pointsPerRupee)) return 0;
@@ -91,6 +91,7 @@ export function validateWalletTopupForm(
   amountInput: string,
   utrInput: string,
   settings: Pick<PaymentSettings, 'isEnabled' | 'minDeposit' | 'maxDeposit' | 'pointsPerRupee'> | null,
+  hasProofScreenshot = false,
 ): TopupValidationResult {
   const amountCheck = validateWalletAmountStep(amountInput, settings);
   if (!amountCheck.valid || !amountCheck.amount || !amountCheck.points) {
@@ -98,10 +99,27 @@ export function validateWalletTopupForm(
   }
 
   const cleanUtr = utrInput.trim();
-  if (!UTR_REGEX.test(cleanUtr)) {
+  if (!cleanUtr) {
+    if (!hasProofScreenshot) {
+      return {
+        valid: false,
+        error:
+          'Enter a UTR / Transaction ID (min 6 chars) or upload a Payment Screenshot below.',
+      };
+    }
+    return {
+      valid: true,
+      amount: amountCheck.amount,
+      points: amountCheck.points,
+      utrNumber: '',
+    };
+  }
+
+  if (!TXN_ID_REGEX.test(cleanUtr)) {
     return {
       valid: false,
-      error: 'Enter a valid 12-digit numeric UTR transaction reference number.',
+      error:
+        'UTR / Transaction ID must be at least 6 characters (letters, numbers, - or _ only), or leave it blank and upload a Payment Screenshot.',
     };
   }
 

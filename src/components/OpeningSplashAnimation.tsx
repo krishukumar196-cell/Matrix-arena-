@@ -100,7 +100,7 @@ const MATRIX_LETTER_CLIPS = [
   },
 ] as const;
 
-const AMBIENT_MOTES: Mote[] = Array.from({ length: 42 }, (_, i) => {
+const AMBIENT_MOTES: Mote[] = Array.from({ length: 18 }, (_, i) => {
   const s1 = Math.sin(i * 17.31 + 1.4) * 43758.5453;
   const s2 = Math.sin(i * 67.83 + 3.2) * 24634.6345;
   const s3 = Math.sin(i * 39.47 + 5.1) * 19283.4712;
@@ -189,7 +189,7 @@ export function OpeningSplashAnimation({
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
-  // 6-scene exact esports reveal timeline (~4.6s animation + ~0.48s transition into app)
+  // Crisp 3.5s esports reveal timeline (3.2s sequence + 0.3s exit)
   useEffect(() => {
     if (prefersReducedMotion) {
       setSequenceFinished(true);
@@ -201,19 +201,15 @@ export function OpeningSplashAnimation({
     startIntroSound(startTime);
 
     const timers = [
-      // Scene 2: Wolf/predator piece-by-piece mechanical assembly
-      window.setTimeout(() => setScene('assemble-wings'), 450),
-      window.setTimeout(() => setScene('assemble-skull'), 680),
-      window.setTimeout(() => setScene('assemble-core'), 920),
-      window.setTimeout(() => setScene('eyes-ignite'), 1160),
-      window.setTimeout(() => setScene('emblem-flash'), 1460),
-      // Scene 3: Individual white MATRIX letters + neon-green light sweep
-      window.setTimeout(() => setScene('matrix-reveal'), 1750),
-      // Scene 4: Sharp downward slicing ARENA + energy burst
-      window.setTimeout(() => setScene('arena-slice'), 2550),
-      // Scene 5: Complete final logo center hold (~1.55s)
-      window.setTimeout(() => setScene('final-hold'), 3050),
-      window.setTimeout(() => setSequenceFinished(true), 4600),
+      window.setTimeout(() => setScene('assemble-wings'), 280),
+      window.setTimeout(() => setScene('assemble-skull'), 520),
+      window.setTimeout(() => setScene('assemble-core'), 780),
+      window.setTimeout(() => setScene('eyes-ignite'), 1020),
+      window.setTimeout(() => setScene('emblem-flash'), 1280),
+      window.setTimeout(() => setScene('matrix-reveal'), 1520),
+      window.setTimeout(() => setScene('arena-slice'), 2020),
+      window.setTimeout(() => setScene('final-hold'), 2380),
+      window.setTimeout(() => setSequenceFinished(true), 3200),
     ];
 
     return () => {
@@ -228,7 +224,7 @@ export function OpeningSplashAnimation({
     img.src = logoSrc;
   }, [logoSrc]);
 
-  // 60fps Canvas energy particles, mechanical impact sparks, and radial shockwaves
+  // Lightweight Canvas energy particles, mechanical impact sparks, and radial shockwaves
   useEffect(() => {
     if (prefersReducedMotion) return;
     const canvas = canvasRef.current;
@@ -236,7 +232,7 @@ export function OpeningSplashAnimation({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const resize = () => {
       canvas.width = Math.floor(window.innerWidth * dpr);
       canvas.height = Math.floor(window.innerHeight * dpr);
@@ -264,22 +260,22 @@ export function OpeningSplashAnimation({
       const cy = h * 0.5;
 
       // Trigger crisp spark bursts on key mechanical assembly & burst moments
-      if (elapsed >= 680 && !burstsFired.has(1)) {
+      if (elapsed >= 520 && !burstsFired.has(1)) {
         burstsFired.add(1);
-        activeSparks.push(...makeRadialBurst(cx, cy - 36, 16, elapsed, [70, 180], 460, 11));
+        activeSparks.push(...makeRadialBurst(cx, cy - 36, 12, elapsed, [70, 180], 420, 11));
       }
-      if (elapsed >= 1160 && !burstsFired.has(2)) {
+      if (elapsed >= 1020 && !burstsFired.has(2)) {
         burstsFired.add(2);
-        activeSparks.push(...makeRadialBurst(cx - 42, cy - 48, 12, elapsed, [55, 145], 420, 23));
-        activeSparks.push(...makeRadialBurst(cx + 42, cy - 48, 12, elapsed, [55, 145], 420, 37));
+        activeSparks.push(...makeRadialBurst(cx - 42, cy - 48, 8, elapsed, [55, 145], 380, 23));
+        activeSparks.push(...makeRadialBurst(cx + 42, cy - 48, 8, elapsed, [55, 145], 380, 37));
       }
-      if (elapsed >= 1460 && !burstsFired.has(3)) {
+      if (elapsed >= 1280 && !burstsFired.has(3)) {
         burstsFired.add(3);
-        activeSparks.push(...makeRadialBurst(cx, cy - 22, 26, elapsed, [120, 290], 620, 53));
+        activeSparks.push(...makeRadialBurst(cx, cy - 22, 18, elapsed, [120, 290], 520, 53));
       }
-      if (elapsed >= 2800 && !burstsFired.has(4)) {
+      if (elapsed >= 2050 && !burstsFired.has(4)) {
         burstsFired.add(4);
-        activeSparks.push(...makeRadialBurst(cx, cy + 28, 24, elapsed, [110, 280], 640, 79));
+        activeSparks.push(...makeRadialBurst(cx, cy + 28, 16, elapsed, [110, 280], 520, 79));
       }
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -287,11 +283,10 @@ export function OpeningSplashAnimation({
 
       const exitFade =
         sceneRef.current === 'exiting'
-          ? Math.max(0, 1 - Math.max(0, elapsed - 4600) / 420)
+          ? Math.max(0, 1 - Math.max(0, elapsed - 3200) / 300)
           : 1;
 
-      // Scene 1+: Subtle green energy particles emerging in deep black darkness
-      const holdFadeOut = elapsed > 3600 ? Math.max(0.28, 1 - (elapsed - 3600) / 1400) : 1;
+      const holdFadeOut = elapsed > 2600 ? Math.max(0.3, 1 - (elapsed - 2600) / 700) : 1;
       for (let i = 0; i < AMBIENT_MOTES.length; i++) {
         const m = AMBIENT_MOTES[i];
         const delay = i * 24;
@@ -311,11 +306,11 @@ export function OpeningSplashAnimation({
         ctx.drawImage(sprites[m.tone], px - size * 0.5, py - size * 0.5, size, size);
       }
 
-      // Draw expanding shockwave rings at Emblem Flash (1.46s), Arena Burst (2.80s), Final Impact (3.08s)
+      // Draw expanding shockwave rings
       const ringTriggers = [
-        { at: 1460, dur: 620, maxR: Math.min(w, h) * 0.38, yOff: -18, alpha: 0.65 },
-        { at: 2800, dur: 580, maxR: Math.min(w, h) * 0.34, yOff: 26, alpha: 0.55 },
-        { at: 3080, dur: 950, maxR: Math.min(w, h) * 0.44, yOff: 0, alpha: 0.35 },
+        { at: 1280, dur: 520, maxR: Math.min(w, h) * 0.36, yOff: -18, alpha: 0.6 },
+        { at: 2050, dur: 480, maxR: Math.min(w, h) * 0.32, yOff: 26, alpha: 0.5 },
+        { at: 2380, dur: 760, maxR: Math.min(w, h) * 0.42, yOff: 0, alpha: 0.32 },
       ];
       for (const ring of ringTriggers) {
         const dt = elapsed - ring.at;
@@ -358,7 +353,7 @@ export function OpeningSplashAnimation({
 
       ctx.globalAlpha = 1;
 
-      if (sceneRef.current !== 'exiting' || elapsed < 5150) {
+      if (sceneRef.current !== 'exiting' || elapsed < 3650) {
         rafId = window.requestAnimationFrame(render);
       }
     };
@@ -370,13 +365,13 @@ export function OpeningSplashAnimation({
     };
   }, [prefersReducedMotion]);
 
-  // Smooth Scene 6 exit once both animation sequence & auth state are ready
+  // Smooth exit once 3.5s animation sequence & auth state are ready
   useEffect(() => {
     if (!sequenceFinished || !authReady || completedRef.current) return;
     completedRef.current = true;
     setScene('exiting');
 
-    const exitDelay = prefersReducedMotion ? 160 : 480;
+    const exitDelay = prefersReducedMotion ? 120 : 300;
     const timer = window.setTimeout(() => {
       stopIntroSound();
       onCompleteRef.current();
@@ -389,6 +384,15 @@ export function OpeningSplashAnimation({
     if (startedAtRef.current > 0) {
       syncIntroSoundOnGesture(startedAtRef.current);
     }
+  };
+
+  const handleSkipIntro = (e: React.MouseEvent | React.PointerEvent) => {
+    e.stopPropagation();
+    if (completedRef.current) return;
+    completedRef.current = true;
+    setScene('exiting');
+    stopIntroSound();
+    onCompleteRef.current();
   };
 
   if (prefersReducedMotion) {
@@ -431,12 +435,21 @@ export function OpeningSplashAnimation({
       initial={{ opacity: 1, scale: 1 }}
       animate={
         isExiting
-          ? { opacity: 0, scale: 1.035 }
+          ? { opacity: 0, scale: 1.03 }
           : { opacity: 1, scale: 1 }
       }
-      transition={{ duration: 0.48, ease: EASE_MECH }}
+      transition={{ duration: 0.3, ease: EASE_MECH }}
       className="fixed inset-0 z-[100] bg-black flex items-center justify-center overflow-hidden select-none px-4"
     >
+      {authReady && (
+        <button
+          type="button"
+          onClick={handleSkipIntro}
+          className="absolute top-4 right-4 z-20 min-h-[36px] px-3.5 rounded-lg bg-[#141821]/85 border border-[#2C3446] text-xs font-semibold text-slate-300 hover:text-white transition-colors"
+        >
+          Skip
+        </button>
+      )}
       {/* 60fps Canvas: Particles, Sparks & Shockwaves on pure #000000 */}
       <canvas
         ref={canvasRef}
@@ -672,18 +685,18 @@ export function OpeningSplashAnimation({
           {MATRIX_LETTER_CLIPS.map((letter) => (
             <motion.div
               key={letter.key}
-              initial={{ opacity: 0, y: -18, scale: 1.26 }}
+              initial={{ opacity: 0, y: -14, scale: 1.18 }}
               animate={
                 matrixReady
                   ? { opacity: 1, y: 0, scale: 1 }
-                  : { opacity: 0, y: -18, scale: 1.26 }
+                  : { opacity: 0, y: -14, scale: 1.18 }
               }
               transition={{
-                duration: 0.2,
-                delay: matrixReady ? letter.delay : 0,
+                duration: 0.18,
+                delay: matrixReady ? letter.delay * 0.75 : 0,
                 ease: EASE_MECH,
               }}
-              className={`absolute inset-0 ${letter.clipClass} drop-shadow-[0_0_12px_rgba(255,255,255,0.35)]`}
+              className={`absolute inset-0 ${letter.clipClass}`}
             >
               <img src={logoSrc} alt="" className="w-full h-full object-contain" />
             </motion.div>
@@ -695,7 +708,7 @@ export function OpeningSplashAnimation({
               <motion.div
                 initial={{ x: '-45%', opacity: 0 }}
                 animate={{ x: '130%', opacity: [0, 0.95, 0.95, 0] }}
-                transition={{ duration: 0.48, delay: 0.38, ease: EASE_SHARP }}
+                transition={{ duration: 0.52, delay: 0.32, ease: EASE_SHARP }}
                 className="w-1/3 h-full skew-x-[-24deg] bg-gradient-to-r from-transparent via-[#C6FF2E]/85 to-transparent mix-blend-screen"
               />
             </div>
@@ -709,7 +722,7 @@ export function OpeningSplashAnimation({
                 ? { clipPath: 'inset(0% 0% 0% 0%)', y: 0, opacity: 1 }
                 : { clipPath: 'inset(54.2% 0% 45.8% 0%)', y: -12, opacity: 0 }
             }
-            transition={{ duration: 0.32, ease: EASE_SHARP }}
+            transition={{ duration: 0.38, ease: EASE_SHARP }}
             className="absolute inset-0"
           >
             <div className="w-full h-full [clip-path:polygon(33.2%_55.6%,59.5%_55.6%,60.5%_54.3%,62.0%_54.3%,63.2%_55.6%,69.2%_55.6%,69.2%_64.5%,64.2%_64.5%,64.2%_69.0%,37.5%_69.0%,37.5%_64.5%,33.2%_64.5%)] drop-shadow-[0_0_14px_rgba(60,255,0,0.5)]">
@@ -727,13 +740,13 @@ export function OpeningSplashAnimation({
                   opacity: [0, 1, 0],
                   scaleX: [0.65, 1.15, 0.9],
                 }}
-                transition={{ duration: 0.32, ease: EASE_SHARP }}
+                transition={{ duration: 0.38, ease: EASE_SHARP }}
                 className="pointer-events-none absolute left-[28%] right-[28%] h-[2.5px] rounded-full bg-gradient-to-r from-transparent via-[#C6FF2E] to-transparent shadow-[0_0_16px_#3CFF00]"
               />
               <motion.div
                 initial={{ scaleX: 0.25, opacity: 0 }}
                 animate={{ scaleX: [0.25, 1.35, 1.1], opacity: [0, 0.95, 0] }}
-                transition={{ duration: 0.42, delay: 0.22, ease: EASE_SHARP }}
+                transition={{ duration: 0.46, delay: 0.24, ease: EASE_SHARP }}
                 className="pointer-events-none absolute left-[16%] right-[16%] top-[61%] h-3 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(198,255,46,0.92)_0%,rgba(60,255,0,0.35)_45%,transparent_75%)]"
               />
             </>

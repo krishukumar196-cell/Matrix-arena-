@@ -2,13 +2,14 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import {
   collection,
   doc,
+  getDoc,
+  getDocs,
   limit,
-  onSnapshot,
-  orderBy,
   query,
   where,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../lib/firebase';
+import { CACHE_TTL_5_MIN } from '../lib/firestoreCache';
 import {
   ARENA_ARTWORK,
   HERO_BANNER_IMAGE,
@@ -506,109 +507,114 @@ export function PlayerConfigProvider({ children }: { children: React.ReactNode }
     hasWarmModes,
   ]);
 
-  // Public branding, customization, and support contact docs (work before & after sign-in)
+  // One-time / 5-minute TTL cached fetch for config, support, banners & modes (zero permanent onSnapshot listeners)
   useEffect(() => {
     if (!db || !isFirebaseConfigured) {
       setCustomReady(true);
-      return;
-    }
-
-    const unsubCustom = onSnapshot(
-      doc(db, 'app_config', 'player_customization'),
-      (snap) => {
-        if (snap.exists()) {
-          setRawCustom(snap.data() as PlayerCustomization);
-        } else {
-          setRawCustom(null);
-        }
-        customSyncedRef.current = true;
-        setCustomSynced(true);
-        setCustomReady(true);
-      },
-      () => {
-        setCustomReady(true);
-      },
-    );
-
-    const unsubSupport = onSnapshot(
-      doc(db, 'app_config', 'support_settings'),
-      (snap) => {
-        if (snap.exists()) {
-          setRawSupport(snap.data() as SupportSettings);
-        } else {
-          setRawSupport(null);
-        }
-        supportSyncedRef.current = true;
-        setSupportSynced(true);
-      },
-      () => {
-        // Ignore offline/permission errors cleanly
-      },
-    );
-
-    return () => {
-      unsubCustom();
-      unsubSupport();
-    };
-  }, []);
-
-  // Dynamic banners & modes collections (live for all players before and after login)
-  useEffect(() => {
-    if (!db || !isFirebaseConfigured) {
       setBannersReady(true);
       setModesReady(true);
       return;
     }
 
-    const bannersQuery = isAdmin
-      ? query(collection(db, 'player_banners'), orderBy('order', 'asc'), limit(30))
-      : query(collection(db, 'player_banners'), where('active', '==', true), limit(30));
+    let cancelled = false;
+    const firestore = db;
 
-    const modesQuery = isAdmin
-      ? query(collection(db, 'player_modes'), orderBy('order', 'asc'), limit(40))
-      : query(collection(db, 'player_modes'), where('active', '==', true), limit(40));
+    const syncIfStale = async () => {
+      let cached = readPlayerConfigCache();
+      if (!cached.customKnown || !cached.bannersKnown || !cached.modesKnown || !cached.savedAt) {
+        const idbCache = await readPlayerConfigIdb();
+        if (cancelled) return;
+        if (idbCache) {
+          cached = idbCache;
+        }
+      }
 
-    const unsubBanners = onSnapshot(
-      bannersQuery,
-      (snap) => {
-        const list: PlayerBannerDoc[] = snap.docs
-          .map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<PlayerBannerDoc, 'id'>),
-          }))
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-        setRawBanners(list);
-        bannersSyncedRef.current = true;
-        setBannersSynced(true);
+      const ageMs = cached.savedAt > 0 ? Date.now() - cached.savedAt : Number.POSITIVE_INFINITY;
+      const isFresh =
+        ageMs < CACHE_TTL_5_MIN &&
+        Boolean(cached.customKnown) &&
+        Boolean(cached.bannersKnown) &&
+        Boolean(cached.modesKnown);
+
+      if (isFresh && !isAdmin) {
+        setCustomReady(true);
         setBannersReady(true);
-      },
-      () => {
-        setBannersReady(true);
-      },
-    );
+        setModesReady(true);
+        return;
+      }
 
-    const unsubModes = onSnapshot(
-      modesQuery,
-      (snap) => {
-        const list: PlayerModeDoc[] = snap.docs
-          .map((d) => ({
-            id: d.id,
-            ...(d.data() as Omit<PlayerModeDoc, 'id'>),
-          }))
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-        setRawModes(list);
-        modesSyncedRef.current = true;
-        setModesSynced(true);
-        setModesReady(true);
-      },
-      () => {
-        setModesReady(true);
-      },
-    );
+      const bannersQuery = isAdmin
+        ? query(collection(firestore, 'player_banners'), limit(30))
+        : query(collection(firestore, 'player_banners'), where('active', '==', true), limit(30));
+
+      const modesQuery = isAdmin
+        ? query(collection(firestore, 'player_modes'), limit(40))
+        : query(collection(firestore, 'player_modes'), where('active', '==', true), limit(40));
+
+      await Promise.all([
+        getDoc(doc(firestore, 'app_config', 'player_customization'))
+          .then((snap) => {
+            if (cancelled) return;
+            setRawCustom(snap.exists() ? (snap.data() as PlayerCustomization) : null);
+            customSyncedRef.current = true;
+            setCustomSynced(true);
+            setCustomReady(true);
+          })
+          .catch(() => {
+            if (!cancelled) setCustomReady(true);
+          }),
+
+        getDoc(doc(firestore, 'app_config', 'support_settings'))
+          .then((snap) => {
+            if (cancelled) return;
+            setRawSupport(snap.exists() ? (snap.data() as SupportSettings) : null);
+            supportSyncedRef.current = true;
+            setSupportSynced(true);
+          })
+          .catch(() => {}),
+
+        getDocs(bannersQuery)
+          .then((snap) => {
+            if (cancelled) return;
+            const list: PlayerBannerDoc[] = snap.docs
+              .map((d) => ({
+                id: d.id,
+                ...(d.data() as Omit<PlayerBannerDoc, 'id'>),
+              }))
+              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+            setRawBanners(list);
+            bannersSyncedRef.current = true;
+            setBannersSynced(true);
+            setBannersReady(true);
+          })
+          .catch(() => {
+            if (!cancelled) setBannersReady(true);
+          }),
+
+        getDocs(modesQuery)
+          .then((snap) => {
+            if (cancelled) return;
+            const list: PlayerModeDoc[] = snap.docs
+              .map((d) => ({
+                id: d.id,
+                ...(d.data() as Omit<PlayerModeDoc, 'id'>),
+              }))
+              .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+            setRawModes(list);
+            modesSyncedRef.current = true;
+            setModesSynced(true);
+            setModesReady(true);
+          })
+          .catch(() => {
+            if (!cancelled) setModesReady(true);
+          }),
+      ]);
+    };
+
+    void syncIfStale();
 
     return () => {
-      unsubBanners();
-      unsubModes();
+      cancelled = true;
     };
   }, [isAdmin]);
 
