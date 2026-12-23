@@ -411,21 +411,21 @@ export function OpeningSplashAnimation({
           referrerPolicy="no-referrer"
           className="w-64 h-64 sm:w-80 sm:h-80 object-contain drop-shadow-[0_0_24px_rgba(60,255,0,0.45)]"
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-[max(1.75rem,env(safe-area-inset-bottom))] flex flex-col items-center justify-center px-4">
-          <div className="inline-flex items-baseline gap-2 uppercase select-none">
-            <span className="text-[11px] sm:text-xs font-semibold tracking-[0.22em] text-slate-400">
-              MADE BY
+        <div className="pointer-events-none absolute inset-x-0 bottom-[max(1.75rem,env(safe-area-inset-bottom))] flex flex-col items-center justify-center px-4 gap-1 select-none uppercase">
+          <span className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-semibold tracking-[0.34em] text-slate-400">
+            <span className="w-5 h-px bg-gradient-to-r from-transparent to-[#00C8FF]/70" aria-hidden="true" />
+            MADE BY
+            <span className="w-5 h-px bg-gradient-to-l from-transparent to-[#00C8FF]/70" aria-hidden="true" />
+          </span>
+          <span className="relative inline-flex flex-col items-center">
+            <span className="font-display text-lg sm:text-xl font-extrabold tracking-[0.22em] bg-gradient-to-b from-[#E8FCFF] via-[#00D8FF] to-[#1D74FF] bg-clip-text text-transparent drop-shadow-[0_0_14px_rgba(0,200,255,0.85)]">
+              ZX CREATION
             </span>
-            <span className="relative inline-block">
-              <span className="font-display text-base sm:text-lg font-extrabold tracking-[0.12em] bg-gradient-to-r from-[#00F0FF] via-[#2B8CFF] to-[#00C8FF] bg-clip-text text-transparent drop-shadow-[0_0_12px_rgba(0,200,255,0.9)]">
-                ZXCREATION,S
-              </span>
-              <span
-                aria-hidden="true"
-                className="block h-[2px] w-full mt-0.5 rounded-full bg-gradient-to-r from-transparent via-[#00D8FF] to-transparent shadow-[0_0_10px_#00C8FF]"
-              />
-            </span>
-          </div>
+            <span
+              aria-hidden="true"
+              className="block h-[2px] w-full mt-1 rounded-full bg-gradient-to-r from-transparent via-[#00E5FF] to-transparent shadow-[0_0_12px_#00C8FF]"
+            />
+          </span>
         </div>
       </motion.div>
     );
@@ -879,40 +879,120 @@ export function OpeningSplashAnimation({
         )}
       </div>
 
-      {/* Creator Credit pinned cleanly at bottom of the Matrix Arena opening animation */}
+      {/* Creator Credit pinned cleanly at bottom with letter-by-letter assembly */}
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        aria-label="Made by ZX Creation"
+        initial={{ opacity: 0 }}
         animate={isExiting ? { opacity: 0, y: 6 } : { opacity: 1, y: 0 }}
-        transition={{ duration: isExiting ? 0.22 : 0.65, delay: isExiting ? 0 : 0.35, ease: EASE_MECH }}
-        className="pointer-events-none absolute inset-x-0 bottom-[max(1.75rem,env(safe-area-inset-bottom))] z-10 flex flex-col items-center justify-center px-4"
+        transition={{ duration: isExiting ? 0.22 : 0.35, ease: EASE_MECH }}
+        className="pointer-events-none absolute inset-x-0 bottom-[max(1.75rem,env(safe-area-inset-bottom))] z-10 flex flex-col items-center justify-center px-4 gap-1 select-none uppercase"
       >
-        <div className="inline-flex items-baseline gap-2 uppercase select-none">
-          <span className="text-[11px] sm:text-xs font-semibold tracking-[0.22em] text-slate-400">
-            MADE BY
-          </span>
-          <span className="relative inline-block">
-            <motion.span
-              animate={{
-                filter: [
-                  'drop-shadow(0 0 10px rgba(0,200,255,0.75)) drop-shadow(0 0 22px rgba(43,140,255,0.4))',
-                  'drop-shadow(0 0 16px rgba(0,234,255,1)) drop-shadow(0 0 32px rgba(0,168,255,0.68))',
-                  'drop-shadow(0 0 10px rgba(0,200,255,0.75)) drop-shadow(0 0 22px rgba(43,140,255,0.4))',
-                ],
-              }}
-              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-              className="inline-block font-display text-base sm:text-lg font-extrabold tracking-[0.12em] bg-gradient-to-r from-[#00F0FF] via-[#2B8CFF] to-[#00C8FF] bg-clip-text text-transparent"
-            >
-              ZXCREATION,S
-            </motion.span>
+        {/* Subtle tracked MADE BY eyebrow with expanding electric-blue hairlines */}
+        <motion.span
+          initial={{ opacity: 0, letterSpacing: '0.52em', y: 4 }}
+          animate={{ opacity: 1, letterSpacing: '0.34em', y: 0 }}
+          transition={{ duration: 0.45, delay: 0.22, ease: EASE_MECH }}
+          className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-semibold text-slate-400"
+        >
+          <motion.span
+            aria-hidden="true"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 0.4, delay: 0.32, ease: EASE_SHARP }}
+            className="w-6 h-px origin-right bg-gradient-to-r from-transparent to-[#00C8FF]/80"
+          />
+          <span>MADE BY</span>
+          <motion.span
+            aria-hidden="true"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ duration: 0.4, delay: 0.32, ease: EASE_SHARP }}
+            className="w-6 h-px origin-left bg-gradient-to-l from-transparent to-[#00C8FF]/80"
+          />
+        </motion.span>
+
+        {/* Assembled ZX CREATION Wordmark */}
+        <span className="relative inline-flex flex-col items-center">
+          <motion.span
+            animate={{
+              filter: [
+                'drop-shadow(0 0 8px rgba(0,200,255,0.68)) drop-shadow(0 0 20px rgba(30,120,255,0.38))',
+                'drop-shadow(0 0 14px rgba(0,234,255,0.98)) drop-shadow(0 0 28px rgba(0,160,255,0.65))',
+                'drop-shadow(0 0 8px rgba(0,200,255,0.68)) drop-shadow(0 0 20px rgba(30,120,255,0.38))',
+              ],
+            }}
+            transition={{ duration: 1.8, delay: 1.35, repeat: Infinity, ease: 'easeInOut' }}
+            className="relative inline-flex items-center overflow-hidden px-1.5 py-0.5 font-display text-lg sm:text-xl font-extrabold leading-none"
+          >
+            {[
+              { char: 'Z', x: -20, y: -14, rotate: -12, delay: 0.48, accent: true },
+              { char: 'X', x: 16, y: -16, rotate: 12, delay: 0.56, accent: true },
+              { char: ' ', x: 0, y: 0, rotate: 0, delay: 0, accent: false },
+              { char: 'C', x: -14, y: 12, rotate: -7, delay: 0.68, accent: false },
+              { char: 'R', x: -4, y: -14, rotate: 5, delay: 0.76, accent: false },
+              { char: 'E', x: 0, y: 14, rotate: -4, delay: 0.84, accent: false },
+              { char: 'A', x: 0, y: -14, rotate: 5, delay: 0.92, accent: false },
+              { char: 'T', x: 4, y: 12, rotate: -5, delay: 1.0, accent: false },
+              { char: 'I', x: 6, y: -14, rotate: 0, delay: 1.08, accent: false },
+              { char: 'O', x: 12, y: 12, rotate: 6, delay: 1.16, accent: false },
+              { char: 'N', x: 18, y: -12, rotate: 9, delay: 1.24, accent: false },
+            ].map((item, idx) =>
+              item.char === ' ' ? (
+                <span key={`sp-${idx}`} className="inline-block w-2.5 sm:w-3" aria-hidden="true" />
+              ) : (
+                <motion.span
+                  key={`${item.char}-${idx}`}
+                  initial={{
+                    opacity: 0,
+                    x: item.x,
+                    y: item.y,
+                    rotate: item.rotate,
+                    scale: 1.4,
+                    filter: 'blur(3px)',
+                  }}
+                  animate={{
+                    opacity: 1,
+                    x: 0,
+                    y: 0,
+                    rotate: 0,
+                    scale: 1,
+                    filter: 'blur(0px)',
+                  }}
+                  transition={{
+                    duration: 0.28,
+                    delay: item.delay,
+                    ease: EASE_MECH,
+                  }}
+                  className={`inline-block mx-[0.06em] sm:mx-[0.08em] bg-clip-text text-transparent ${
+                    item.accent
+                      ? 'bg-gradient-to-b from-[#FFFFFF] via-[#00EAFF] to-[#1A7CFF]'
+                      : 'bg-gradient-to-b from-[#D6F8FF] via-[#26C2FF] to-[#1565FF]'
+                  }`}
+                >
+                  {item.char}
+                </motion.span>
+              ),
+            )}
+
+            {/* Diagonal electric-cyan light sweep across assembled letters */}
             <motion.span
               aria-hidden="true"
-              initial={{ scaleX: 0, opacity: 0 }}
-              animate={{ scaleX: 1, opacity: 0.9 }}
-              transition={{ duration: 0.55, delay: 0.65, ease: EASE_SHARP }}
-              className="block h-[2px] w-full mt-0.5 origin-center rounded-full bg-gradient-to-r from-transparent via-[#00D8FF] to-transparent shadow-[0_0_12px_#00C8FF]"
+              initial={{ x: '-140%', opacity: 0 }}
+              animate={{ x: '260%', opacity: [0, 0.9, 0.9, 0] }}
+              transition={{ duration: 0.62, delay: 1.42, ease: EASE_SHARP }}
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/3 skew-x-[-24deg] bg-gradient-to-r from-transparent via-[#C8FAFF]/90 to-transparent mix-blend-screen"
             />
-          </span>
-        </div>
+          </motion.span>
+
+          {/* Expanding energy underline */}
+          <motion.span
+            aria-hidden="true"
+            initial={{ scaleX: 0, opacity: 0 }}
+            animate={{ scaleX: 1, opacity: 0.95 }}
+            transition={{ duration: 0.52, delay: 1.28, ease: EASE_SHARP }}
+            className="block h-[2px] w-full mt-1 origin-center rounded-full bg-gradient-to-r from-transparent via-[#00E5FF] to-transparent shadow-[0_0_12px_#00C8FF]"
+          />
+        </span>
       </motion.div>
     </motion.div>
   );

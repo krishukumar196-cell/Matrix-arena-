@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
+  ExternalLink,
   Flame,
   Megaphone,
   Play,
@@ -25,6 +26,7 @@ import {
   DEFAULT_BANNER_TEMPLATES,
   DEFAULT_MODE_TEMPLATES,
   matchesCustomOrStandardMode,
+  resolveBannerLink,
   resolveModeRouteParam,
   usePlayerConfig,
 } from '../hooks/usePlayerConfig';
@@ -99,7 +101,7 @@ export function LobbyPage() {
     const source = activeConfigured.length > 0 ? activeConfigured : DEFAULT_BANNER_TEMPLATES;
 
     return source.map((item) => {
-      const safeTo = item.link && item.link.startsWith('/') ? item.link : '/browse/all';
+      const link = resolveBannerLink(item.link);
       let meta = item.subtitle?.trim() || '';
       if (item.id === 'default_paid_arena' && counts.openCount > 0 && !hasCustomBanners) {
         meta = `${counts.openCount} Open Lobbies · ${formatInr(counts.totalPrizePool)} Prize Pool`;
@@ -116,8 +118,8 @@ export function LobbyPage() {
         kicker: item.kicker?.trim() || 'FEATURED ARENA',
         title: item.title,
         meta,
-        cta: item.ctaLabel?.trim() || 'Explore',
-        to: safeTo,
+        cta: item.ctaLabel?.trim() || (link.kind === 'external' ? 'Open Link' : 'Explore'),
+        link,
       };
     });
   }, [hasCustomBanners, banners, counts.openCount, counts.totalPrizePool, playerRankings.length]);
@@ -203,47 +205,101 @@ export function LobbyPage() {
             transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
             className="flex h-full w-full"
           >
-            {slides.map((slide, idx) => (
-              <Link
-                key={`${slide.id}-${idx}`}
-                to={slide.to}
-                className="relative block w-full h-full shrink-0 group"
-              >
-                <img
-                  src={slide.image}
-                  alt={slide.title}
-                  referrerPolicy="no-referrer"
-                  className="absolute inset-0 w-full h-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/50 to-[#07080A]/15" />
-                <div className="relative z-10 h-full p-4 sm:p-7 flex flex-col justify-end">
-                  <div className="flex items-end justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-accent">
-                        {slide.kicker}
-                      </div>
-                      {idx === 0 ? (
-                        <h1 className="font-display text-2xl sm:text-5xl font-bold tracking-wide text-white leading-none mt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
-                          {slide.title}
-                        </h1>
-                      ) : (
-                        <h2 className="font-display text-2xl sm:text-5xl font-bold tracking-wide text-white leading-none mt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
-                          {slide.title}
-                        </h2>
-                      )}
-                      <p className="text-[11px] sm:text-sm font-mono tabular-nums text-slate-200 mt-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
-                        {slide.meta}
-                      </p>
-                    </div>
+            {slides.map((slide, idx) => {
+              const isExternal = slide.link.kind === 'external';
+              const isInteractive = slide.link.kind !== 'none';
+              const slideInner = (
+                <>
+                  <img
+                    src={slide.image}
+                    alt={slide.title}
+                    referrerPolicy="no-referrer"
+                    className={`absolute inset-0 w-full h-full object-cover object-top transition-transform duration-300 ${
+                      isInteractive ? 'group-hover:scale-[1.02]' : ''
+                    }`}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#07080A] via-[#07080A]/50 to-[#07080A]/15" />
 
-                    <span className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-accent text-on-accent text-xs font-bold tracking-wide shrink-0 group-hover:brightness-110 transition-all">
-                      <span>{slide.cta}</span>
-                      <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                  {isExternal && (
+                    <span
+                      title="Opens external link"
+                      aria-label="External link"
+                      className="absolute top-3 right-3 z-20 inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#07080A]/80 border border-accent/45 text-accent backdrop-blur-sm shadow-sm"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                     </span>
+                  )}
+
+                  <div className="relative z-10 h-full p-4 sm:p-7 flex flex-col justify-end">
+                    <div className="flex items-end justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-accent">
+                          {slide.kicker}
+                        </div>
+                        {idx === 0 ? (
+                          <h1 className="font-display text-2xl sm:text-5xl font-bold tracking-wide text-white leading-none mt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                            {slide.title}
+                          </h1>
+                        ) : (
+                          <h2 className="font-display text-2xl sm:text-5xl font-bold tracking-wide text-white leading-none mt-1 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                            {slide.title}
+                          </h2>
+                        )}
+                        <p className="text-[11px] sm:text-sm font-mono tabular-nums text-slate-200 mt-1.5 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]">
+                          {slide.meta}
+                        </p>
+                      </div>
+
+                      {isInteractive && (
+                        <span className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-accent text-on-accent text-xs font-bold tracking-wide shrink-0 group-hover:brightness-110 transition-all">
+                          <span>{slide.cta}</span>
+                          {isExternal ? (
+                            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                          )}
+                        </span>
+                      )}
+                    </div>
                   </div>
+                </>
+              );
+
+              if (slide.link.kind === 'external') {
+                return (
+                  <a
+                    key={`${slide.id}-${idx}`}
+                    href={slide.link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="relative block w-full h-full shrink-0 group"
+                  >
+                    {slideInner}
+                  </a>
+                );
+              }
+
+              if (slide.link.kind === 'internal') {
+                return (
+                  <Link
+                    key={`${slide.id}-${idx}`}
+                    to={slide.link.to}
+                    className="relative block w-full h-full shrink-0 group"
+                  >
+                    {slideInner}
+                  </Link>
+                );
+              }
+
+              return (
+                <div
+                  key={`${slide.id}-${idx}`}
+                  className="relative block w-full h-full shrink-0 select-none"
+                >
+                  {slideInner}
                 </div>
-              </Link>
-            ))}
+              );
+            })}
           </motion.div>
 
           {/* Subtle Carousel Prev/Next Controls */}

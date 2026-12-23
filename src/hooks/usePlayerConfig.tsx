@@ -17,6 +17,7 @@ import {
 } from '../lib/scoring';
 export {
   matchesCustomOrStandardMode,
+  resolveBannerLink,
   resolveModeRouteParam,
 } from '../lib/playerConfigHelpers';
 import { useAuth } from './useAuth';

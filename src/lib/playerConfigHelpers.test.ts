@@ -5,6 +5,7 @@ import {
   getMyMatchStageTab,
   isTournamentJoinable,
   matchesCustomOrStandardMode,
+  resolveBannerLink,
   resolveModeRouteParam,
 } from './playerConfigHelpers';
 
@@ -122,3 +123,36 @@ describe('browse joinable & My Matches booking filters', () => {
     assert.deepEqual(filterBookedRegistrationsForUser(regs, tourneys, null, 'upcoming'), []);
   });
 });
+
+describe('resolveBannerLink', () => {
+  it('opens valid https:// and http:// URLs as exact external links', () => {
+    assert.deepEqual(resolveBannerLink('https://t.me/matrixarena'), {
+      kind: 'external',
+      href: 'https://t.me/matrixarena',
+    });
+    assert.deepEqual(resolveBannerLink('  http://example.com/promo?ref=1  '), {
+      kind: 'external',
+      href: 'http://example.com/promo?ref=1',
+    });
+  });
+
+  it('routes single-slash paths internally and rejects protocol-relative // links', () => {
+    assert.deepEqual(resolveBannerLink('/wallet'), { kind: 'internal', to: '/wallet' });
+    assert.deepEqual(resolveBannerLink('/browse/paid'), { kind: 'internal', to: '/browse/paid' });
+    assert.deepEqual(resolveBannerLink('//evil.example.com'), { kind: 'none' });
+  });
+
+  it('blocks unsafe schemes and returns none for empty or invalid links', () => {
+    assert.deepEqual(resolveBannerLink(''), { kind: 'none' });
+    assert.deepEqual(resolveBannerLink('   '), { kind: 'none' });
+    assert.deepEqual(resolveBannerLink(undefined), { kind: 'none' });
+    assert.deepEqual(resolveBannerLink(null), { kind: 'none' });
+    assert.deepEqual(resolveBannerLink('javascript:alert(1)'), { kind: 'none' });
+    assert.deepEqual(resolveBannerLink('data:text/html,<script>alert(1)</script>'), { kind: 'none' });
+    assert.deepEqual(resolveBannerLink('vbscript:msgbox(1)'), { kind: 'none' });
+    assert.deepEqual(resolveBannerLink('file:///etc/passwd'), { kind: 'none' });
+    assert.deepEqual(resolveBannerLink('https://'), { kind: 'none' });
+    assert.deepEqual(resolveBannerLink('not-a-valid-link'), { kind: 'none' });
+  });
+});
+

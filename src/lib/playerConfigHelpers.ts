@@ -96,3 +96,33 @@ export function filterBookedRegistrationsForUser<
     return getMyMatchStageTab(tourney.status) === stageTab;
   });
 }
+
+export type ResolvedBannerLink =
+  | { kind: 'external'; href: string }
+  | { kind: 'internal'; to: string }
+  | { kind: 'none' };
+
+export function resolveBannerLink(rawLink?: string | null): ResolvedBannerLink {
+  const trimmed = typeof rawLink === 'string' ? rawLink.trim() : '';
+  if (!trimmed) return { kind: 'none' };
+  if (/^(javascript|data|vbscript|file):/i.test(trimmed)) return { kind: 'none' };
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return { kind: 'external', href: trimmed };
+      }
+    } catch {
+      return { kind: 'none' };
+    }
+    return { kind: 'none' };
+  }
+
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return { kind: 'internal', to: trimmed };
+  }
+
+  return { kind: 'none' };
+}
+
