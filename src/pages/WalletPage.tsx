@@ -19,12 +19,15 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
+  Smartphone,
   X,
   XCircle,
+  Zap,
 } from 'lucide-react';
 import { ImageUploader } from '../components/ImageUploader';
 import { useAuth } from '../hooks/useAuth';
 import {
+  cancelWalletTopupOrder,
   submitWalletTopup,
   submitWalletWithdrawal,
   usePaymentSettings,
@@ -45,14 +48,64 @@ import {
   formatPoints,
   getDepositPresets,
   getWithdrawPresets,
+  resolveWalletTopupDisplayStatus,
   validateWalletAmountStep,
   validateWalletTopupForm,
   validateWalletWithdrawalForm,
 } from '../lib/wallet';
+import {
+  createPayzapiOrder,
+  fetchPayzapiOrderStatus,
+  formatExactInr,
+  type PayzapiOrder,
+  type PayzapiOrderStatus,
+} from '../lib/payzapi';
 import type { WalletTopupStatus, WalletWithdrawalStatus } from '../types/models';
 
-type WalletFlowStep = 'overview' | 'amount' | 'payment' | 'withdraw';
+type WalletFlowStep = 'overview' | 'amount' | 'payment' | 'payzapi' | 'withdraw';
 type HistoryTab = 'topups' | 'withdrawals';
+
+const INSTANT_QR_TTL_SECONDS = 15 * 60;
+const TOPUP_STATUS_OVERRIDES_PREFIX = 'matrix_topup_status_overrides_v1_';
+
+function readTopupStatusOverrides(uid: string): Record<string, WalletTopupStatus> {
+  if (!uid || typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(`${TOPUP_STATUS_OVERRIDES_PREFIX}${uid}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const result: Record<string, WalletTopupStatus> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (v === 'cancelled' || v === 'expired' || v === 'failed' || v === 'rejected') {
+        result[k] = v;
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function writeTopupStatusOverrides(uid: string, map: Record<string, WalletTopupStatus>): void {
+  if (!uid || typeof window === 'undefined') return;
+  try {
+    const entries = Object.entries(map).slice(-50);
+    window.localStorage.setItem(
+      `${TOPUP_STATUS_OVERRIDES_PREFIX}${uid}`,
+      JSON.stringify(Object.fromEntries(entries)),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function formatTimerMmSs(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 function formatRecordDate(ts: { toDate?: () => Date } | null): string {
   if (!ts?.toDate) return 'Just now';
@@ -78,6 +131,30 @@ function StatusLabel({ status }: { status: WalletTopupStatus | WalletWithdrawalS
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400">
         <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
         Rejected
+      </span>
+    );
+  }
+  if (status === 'cancelled') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400">
+        <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+        Cancelled
+      </span>
+    );
+  }
+  if (status === 'expired') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+        Expired
+      </span>
+    );
+  }
+  if (status === 'failed') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400">
+        <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+        Failed
       </span>
     );
   }
@@ -153,6 +230,15 @@ export function WalletPage() {
   const [paymentScreenshot, setPaymentScreenshot] = useState<CompressedImageResult | null>(null);
   const [copiedUpi, setCopiedUpi] = useState(false);
 
+  // Instant payment state
+  const [payzapiOrder, setPayzapiOrder] = useState<PayzapiOrder | null>(null);
+  const [payzapiStatus, setPayzapiStatus] = useState<PayzapiOrderStatus>('pending');
+  const [payzapiCreating, setPayzapiCreating] = useState(false);
+  const [payzapiPointsCredited, setPayzapiPointsCredited] = useState<number | null>(null);
+  const [payzapiMessage, setPayzapiMessage] = useState<string | null>(null);
+  const [payzapiExpiresAt, setPayzapiExpiresAt] = useState<number | null>(null);
+  const [payzapiSecondsLeft, setPayzapiSecondsLeft] = useState<number>(INSTANT_QR_TTL_SECONDS);
+
   // Withdrawal / Payout state
   const [withdrawPointsInput, setWithdrawPointsInput] = useState('');
   const [withdrawUpiInput, setWithdrawUpiInput] = useState('');
@@ -185,9 +271,29 @@ export function WalletPage() {
     return getDepositPresets(settings.minDeposit, settings.maxDeposit);
   }, [settings]);
 
+  const [topupStatusOverrides, setTopupStatusOverrides] = useState<
+    Record<string, WalletTopupStatus>
+  >({});
+
+  useEffect(() => {
+    setTopupStatusOverrides(user?.uid ? readTopupStatusOverrides(user.uid) : {});
+  }, [user?.uid]);
+
+  const recordLocalTopupStatus = (clientOrderId: string, nextStatus: WalletTopupStatus) => {
+    if (!user?.uid || !clientOrderId) return;
+    setTopupStatusOverrides((prev) => {
+      const next = { ...prev, [clientOrderId]: nextStatus };
+      writeTopupStatusOverrides(user.uid, next);
+      return next;
+    });
+  };
+
   const pendingTopupCount = useMemo(
-    () => topups.filter((item) => item.status === 'pending').length,
-    [topups],
+    () =>
+      topups.filter(
+        (item) => resolveWalletTopupDisplayStatus(item, topupStatusOverrides) === 'pending',
+      ).length,
+    [topups, topupStatusOverrides],
   );
 
   const pendingWithdrawalPoints = useMemo(
@@ -251,8 +357,139 @@ export function WalletPage() {
 
   const handleBackToOverview = () => {
     setFormError(null);
+    setPayzapiOrder(null);
+    setPayzapiStatus('pending');
+    setPayzapiMessage(null);
+    setPayzapiPointsCredited(null);
+    setPayzapiExpiresAt(null);
+    setPayzapiSecondsLeft(INSTANT_QR_TTL_SECONDS);
     setStep('overview');
   };
+
+  const handleStartPayzapi = async () => {
+    if (!user || payzapiCreating) return;
+    setFormError(null);
+    setSuccessMsg(null);
+
+    const validation = validateWalletAmountStep(amountInput, settings);
+    if (!validation.valid || !validation.amount || !validation.points) {
+      setFormError(validation.error || 'Please enter a valid deposit amount.');
+      return;
+    }
+
+    setPayzapiCreating(true);
+    try {
+      const idToken = await user.getIdToken();
+      const order = await createPayzapiOrder({
+        idToken,
+        amount: validation.amount,
+        paymentProvider: 'fampay',
+      });
+      setPayzapiOrder(order);
+      setPayzapiStatus(order.status);
+      setPayzapiPointsCredited(order.status === 'approved' ? validation.points : null);
+      setPayzapiMessage(null);
+      setPayzapiExpiresAt(Date.now() + INSTANT_QR_TTL_SECONDS * 1000);
+      setPayzapiSecondsLeft(INSTANT_QR_TTL_SECONDS);
+      setStep('payzapi');
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to start instant payment right now. Please try Manual QR / UTR.',
+      );
+    } finally {
+      setPayzapiCreating(false);
+    }
+  };
+
+  const handleCancelPayzapiOrder = () => {
+    const orderId = payzapiOrder?.clientOrderId;
+    setFormError(null);
+    setSuccessMsg(null);
+    setPayzapiStatus('cancelled');
+    setPayzapiExpiresAt(null);
+    setPayzapiSecondsLeft(0);
+    setPayzapiMessage(
+      'This order has been cancelled. Create a new order anytime or use Manual QR / UTR upload.',
+    );
+    if (orderId) {
+      recordLocalTopupStatus(orderId, 'cancelled');
+      void cancelWalletTopupOrder({ clientOrderId: orderId, topups });
+    }
+  };
+
+  useEffect(() => {
+    if (step !== 'payzapi' || !payzapiOrder || payzapiStatus !== 'pending' || !user) {
+      return;
+    }
+
+    let cancelled = false;
+    const pollOnce = async () => {
+      try {
+        const idToken = await user.getIdToken();
+        const statusRes = await fetchPayzapiOrderStatus({
+          idToken,
+          clientOrderId: payzapiOrder.clientOrderId,
+        });
+        if (cancelled) return;
+        setPayzapiStatus(statusRes.status);
+        if (statusRes.message) {
+          setPayzapiMessage(statusRes.message);
+        }
+        if (statusRes.status === 'approved') {
+          const credited =
+            typeof statusRes.points === 'number' && statusRes.points > 0
+              ? statusRes.points
+              : calculatedPoints;
+          setPayzapiPointsCredited(credited);
+          setSuccessMsg(
+            `Instant payment of ${formatExactInr(payzapiOrder.payableAmount)} approved! +${formatPoints(credited)} Pts are auto-credited to your wallet.`,
+          );
+        }
+      } catch {
+        // Ignore transient network glitches while polling every 5s
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void pollOnce();
+    }, 5_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [step, payzapiOrder?.clientOrderId, payzapiOrder?.payableAmount, payzapiStatus, user, calculatedPoints]);
+
+  useEffect(() => {
+    if (
+      step !== 'payzapi' ||
+      !payzapiOrder ||
+      payzapiStatus !== 'pending' ||
+      payzapiExpiresAt === null
+    ) {
+      return;
+    }
+
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((payzapiExpiresAt - Date.now()) / 1000));
+      setPayzapiSecondsLeft(remaining);
+      if (remaining <= 0) {
+        setPayzapiStatus('expired');
+        setPayzapiMessage(
+          'This QR code has expired after 15 minutes. Please generate a new QR or use Manual QR / UTR upload.',
+        );
+        if (payzapiOrder.clientOrderId) {
+          recordLocalTopupStatus(payzapiOrder.clientOrderId, 'expired');
+        }
+      }
+    };
+
+    updateRemaining();
+    const timerId = window.setInterval(updateRemaining, 1_000);
+    return () => window.clearInterval(timerId);
+  }, [step, payzapiOrder?.clientOrderId, payzapiStatus, payzapiExpiresAt]);
 
   const handleProceedToPayment = (e: React.FormEvent) => {
     e.preventDefault();
@@ -857,19 +1094,358 @@ export function WalletPage() {
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={!depositsOpen}
-                className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-6 rounded-xl bg-gradient-to-r from-accent to-accent-deep hover:brightness-110 text-on-accent text-sm font-bold transition-all disabled:opacity-50 whitespace-nowrap"
-              >
-                {numericAmount > 0 && Number.isFinite(numericAmount)
-                  ? `Proceed to Pay ₹${numericAmount}`
-                  : 'Proceed to Pay'}
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => void handleStartPayzapi()}
+                  disabled={!depositsOpen || payzapiCreating}
+                  className="w-full inline-flex items-center justify-center gap-2 min-h-[52px] px-6 rounded-xl bg-gradient-to-r from-emerald-500 to-accent hover:brightness-110 text-[#07080A] text-sm font-extrabold transition-all disabled:opacity-50 whitespace-nowrap"
+                >
+                  {payzapiCreating ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Zap className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  {payzapiCreating
+                    ? 'Creating Instant Order...'
+                    : numericAmount > 0 && Number.isFinite(numericAmount)
+                      ? `Pay Instantly ₹${numericAmount}`
+                      : 'Pay Instantly'}
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={!depositsOpen || payzapiCreating}
+                  className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl bg-[#181D27] hover:bg-[#222938] border border-[#323C50] text-slate-100 text-sm font-semibold transition-all disabled:opacity-50 whitespace-nowrap"
+                >
+                  <QrCode className="w-4 h-4 text-accent" aria-hidden="true" />
+                  {numericAmount > 0 && Number.isFinite(numericAmount)
+                    ? `Manual QR / UTR Upload (₹${numericAmount})`
+                    : 'Manual QR / UTR Upload'}
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
             </form>
           )}
         </section>
+      </div>
+    );
+  }
+
+  /* =========================================================================
+   * ADD POINTS — INSTANT CHECKOUT & LIVE 5S POLLING
+   * ========================================================================= */
+  if (step === 'payzapi' && settings && payzapiOrder) {
+    const isApproved = payzapiStatus === 'approved';
+    const isPending = payzapiStatus === 'pending' && payzapiSecondsLeft > 0;
+    const isTerminalFailure = !isApproved && !isPending;
+    const expectedPts = payzapiPointsCredited ?? calculatedPoints;
+    const isLowTime = payzapiSecondsLeft <= 120;
+    const timerPercent = Math.max(
+      0,
+      Math.min(100, (payzapiSecondsLeft / INSTANT_QR_TTL_SECONDS) * 100),
+    );
+
+    return (
+      <div className="max-w-3xl mx-auto space-y-6 pb-[calc(8rem+env(safe-area-inset-bottom))] md:pb-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              if (isApproved) {
+                handleBackToOverview();
+              } else {
+                setStep('amount');
+              }
+            }}
+            className="inline-flex items-center gap-2 min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-[#1B202B] transition-colors whitespace-nowrap"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            {isApproved ? 'Back to Wallet' : 'Change Amount'}
+          </button>
+
+          <span
+            className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border ${
+              isApproved
+                ? 'bg-emerald-500/15 border-emerald-500/45 text-emerald-300'
+                : isPending
+                  ? 'bg-amber-500/15 border-amber-500/45 text-amber-300'
+                  : 'bg-rose-500/15 border-rose-500/45 text-rose-300'
+            }`}
+          >
+            {isApproved ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                Payment Approved
+              </>
+            ) : isPending ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                Auto-checking every 5s
+              </>
+            ) : (
+              <>
+                <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                {payzapiStatus === 'expired'
+                  ? 'Order Expired'
+                  : payzapiStatus === 'rejected'
+                    ? 'Payment Rejected'
+                    : payzapiStatus === 'cancelled'
+                      ? 'Order Cancelled'
+                      : 'Payment Failed'}
+              </>
+            )}
+          </span>
+        </div>
+
+        {isApproved ? (
+          <section
+            aria-label="Instant payment approved"
+            className="bg-[#10131A] border border-emerald-500/45 rounded-2xl p-6 sm:p-8 text-center space-y-5"
+          >
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center">
+              <CheckCircle2 className="w-9 h-9 text-emerald-400" aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="font-display text-3xl font-bold text-white">
+                Payment Approved!
+              </h1>
+              <p className="text-sm text-slate-300">
+                <strong className="text-emerald-400 font-mono">
+                  {formatExactInr(payzapiOrder.payableAmount)}
+                </strong>{' '}
+                received.{' '}
+                <strong className="text-accent font-mono">
+                  +{formatPoints(expectedPts)} Pts
+                </strong>{' '}
+                are auto-credited to your wallet.
+              </p>
+            </div>
+            <p className="text-xs font-mono text-slate-400">
+              Order ID: {payzapiOrder.clientOrderId}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setAmountInput('');
+                handleBackToOverview();
+              }}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-8 rounded-xl bg-gradient-to-r from-emerald-500 to-accent hover:brightness-110 text-[#07080A] text-sm font-extrabold transition-all"
+            >
+              <Coins className="w-4 h-4" aria-hidden="true" />
+              Back to Wallet
+            </button>
+          </section>
+        ) : (
+          <section
+            aria-label="Instant payment checkout"
+            className="bg-[#10131A] border border-[#222938] rounded-2xl p-5 sm:p-7 space-y-6"
+          >
+            {/* Header & Exact Payable Amount */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#202632] pb-4">
+              <div className="space-y-0.5">
+                <p className="text-xs font-mono font-semibold text-accent uppercase tracking-wider inline-flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+                  Pay Instantly
+                </p>
+                <h1 className="font-display text-3xl sm:text-4xl font-bold text-white font-mono tabular-nums">
+                  {formatExactInr(payzapiOrder.payableAmount)}
+                </h1>
+              </div>
+
+              <div className="text-left sm:text-right">
+                <p className="text-xs text-slate-400">Points to Credit</p>
+                <p className="font-mono text-xl font-bold text-emerald-400 tabular-nums">
+                  +{formatPoints(expectedPts)} Pts
+                </p>
+              </div>
+            </div>
+
+            {isTerminalFailure ? (
+              <div className="rounded-xl bg-rose-950/50 border border-rose-800/70 p-4 text-xs text-rose-200 space-y-3">
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" aria-hidden="true" />
+                  <span>
+                    {payzapiMessage ||
+                      'This instant payment order is no longer active. Please create a new order or use Manual QR / UTR upload.'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleStartPayzapi()}
+                    disabled={payzapiCreating}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-accent text-on-accent text-xs font-bold hover:brightness-110 transition-all disabled:opacity-50"
+                  >
+                    {payzapiCreating ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    Create New Order
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormError(null);
+                      setStep('payment');
+                    }}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#1F2532] border border-[#323C50] text-xs font-semibold text-white hover:bg-[#2A3346] transition-colors"
+                  >
+                    Use Manual QR / UTR
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="rounded-xl bg-amber-950/40 border border-amber-700/50 px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
+                  <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" aria-hidden="true" />
+                  <span>
+                    Pay the exact amount{' '}
+                    <strong className="font-mono text-white">
+                      {formatExactInr(payzapiOrder.payableAmount)}
+                    </strong>
+                    . Once paid, this screen updates automatically and points are credited instantly.
+                  </span>
+                </div>
+
+                {/* 15-Minute Countdown Timer */}
+                <div
+                  className={`rounded-xl border px-4 py-3 space-y-2 transition-colors ${
+                    isLowTime
+                      ? 'bg-rose-950/45 border-rose-500/45'
+                      : 'bg-[#0C1018] border-emerald-500/25'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span
+                      className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                        isLowTime ? 'text-rose-300' : 'text-slate-300'
+                      }`}
+                    >
+                      <Clock
+                        className={`w-3.5 h-3.5 ${isLowTime ? 'text-rose-400 animate-pulse' : 'text-emerald-400'}`}
+                        aria-hidden="true"
+                      />
+                      QR valid for
+                    </span>
+                    <span
+                      className={`font-mono text-base font-extrabold tabular-nums tracking-wider ${
+                        isLowTime ? 'text-rose-300' : 'text-emerald-400'
+                      }`}
+                    >
+                      {formatTimerMmSs(payzapiSecondsLeft)}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-[#1C2331] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-[width] duration-1000 linear ${
+                        isLowTime
+                          ? 'bg-rose-400'
+                          : 'bg-gradient-to-r from-emerald-500 to-accent'
+                      }`}
+                      style={{ width: `${timerPercent}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Square Framed QR Code */}
+                {payzapiOrder.qrCode ? (
+                  <div className="flex flex-col items-center gap-4">
+                    <div className="relative w-64 h-64 sm:w-72 sm:h-72 p-4 rounded-2xl bg-gradient-to-b from-[#111824] to-[#0A0E16] border border-emerald-500/35 shadow-[0_0_40px_-14px_rgba(16,185,129,0.45)] flex items-center justify-center">
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-2.5 left-2.5 w-5 h-5 border-t-[3px] border-l-[3px] border-emerald-400 rounded-tl-lg"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-2.5 right-2.5 w-5 h-5 border-t-[3px] border-r-[3px] border-emerald-400 rounded-tr-lg"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-2.5 left-2.5 w-5 h-5 border-b-[3px] border-l-[3px] border-emerald-400 rounded-bl-lg"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-2.5 right-2.5 w-5 h-5 border-b-[3px] border-r-[3px] border-emerald-400 rounded-br-lg"
+                      />
+                      <div className="w-full h-full bg-white rounded-xl p-2.5 flex items-center justify-center shadow-inner">
+                        <img
+                          src={payzapiOrder.qrCode}
+                          alt={`Instant payment QR code for ${formatExactInr(payzapiOrder.payableAmount)}`}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="w-full max-w-[18rem] rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3 text-center space-y-1">
+                      <p className="inline-flex items-center justify-center gap-1.5 text-sm font-extrabold uppercase tracking-[0.14em] text-white">
+                        <Zap className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                        SCAN &amp; PAY
+                      </p>
+                      <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-400">
+                        POINTS INSTANTLY IN YOUR WALLET
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-[#0C0E13] border border-[#202632] p-5 text-center space-y-1.5">
+                    <p className="inline-flex items-center justify-center gap-1.5 text-sm font-extrabold uppercase tracking-[0.14em] text-white">
+                      <Zap className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+                      SCAN &amp; PAY
+                    </p>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-400">
+                      POINTS INSTANTLY IN YOUR WALLET
+                    </p>
+                  </div>
+                )}
+
+                {/* Direct UPI App & Cancel Order Buttons */}
+                <div className="space-y-3">
+                  {payzapiOrder.upiLink && (
+                    <a
+                      href={payzapiOrder.upiLink}
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[50px] px-5 rounded-xl bg-gradient-to-r from-emerald-500 to-accent hover:brightness-110 text-[#07080A] text-sm font-extrabold transition-all whitespace-nowrap"
+                    >
+                      <Smartphone className="w-4 h-4" aria-hidden="true" />
+                      Pay via UPI App
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCancelPayzapiOrder}
+                    className="w-full inline-flex items-center justify-center gap-2 min-h-[46px] px-5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/35 text-rose-300 text-sm font-semibold transition-colors whitespace-nowrap"
+                  >
+                    <XCircle className="w-4 h-4" aria-hidden="true" />
+                    Cancel Order
+                  </button>
+                </div>
+
+                {payzapiMessage && (
+                  <p className="text-xs text-slate-400 text-center">{payzapiMessage}</p>
+                )}
+
+                <div className="pt-2 border-t border-[#202632] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-400">
+                    Facing an issue with instant payment?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormError(null);
+                      setStep('payment');
+                    }}
+                    className="font-semibold text-accent hover:text-accent-bright transition-colors"
+                  >
+                    Switch to Manual QR / UTR →
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        )}
       </div>
     );
   }
@@ -913,16 +1489,31 @@ export function WalletPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setFormError(null);
-              setStep('amount');
-            }}
-            className="min-h-[40px] px-4 rounded-xl bg-[#0A0C10] hover:bg-[#171C26] border border-[#2A3242] text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
-          >
-            Edit Amount
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleStartPayzapi()}
+              disabled={!depositsOpen || payzapiCreating}
+              className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/45 text-xs font-bold text-emerald-300 transition-colors disabled:opacity-50 whitespace-nowrap"
+            >
+              {payzapiCreating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Zap className="w-3.5 h-3.5" aria-hidden="true" />
+              )}
+              Pay Instantly
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFormError(null);
+                setStep('amount');
+              }}
+              className="min-h-[40px] px-4 rounded-xl bg-[#0A0C10] hover:bg-[#171C26] border border-[#2A3242] text-xs font-semibold text-slate-200 transition-colors whitespace-nowrap"
+            >
+              Edit Amount
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1299,6 +1890,12 @@ export function WalletPage() {
             <div className="divide-y divide-[#1E232E] border-t border-[#1E232E]">
               {topups.map((item) => {
                 const displayNote = sanitizeAdminNote(item.adminNote);
+                const displayStatus = resolveWalletTopupDisplayStatus(item, topupStatusOverrides);
+                const isInactive =
+                  displayStatus === 'rejected' ||
+                  displayStatus === 'cancelled' ||
+                  displayStatus === 'expired' ||
+                  displayStatus === 'failed';
                 return (
                 <div
                   key={item.id}
@@ -1309,11 +1906,17 @@ export function WalletPage() {
                       <span className="font-mono text-base font-bold text-white tabular-nums">
                         ₹{item.amount}
                       </span>
-                      <span className="text-xs font-semibold text-accent font-mono tabular-nums">
-                        +{formatPoints(item.points)} Pts
+                      <span
+                        className={`text-xs font-semibold font-mono tabular-nums ${
+                          isInactive ? 'text-slate-400 line-through' : 'text-accent'
+                        }`}
+                      >
+                        {isInactive
+                          ? `${formatPoints(item.points)} Pts`
+                          : `+${formatPoints(item.points)} Pts`}
                       </span>
                       <span aria-hidden="true" className="text-slate-600">·</span>
-                      <StatusLabel status={item.status} />
+                      <StatusLabel status={displayStatus} />
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                       <span className="font-mono">

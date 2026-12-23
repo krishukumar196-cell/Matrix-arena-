@@ -1,4 +1,4 @@
-import type { PaymentSettings } from '../types/models';
+import type { PaymentSettings, WalletTopupStatus } from '../types/models';
 import { TXN_ID_REGEX, validateUpiId } from './validation';
 
 export function calculateWalletPoints(amount: number, pointsPerRupee: number): number {
@@ -243,4 +243,35 @@ export function sortTopupsNewestFirst<
     const bMs = b.createdAt?.toMillis ? b.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
     return bMs - aMs;
   });
+}
+
+export function normalizeWalletTopupStatus(raw: unknown): WalletTopupStatus {
+  const s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (s === 'approved' || s === 'paid' || s === 'success' || s === 'completed') {
+    return 'approved';
+  }
+  if (s === 'rejected') return 'rejected';
+  if (s === 'cancelled' || s === 'canceled') return 'cancelled';
+  if (s === 'expired' || s === 'timeout') return 'expired';
+  if (s === 'failed' || s === 'error') return 'failed';
+  return 'pending';
+}
+
+export function resolveWalletTopupDisplayStatus(
+  item: { id: string; utrNumber?: string; clientOrderId?: string; status: WalletTopupStatus },
+  localOverrides?: Record<string, WalletTopupStatus>,
+): WalletTopupStatus {
+  const normalized = normalizeWalletTopupStatus(item.status);
+  if (normalized !== 'pending' || !localOverrides) return normalized;
+
+  const keys = [item.id, item.clientOrderId, item.utrNumber].filter(
+    (k): k is string => typeof k === 'string' && k.trim().length > 0,
+  );
+  for (const key of keys) {
+    const override = localOverrides[key.trim()];
+    if (override && override !== 'pending') {
+      return override;
+    }
+  }
+  return normalized;
 }

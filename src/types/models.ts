@@ -153,7 +153,13 @@ export interface WalletDoc {
   updatedAt?: Timestamp | null;
 }
 
-export type WalletTopupStatus = 'pending' | 'approved' | 'rejected';
+export type WalletTopupStatus =
+  | 'pending'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled'
+  | 'expired'
+  | 'failed';
 
 export interface WalletTopup {
   id: string;
@@ -165,6 +171,7 @@ export interface WalletTopup {
   status: WalletTopupStatus;
   adminNote: string;
   createdAt: Timestamp | null;
+  clientOrderId?: string;
 }
 
 export type WalletWithdrawalStatus = 'pending' | 'approved' | 'paid' | 'rejected';

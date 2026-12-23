@@ -523,7 +523,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["pending", "approved", "rejected"]
+          "enum": ["pending", "approved", "rejected", "cancelled", "expired", "failed"]
         },
         "adminNote": {
           "type": "string",

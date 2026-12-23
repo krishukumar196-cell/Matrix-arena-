@@ -247,9 +247,16 @@ service cloud.firestore {
         data.paymentProofId is string &&
         (data.paymentProofId == '' || isValidId(data.paymentProofId)) &&
         (data.utrNumber != '' || data.paymentProofId != '') &&
-        data.status in ['pending', 'approved', 'rejected'] &&
+        data.status in ['pending', 'approved', 'rejected', 'cancelled', 'expired', 'failed'] &&
         data.adminNote is string && data.adminNote.size() <= 500 &&
         data.createdAt is timestamp;
+    }
+
+    function isValidWalletTopupCancel(data) {
+      return data.keys().hasAll(['userId', 'status']) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.status == 'cancelled';
     }
 
     function isValidWalletWithdrawal(data) {
@@ -848,7 +855,16 @@ service cloud.firestore {
             get(/databases/$(database)/documents/proofs/$(incoming().paymentProofId)).data.userId == request.auth.uid
           )
         );
-      allow update, delete: if isAdmin();
+      allow update: if isValidId(topupId) && (
+        isAdmin() || (
+          isSignedIn() &&
+          existing().userId == request.auth.uid &&
+          existing().status == 'pending' &&
+          isValidWalletTopupCancel(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        )
+      );
+      allow delete: if isValidId(topupId) && isAdmin();
     }
 
     // =========================================================

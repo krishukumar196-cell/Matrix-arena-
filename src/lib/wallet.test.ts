@@ -6,6 +6,8 @@ import {
   formatPoints,
   getDepositPresets,
   getWithdrawPresets,
+  normalizeWalletTopupStatus,
+  resolveWalletTopupDisplayStatus,
   sortTopupsNewestFirst,
   validateWalletAmountStep,
   validateWalletTopupForm,
@@ -161,5 +163,37 @@ test('sortTopupsNewestFirst orders pending/newest records first', () => {
   assert.deepEqual(
     sorted.map((item) => item.id),
     ['pending-local', 'mid', 'old'],
+  );
+});
+
+test('normalizeWalletTopupStatus and resolveWalletTopupDisplayStatus handle cancelled and expired orders', () => {
+  assert.equal(normalizeWalletTopupStatus('canceled'), 'cancelled');
+  assert.equal(normalizeWalletTopupStatus('CANCELLED'), 'cancelled');
+  assert.equal(normalizeWalletTopupStatus('expired'), 'expired');
+  assert.equal(normalizeWalletTopupStatus('failed'), 'failed');
+  assert.equal(normalizeWalletTopupStatus('paid'), 'approved');
+  assert.equal(normalizeWalletTopupStatus('pending'), 'pending');
+
+  assert.equal(
+    resolveWalletTopupDisplayStatus(
+      { id: 'doc-1', utrNumber: 'ORD_99', status: 'pending' },
+      { ORD_99: 'cancelled' },
+    ),
+    'cancelled',
+  );
+  assert.equal(
+    resolveWalletTopupDisplayStatus(
+      { id: 'doc-2', clientOrderId: 'ORD_100', status: 'pending' },
+      { ORD_100: 'expired' },
+    ),
+    'expired',
+  );
+  // Server-approved status must never be downgraded by a local override.
+  assert.equal(
+    resolveWalletTopupDisplayStatus(
+      { id: 'doc-3', utrNumber: 'ORD_101', status: 'approved' },
+      { ORD_101: 'cancelled' },
+    ),
+    'approved',
   );
 });

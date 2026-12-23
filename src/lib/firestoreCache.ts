@@ -12,7 +12,7 @@ import {
 import { db, handleFirestoreError, isFirebaseConfigured, OperationType } from './firebase';
 import { sortLeaderboard } from './scoring';
 import { sanitizeAdminNote, sanitizePayoutReference } from './validation';
-import { sortTopupsNewestFirst } from './wallet';
+import { normalizeWalletTopupStatus, sortTopupsNewestFirst } from './wallet';
 import type {
   MatchResult,
   NotificationDoc,
@@ -341,9 +341,15 @@ export function subscribeUserWalletTopups(
               points: Number(data.points ?? 0),
               utrNumber: String(data.utrNumber ?? ''),
               paymentProofId: String(data.paymentProofId ?? ''),
-              status: (data.status as WalletTopup['status']) || 'pending',
+              status: normalizeWalletTopupStatus(data.status),
               adminNote: sanitizeAdminNote(String(data.adminNote ?? '')),
               createdAt: data.createdAt ?? null,
+              clientOrderId:
+                typeof data.clientOrderId === 'string' && data.clientOrderId.trim()
+                  ? data.clientOrderId.trim()
+                  : typeof data.orderId === 'string' && data.orderId.trim()
+                    ? data.orderId.trim()
+                    : undefined,
             };
           }),
         );

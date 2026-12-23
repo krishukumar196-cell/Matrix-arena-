@@ -219,6 +219,22 @@ export function buildPlayerNotifications(input: BuildNotificationsInput): AppNot
         link: '/wallet',
         isImportant: true,
       });
+    } else if (top.status === 'cancelled' || top.status === 'expired' || top.status === 'failed') {
+      const label =
+        top.status === 'cancelled'
+          ? 'Cancelled'
+          : top.status === 'expired'
+            ? 'Expired'
+            : 'Failed';
+      items.push({
+        id: `topup:${top.id}:${top.status}`,
+        category: 'wallet',
+        title: `Add Points Order ${label}`,
+        message: `${formatInr(top.amount)} order (${refText}) was ${label.toLowerCase()}.`,
+        timestampMs: timeMs,
+        link: '/wallet',
+        isImportant: false,
+      });
     } else {
       items.push({
         id: `topup:${top.id}:pending`,

@@ -5,6 +5,7 @@ import {
   doc,
   runTransaction,
   serverTimestamp,
+  updateDoc,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, isFirebaseConfigured, OperationType } from '../lib/firebase';
 import {
@@ -215,6 +216,35 @@ export async function submitWalletTopup(params: {
     return topupRef.id;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, 'wallet_topups');
+  }
+}
+
+export async function cancelWalletTopupOrder(params: {
+  clientOrderId: string;
+  topups: WalletTopup[];
+}): Promise<boolean> {
+  if (!db || !isFirebaseConfigured) return false;
+  const targetId = params.clientOrderId.trim();
+  if (!targetId) return false;
+
+  const matched = params.topups.find(
+    (item) =>
+      item.id === targetId ||
+      item.clientOrderId === targetId ||
+      (item.utrNumber && item.utrNumber === targetId),
+  );
+
+  // Never try to overwrite an already-approved or non-pending record.
+  if (matched && matched.status !== 'pending') return false;
+
+  const docId = matched?.id || targetId;
+  try {
+    await updateDoc(doc(db, 'wallet_topups', docId), {
+      status: 'cancelled',
+    });
+    return true;
+  } catch {
+    return false;
   }
 }
 
