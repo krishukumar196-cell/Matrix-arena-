@@ -411,6 +411,22 @@ export function OpeningSplashAnimation({
           referrerPolicy="no-referrer"
           className="w-64 h-64 sm:w-80 sm:h-80 object-contain drop-shadow-[0_0_24px_rgba(60,255,0,0.45)]"
         />
+        <div className="pointer-events-none absolute inset-x-0 bottom-[max(1.75rem,env(safe-area-inset-bottom))] flex flex-col items-center justify-center px-4">
+          <div className="inline-flex items-baseline gap-2 uppercase select-none">
+            <span className="text-[11px] sm:text-xs font-semibold tracking-[0.22em] text-slate-400">
+              MADE BY
+            </span>
+            <span className="relative inline-block">
+              <span className="font-display text-base sm:text-lg font-extrabold tracking-[0.12em] bg-gradient-to-r from-[#00F0FF] via-[#2B8CFF] to-[#00C8FF] bg-clip-text text-transparent drop-shadow-[0_0_12px_rgba(0,200,255,0.9)]">
+                ZXCREATION,S
+              </span>
+              <span
+                aria-hidden="true"
+                className="block h-[2px] w-full mt-0.5 rounded-full bg-gradient-to-r from-transparent via-[#00D8FF] to-transparent shadow-[0_0_10px_#00C8FF]"
+              />
+            </span>
+          </div>
+        </div>
       </motion.div>
     );
   }
@@ -862,6 +878,42 @@ export function OpeningSplashAnimation({
           />
         )}
       </div>
+
+      {/* Creator Credit pinned cleanly at bottom of the Matrix Arena opening animation */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={isExiting ? { opacity: 0, y: 6 } : { opacity: 1, y: 0 }}
+        transition={{ duration: isExiting ? 0.22 : 0.65, delay: isExiting ? 0 : 0.35, ease: EASE_MECH }}
+        className="pointer-events-none absolute inset-x-0 bottom-[max(1.75rem,env(safe-area-inset-bottom))] z-10 flex flex-col items-center justify-center px-4"
+      >
+        <div className="inline-flex items-baseline gap-2 uppercase select-none">
+          <span className="text-[11px] sm:text-xs font-semibold tracking-[0.22em] text-slate-400">
+            MADE BY
+          </span>
+          <span className="relative inline-block">
+            <motion.span
+              animate={{
+                filter: [
+                  'drop-shadow(0 0 10px rgba(0,200,255,0.75)) drop-shadow(0 0 22px rgba(43,140,255,0.4))',
+                  'drop-shadow(0 0 16px rgba(0,234,255,1)) drop-shadow(0 0 32px rgba(0,168,255,0.68))',
+                  'drop-shadow(0 0 10px rgba(0,200,255,0.75)) drop-shadow(0 0 22px rgba(43,140,255,0.4))',
+                ],
+              }}
+              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+              className="inline-block font-display text-base sm:text-lg font-extrabold tracking-[0.12em] bg-gradient-to-r from-[#00F0FF] via-[#2B8CFF] to-[#00C8FF] bg-clip-text text-transparent"
+            >
+              ZXCREATION,S
+            </motion.span>
+            <motion.span
+              aria-hidden="true"
+              initial={{ scaleX: 0, opacity: 0 }}
+              animate={{ scaleX: 1, opacity: 0.9 }}
+              transition={{ duration: 0.55, delay: 0.65, ease: EASE_SHARP }}
+              className="block h-[2px] w-full mt-0.5 origin-center rounded-full bg-gradient-to-r from-transparent via-[#00D8FF] to-transparent shadow-[0_0_12px_#00C8FF]"
+            />
+          </span>
+        </div>
+      </motion.div>
     </motion.div>
   );
 }
